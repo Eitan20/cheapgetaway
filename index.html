@@ -135,6 +135,10 @@
     .cg-signin-btn, .cg-join-btn { min-height: 44px; display: inline-flex !important; align-items: center; justify-content: center; }
     #cg-dest { min-height: 44px; }
     .cg-field-label { font-size: 12px !important; }
+    /* Live LiteAPI rates add this note under the member price; it inherits
+       11px from its wrapper on desktop, which is under the 12px phone
+       minimum (local demo data never renders it, so 12.2 missed it). */
+    .cg-rec-price-note { font-size: 12px !important; }
     .cg-foot-cols { gap: 28px !important; }
     .cg-foot-col { gap: 0 !important; }
     .cg-foot-link { display: flex; align-items: center; min-height: 44px; }
@@ -336,7 +340,7 @@
                   <span style="text-decoration:line-through;color:#5d6478;font-size:14px;font-weight:700;">{{ hotel.priceLabel }}</span>
                 </sc-if>
                 <strong style="font-size:19px;color:#c04c00;font-weight:900;display:flex;align-items:center;gap:5px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><rect x="4" y="10" width="16" height="11" rx="2.5"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg>{{ hotel.memberLabel }}</strong>
-                <span>1 room x 1 night incl. taxes</span>
+                <span class="cg-rec-price-note">1 room x 1 night incl. taxes</span>
               </div>
               </sc-if>
             </div>
