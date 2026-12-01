@@ -148,3 +148,64 @@ All 16 pages must be usable on phones. Scope (fix, don't redesign):
 4. No dead internal links (checked programmatically across all pages).
 5. Pages Function proxy exists and README documents `LITEAPI_KEY`.
 6. Security note delivered to user: the production API key is embedded in page fallback code; recommend rotating it and removing the fallback once the env var is set.
+
+
+---
+
+# Phase 12 — Mobile optimization, all pages + funnel (2026-12-01)
+
+## Goal
+Every live page and every funnel page works well on a phone (320–430px wide)
+and on a tablet (768px). Desktop (≥1024px) stays visually unchanged.
+
+## Scope — 18 pages
+Site: index, search-results, hotel-detail, checkout, booking-confirmed,
+my-trips, sign-in, import, about, contact, help, terms, privacy, 404.
+Funnel: webinar-optin, webinar-optin-creator, registration-confirmed,
+join-the-club.
+
+## Fresh audit (2026-12-01, Playwright, 320/375/414, scroll-through, live + local)
+Tool: `scratchpad/pw/audit.mjs` (standalone Playwright; see plan 12.x prompts).
+
+| Page | Main findings |
+|---|---|
+| ALL 11 dc-runtime pages | Google Fonts stylesheet link is removed from the DOM after boot → Nunito/Fredoka never load (live too). Fredoka headlines with -webkit-text-stroke render in Arial and look garbled (funnel). |
+| index | 320px: page overflows to 344px (Recommended carousel prev/next, cards, "Door #1/#2" cards). Featured-collections mosaic squeezed on phones (narrow tiles, clipped text "Mount Retrea", "Desert Vibes"). Footer links 19px tall. Search labels 11px. |
+| search-results | Nav search pill: dates text clipped ("Jan 14 – Ja"), 11px text, input 13.5px (iOS zoom), date button 15px tall, search button 32px. Sort select 13px. Many 11–11.5px price meta texts. Footer links 17px. |
+| hotel-detail | 4 inputs/selects <16px (iOS zoom). Gallery/room carousel ‹ › buttons 32px. Many 19–20px text links. Nav logo/search 28–36px. 10.5px text. |
+| checkout | 4 guest inputs 15px (iOS zoom). "Back to hotel" 18px tall. |
+| booking-confirmed | "My trips" link 19px tall. |
+| my-trips | 320px overflow to 328px: header "Sign in" + "Find a stay" do not fit; at 375 "Sign in"/"Find a stay" wrap to 2 lines. Footer links 17px. |
+| sign-in | Auth card content is clipped on the right at 320–414 (inputs, Sign-in button, Google button cut by overflow:hidden card). Large empty area in card. Inputs 15px. Tabs 37px, back link 19px, checkbox 16px. |
+| import | Input 15px (iOS zoom). |
+| about/contact/help/terms/privacy/404 | No overflow. Back link + footer links 17–21px tall. |
+| webinar-optin(-creator) | No overflow. Garbled Fredoka-stroke headline (font bug). 11px eyebrow + countdown labels. |
+| registration-confirmed | No overflow. 10–11px countdown/eyebrow text. Font bug. |
+| join-the-club | No overflow. Fixed bottom "Invite-only · Join the Club" bar is 126px tall at 375×800 (16% of screen) and covers content. Nineteen 11px text labels. Font bug. |
+
+## Acceptance criteria (each page, each state)
+1. No horizontal page scroll at 320, 360, 375, 390, 414, 430 and 768px
+   (`documentElement.scrollWidth <= innerWidth`, layout viewport not widened).
+   Carousels/marquees scroll or clip inside their own container only.
+2. No content clipped by an `overflow:hidden` ancestor (forms, buttons, headings, prices).
+3. Tap targets: buttons, nav/footer links, form controls, carousel arrows ≥ 44×44px
+   hit area (padding or min-height; visual size may stay smaller). Inline links
+   inside a sentence are exempt.
+4. Text inputs/selects/textareas use font-size ≥ 16px at ≤ 768px (no iOS focus zoom).
+5. No visible text below 12px on phones (eyebrows, badges, countdown labels).
+6. Fixed/sticky bars use ≤ 12% of a 375×667 screen and never permanently cover
+   content (reserve space with padding-bottom; respect `env(safe-area-inset-bottom)`).
+7. Images keep aspect ratio; grids collapse to 1–2 columns; no squeezed tiles.
+8. Web fonts (Nunito; Fredoka on funnel) actually load.
+9. Desktop ≥1024px unchanged (before/after screenshot at 1280).
+10. No behavior change: same handlers, same links, same tracking; no new console errors;
+    no `{{ }}` leak; `node --test tests/` passes.
+
+## Constraints
+- CSS-first: add/extend `@media (max-width:768px)` / `(max-width:480px)` blocks in each
+  page's existing inline `<style>`. Add classes to markup only where an inline style must be
+  overridden (use `!important` in media rules only when overriding inline styles).
+- Keep the dc template syntax (`{{ }}`, `<sc-if>`, `<sc-for>`, `data-props`) intact.
+- Root .js change ⇒ bump its `?v=` on every page. Brand colors per phase 11.16
+  (orange #c04c00, cyan buttons with navy #0e1556 text).
+- Work on branch `fix/mobile-optimization`; no commits/pushes by subagents.

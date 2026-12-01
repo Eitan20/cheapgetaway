@@ -11,17 +11,21 @@
 <script src="./cg-rates.js?v=116" defer></script>
 <script src="./cg-analytics.js?v=1" defer></script>
 <style>x-dc{display:none}</style>
+<!-- Google Fonts live in the real document head, NOT in the x-dc helmet block:
+     the dc runtime de-dupes helmet link tags by href alone, so the rel=preload and
+     rel=stylesheet pair collide and the stylesheet is silently dropped.
+     See createHelmetManager in docs/src/support.src.js. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap"></noscript>
 </head>
 <body>
 <x-dc>
 <helmet>
 <title>Search hotels — cheapgetaway.com</title>
 <meta name="description" content="Browse real-time hotel search results with member-only pricing, filters, and instant availability across 2M+ properties on cheapgetaway.com.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" media="print" onload="this.media='all'">
-<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap"></noscript>
 <style>
   @font-face{font-family:'Nunito Fallback';src:local('Arial');ascent-override:101.1%;descent-override:35.3%;line-gap-override:0%;size-adjust:98.4%;}
   html,body{margin:0;padding:0;background:#f6f7fb;font-family:'Nunito','Nunito Fallback',sans-serif;color:#0b0f1f;}
@@ -42,40 +46,80 @@
     .cg-club-card{grid-template-columns:minmax(0,1fr)!important;gap:20px!important;}
   }
   @media (max-width: 768px) {
-    .cg-sr-filters-btn{display:inline-flex!important;align-items:center;justify-content:center;gap:7px;border:1.5px solid rgba(14,21,86,0.14);background:#fff;border-radius:999px;padding:9px 14px;font-size:13px;font-weight:800;color:#0e1556;cursor:pointer;min-height:40px;box-shadow:0 2px 8px rgba(14,21,86,0.04);}
+    .cg-sr-filters-btn{display:inline-flex!important;align-items:center;justify-content:center;gap:7px;border:1.5px solid rgba(14,21,86,0.14);background:#fff;border-radius:999px;padding:9px 16px;font-size:13px;font-weight:800;color:#0e1556;cursor:pointer;min-height:44px;box-shadow:0 2px 8px rgba(14,21,86,0.04);}
     .cg-sr-filters-backdrop{display:none;position:fixed;inset:0;z-index:70;background:rgba(11,15,31,0.45);border:none;padding:0;margin:0;cursor:pointer;}
     .cg-sr-main.cg-sr-filters-open .cg-sr-filters-backdrop{display:block!important;}
     .cg-sr-aside{position:fixed!important;top:0!important;right:0!important;bottom:0!important;left:auto!important;width:min(340px,92vw)!important;flex:none!important;z-index:80!important;transform:translateX(110%);transition:transform .22s ease;overflow-y:auto;overflow-x:hidden;padding:16px 14px 28px!important;background:#f6f7fb;box-shadow:-12px 0 40px rgba(14,21,86,0.22);gap:14px!important;pointer-events:none;visibility:hidden;}
     .cg-sr-main.cg-sr-filters-open .cg-sr-aside{transform:translateX(0);pointer-events:auto;visibility:visible;}
-    .cg-sr-filters-close{display:inline-flex!important;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;border:1.5px solid rgba(14,21,86,0.14);background:#fff;color:#0e1556;cursor:pointer;flex-shrink:0;}
+    .cg-sr-filters-close{display:inline-flex!important;align-items:center;justify-content:center;width:44px!important;height:44px!important;border-radius:50%;border:1.5px solid rgba(14,21,86,0.14);background:#fff;color:#0e1556;cursor:pointer;flex-shrink:0;}
     .cg-sr-main{flex-direction:column!important;padding:16px 16px 60px!important;}
     .cg-sr-toolbar{width:100%;justify-content:space-between!important;}
     .cg-sr-dates-pop{left:auto;right:0;transform:none;width:min(320px,92vw);}
+    /* ---- 12.2 mobile pass ------------------------------------------
+       Tap targets reach 44px, every form control reaches 16px (no iOS
+       focus zoom), and no meta text stays under 12px. */
+    /* The nav wraps to two or three rows below 768px; left sticky it would
+       cover up to a third of the screen while scrolling. */
+    .cg-sr-nav{position:static!important;}
+    .cg-sr-logo{min-height:44px;}
+    .cg-sr-navq{font-size:16px!important;min-height:44px!important;}
+    .cg-sr-navbtn{width:44px!important;height:44px!important;}
+    .cg-sr-dates-btn{min-height:44px;font-size:13.5px;}
+    .cg-sr-navseg{font-size:13px;}
+    .cg-sr-navjoin{min-height:44px!important;display:inline-flex!important;align-items:center!important;}
+    .cg-sr-name{display:flex;align-items:center;min-height:44px;}
+    .cg-sr-cta{min-height:44px!important;justify-content:center;}
+    .cg-sr-sortlabel{font-size:13.5px!important;}
+    .cg-sr-sort{font-size:16px!important;min-height:44px!important;}
+    .cg-sr-fname{font-size:16px!important;min-height:44px!important;}
+    .cg-sr-aside input[type=range]{font-size:16px;min-height:44px;}
+    .cg-sr-aside label{min-height:44px!important;}
+    .cg-sr-clearfilters{font-size:12px!important;min-height:44px!important;}
+    .cg-sr-reviewbox,.cg-sr-off,.cg-sr-per,.cg-sr-staynote{font-size:12px!important;}
+    .cg-club-eyebrow,.cg-club-note,.cg-club-eglabel{font-size:12px!important;}
+    .cg-club-fine{font-size:12px!important;line-height:1.45!important;}
+    .cg-sr-footlink{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;}
+    .cg-club-cta{min-height:44px;display:inline-flex!important;align-items:center;}
   }
   @media (max-width: 480px) {
     .cg-club-card{padding:22px 18px!important;}
-    aside label{padding:10px 0!important;min-height:40px!important;}
-    .cg-sr-clearfilters{padding:10px 14px!important;min-height:40px!important;}
-    section select{padding:11px 14px!important;min-height:40px!important;}
+    aside label{padding:10px 0!important;min-height:44px!important;}
+    .cg-sr-clearfilters{padding:10px 14px!important;min-height:44px!important;}
+    .cg-sr-sort{padding:11px 14px!important;min-height:44px!important;}
     .cg-sr-card{flex-direction:column!important;min-height:0!important;}
     .cg-sr-img{flex:0 0 auto!important;width:100%!important;height:180px!important;}
     .cg-sr-details{flex-direction:column!important;gap:12px!important;padding:16px!important;}
     .cg-sr-info{flex:1 1 auto!important;}
     .cg-sr-price{align-items:flex-start!important;width:100%!important;}
-    .cg-sr-cta{min-height:40px!important;}
-    .cg-sr-navjoin{padding:12px 20px!important;min-height:40px!important;display:inline-flex!important;align-items:center!important;}
-    .cg-sr-navform{flex:1 1 100%!important;width:100%!important;min-width:0!important;padding:6px 6px 6px 14px!important;gap:0!important;}
-    .cg-sr-navq{width:auto!important;min-width:0!important;flex:1 1 40px!important;}
-    .cg-sr-navdiv{margin:0 8px!important;flex-shrink:0!important;}
-    .cg-sr-navseg{min-width:0!important;max-width:78px!important;flex:0 1 auto!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important;font-size:11px!important;}
-    .cg-sr-dates-btn{max-width:78px;overflow:hidden;text-overflow:ellipsis;}
+    .cg-sr-navjoin{padding:12px 20px!important;order:2;margin-left:auto;}
+    .cg-sr-navrow{gap:10px!important;padding:10px 14px!important;}
+    .cg-sr-navform{order:3;}
+    /* Nav search pill (12.2): one row for the query + search button, a
+       second row for dates and guests. The old single row squeezed the
+       dates to 78px ("Jan 14 - Ja") and shrank its text to 11px. */
+    .cg-sr-navform{display:grid!important;grid-template-columns:1fr auto;align-items:center;gap:8px 10px!important;border-radius:20px!important;padding:8px 8px 10px 14px!important;flex:1 1 100%!important;width:100%!important;min-width:0!important;}
+    .cg-sr-navdiv{display:none!important;}
+    .cg-sr-navq{grid-column:1;grid-row:1;width:auto!important;min-width:0!important;}
+    .cg-sr-navbtn{grid-column:2;grid-row:1;margin-left:0!important;}
+    .cg-sr-dates{grid-column:1;grid-row:2;min-width:0;}
+    .cg-sr-navguests{grid-column:2;grid-row:2;justify-self:end;white-space:nowrap;}
+    .cg-sr-navseg{max-width:none!important;overflow:visible!important;}
+    .cg-sr-dates-btn{max-width:none;overflow:visible;}
+    .cg-sr-dates-pop{left:0!important;right:auto!important;width:min(300px,calc(100vw - 40px))!important;}
+    /* Results toolbar: the heading, the Filters button and the sort
+       select did not fit on one row (page went to 324px at 320px). */
+    .cg-sr-toolbar{flex-direction:column!important;align-items:stretch!important;gap:10px!important;}
+    .cg-sr-toolctl{margin-left:0!important;flex-wrap:wrap!important;gap:10px!important;}
+    .cg-sr-filters-btn{flex:0 1 auto!important;}
+    .cg-sr-sortlabel{flex:1 1 190px!important;min-width:0!important;justify-content:flex-end;white-space:nowrap;}
+    .cg-sr-sort{flex:0 1 auto!important;min-width:0!important;}
   }
 </style>
 </helmet>
 
-<nav style="position:sticky;top:0;z-index:50;background:rgba(255,255,255,0.94);backdrop-filter:blur(12px);border-bottom:1px solid rgba(14,21,86,0.08);">
-  <div style="max-width:1280px;margin:0 auto;padding:12px 24px;display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;">
-    <a href="/" style="display:flex;align-items:center;"><img src="assets/cg-logo.png" alt="cheapgetaway.com" width="2000" height="500" style="height:34px; width:auto;display:block;"></a>
+<nav class="cg-sr-nav" style="position:sticky;top:0;z-index:50;background:rgba(255,255,255,0.94);backdrop-filter:blur(12px);border-bottom:1px solid rgba(14,21,86,0.08);">
+  <div class="cg-sr-navrow" style="max-width:1280px;margin:0 auto;padding:12px 24px;display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;">
+    <a class="cg-sr-logo" href="/" style="display:flex;align-items:center;"><img src="assets/cg-logo.png" alt="cheapgetaway.com" width="2000" height="500" style="height:34px; width:auto;display:block;"></a>
     <form onSubmit="{{ navSearch }}" class="cg-sr-navform" style="display:flex;align-items:center;gap:2px;background:#fff;border:1.5px solid rgba(14,21,86,0.14);border-radius:999px;padding:6px 6px 6px 18px;font-size:13.5px;font-weight:800;color:#0e1556;box-shadow:0 2px 8px rgba(14,21,86,0.04);flex:0 1 460px;">
       <input id="cg-nav-q" type="text" defaultValue="{{ queryVal }}" placeholder="Where to?" class="cg-sr-navq" style="border:none;background:transparent;font-size:13.5px;font-weight:800;color:#0e1556;width:110px;flex:1;">
       <span class="cg-sr-navdiv" style="width:1px;height:16px;background:rgba(14,21,86,0.14);margin:0 12px;"></span>
@@ -97,8 +141,8 @@
         </sc-if>
       </div>
       <span class="cg-sr-navdiv" style="width:1px;height:16px;background:rgba(14,21,86,0.14);margin:0 12px;"></span>
-      <span class="cg-sr-navseg" style="white-space:nowrap;">{{ guestsLabel }}</span>
-      <button type="submit" aria-label="Search" style="margin-left:12px;width:32px;height:32px;border-radius:50%;background:#38b6ff;border:none;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.5" y2="16.5"></line></svg></button>
+      <span class="cg-sr-navseg cg-sr-navguests" style="white-space:nowrap;">{{ guestsLabel }}</span>
+      <button class="cg-sr-navbtn" type="submit" aria-label="Search" style="margin-left:12px;width:32px;height:32px;border-radius:50%;background:#38b6ff;border:none;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.5" y2="16.5"></line></svg></button>
     </form>
     <a href="/webinar-optin" class="cg-sr-navjoin" style="background:#FF6B8A;color:#fff;font-weight:800;font-size:14px;padding:9px 20px;border-radius:999px;box-shadow:0 8px 24px rgba(255,107,138,0.28);" style-hover="background:#FF87A1;color:#fff;">Join the club</a>
   </div>
@@ -119,7 +163,7 @@
       <div style="display:flex;flex-direction:column;gap:20px;">
         <div>
           <div style="font-size:12.5px;font-weight:900;color:#0e1556;margin-bottom:8px;">Property name</div>
-          <input type="text" placeholder="For example: Hilton" onInput="{{ setNameFilter }}" style="width:100%;border:1.5px solid rgba(14,21,86,0.14);border-radius:10px;padding:9px 12px;font-size:13px;font-weight:700;color:#0b0f1f;background:#f6f7fb;" style-focus="border-color:#38b6ff;background:#fff;">
+          <input class="cg-sr-fname" type="text" placeholder="For example: Hilton" onInput="{{ setNameFilter }}" style="width:100%;border:1.5px solid rgba(14,21,86,0.14);border-radius:10px;padding:9px 12px;font-size:13px;font-weight:700;color:#0b0f1f;background:#f6f7fb;" style-focus="border-color:#38b6ff;background:#fff;">
         </div>
         <div>
           <div style="font-size:12.5px;font-weight:900;color:#0e1556;margin-bottom:8px;">Price per night · up to {{ priceCapLabel }}</div>
@@ -214,14 +258,14 @@
     </sc-if>
     <div class="cg-sr-toolbar" style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;">
       <h1 style="margin:0;font-size:18px;font-weight:900;color:#0e1556;flex:1 1 auto;min-width:0;">{{ resultsTitle }}</h1>
-      <div style="display:flex;align-items:center;gap:10px;flex-shrink:0;margin-left:auto;">
+      <div class="cg-sr-toolctl" style="display:flex;align-items:center;gap:10px;flex-shrink:0;margin-left:auto;">
         <button type="button" class="cg-sr-filters-btn" onClick="{{ openFilters }}" aria-label="Open filters">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"></line><line x1="7" y1="12" x2="17" y2="12"></line><line x1="10" y1="17" x2="14" y2="17"></line></svg>
           Filters
         </button>
-        <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:800;color:#52586b;">
+        <label class="cg-sr-sortlabel" style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:800;color:#52586b;">
           Sort by
-          <select onChange="{{ setSort }}" style="border:1.5px solid rgba(14,21,86,0.14);border-radius:999px;padding:8px 14px;font-size:13px;font-weight:800;color:#0e1556;background:#fff;cursor:pointer;">
+          <select class="cg-sr-sort" onChange="{{ setSort }}" style="border:1.5px solid rgba(14,21,86,0.14);border-radius:999px;padding:8px 14px;font-size:13px;font-weight:800;color:#0e1556;background:#fff;cursor:pointer;">
             <option value="top">Our top picks</option>
             <option value="priceAsc">Price: low to high</option>
             <option value="priceDesc">Price: high to low</option>
@@ -251,7 +295,7 @@
         <div class="cg-sr-details" style="flex:1;min-width:0;padding:18px 22px;display:flex;gap:18px;">
           <div class="cg-sr-info" style="flex:1.4;min-width:0;display:flex;flex-direction:column;gap:6px;">
             <span style="color:#ffb400;font-size:12px;letter-spacing:1.5px;">{{ h.stars }}</span>
-            <a href="{{ h.href }}" style="font-size:17px;font-weight:900;color:#0e1556;line-height:1.25;" style-hover="color:#38b6ff;">{{ h.name }}</a>
+            <a class="cg-sr-name" href="{{ h.href }}" style="font-size:17px;font-weight:900;color:#0e1556;line-height:1.25;" style-hover="color:#38b6ff;">{{ h.name }}</a>
             <span style="font-size:12.5px;color:#52586b;font-weight:600;display:flex;gap:6px;align-items:center;">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#52586b" stroke-width="2.2" style="flex-shrink:0;"><path d="M12 21s-7-6.1-7-11a7 7 0 0 1 14 0c0 4.9-7 11-7 11z"></path><circle cx="12" cy="10" r="2.5"></circle></svg>
               {{ h.address }}
@@ -271,19 +315,19 @@
           </div>
           <div class="cg-sr-price" style="flex:1;display:flex;flex-direction:column;align-items:flex-end;justify-content:space-between;gap:10px;">
             <div style="display:flex;align-items:center;gap:9px;">
-              <span style="display:flex;flex-direction:column;align-items:flex-end;font-size:11.5px;line-height:1.35;"><strong style="font-size:13px;color:#0b0f1f;">{{ h.scoreLabel }}</strong><span style="color:#52586b;font-weight:600;">{{ h.reviews }}</span></span>
+              <span class="cg-sr-reviewbox" style="display:flex;flex-direction:column;align-items:flex-end;font-size:11.5px;line-height:1.35;"><strong style="font-size:13px;color:#0b0f1f;">{{ h.scoreLabel }}</strong><span style="color:#52586b;font-weight:600;">{{ h.reviews }}</span></span>
               <span style="background:#0e1556;color:#fff;font-weight:900;font-size:14px;padding:7px 10px;border-radius:11px 11px 11px 2px;">{{ h.score }}</span>
             </div>
             <div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px;">
               <sc-if value="{{ h.offPct }}" hint-placeholder-val="">
-                <span style="background:#1d9e55;color:#fff;font-weight:900;font-size:11.5px;padding:4px 10px;border-radius:999px;margin-bottom:4px;">{{ h.offPct }} off</span>
+                <span class="cg-sr-off" style="background:#1d9e55;color:#fff;font-weight:900;font-size:11.5px;padding:4px 10px;border-radius:999px;margin-bottom:4px;">{{ h.offPct }} off</span>
               </sc-if>
               <span style="display:flex;align-items:baseline;gap:8px;">
                 <sc-if value="{{ h.strike }}" hint-placeholder-val=""><span style="text-decoration:line-through;color:#5d6478;font-size:13px;font-weight:700;">{{ h.strike }}</span></sc-if>
                 <strong style="font-size:21px;color:#0e1556;font-weight:900;">{{ h.price }}</strong>
-                <span style="font-size:11.5px;color:#52586b;font-weight:600;">/ night</span>
+                <span class="cg-sr-per" style="font-size:11.5px;color:#52586b;font-weight:600;">/ night</span>
               </span>
-              <span style="font-size:11px;color:#52586b;font-weight:600;">{{ h.stayNote }}</span>
+              <span class="cg-sr-staynote" style="font-size:11px;color:#52586b;font-weight:600;">{{ h.stayNote }}</span>
               <a href="{{ h.href }}" class="cg-sr-cta" style="margin-top:8px;background:#38b6ff;color:#0e1556;font-weight:800;font-size:13px;padding:9px 20px;border-radius:999px;display:flex;align-items:center;gap:7px;" style-hover="background:#2da1e6;color:#fff;">See availability <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round"><polyline points="9 5 16 12 9 19"></polyline></svg></a>
             </div>
           </div>
@@ -291,16 +335,16 @@
       </article>
       <sc-if value="{{ h.showClub }}" hint-placeholder-val="">
         <article class="cg-club-card" style="background:#0e1556;color:#fff;border-radius:18px;padding:24px 26px;box-shadow:0 2px 8px rgba(14,21,86,0.04);display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:26px;align-items:center;">
-<div><span style="display:inline-flex;align-items:center;gap:6px;background:rgba(56,182,255,0.18);color:#38b6ff;font-weight:800;font-size:10px;letter-spacing:0.08em;text-transform:uppercase;padding:5px 10px;border-radius:999px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="4" y="10" width="16" height="11" rx="2.5"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg>Why prices are crossed out</span>
+<div><span class="cg-club-eyebrow" style="display:inline-flex;align-items:center;gap:6px;background:rgba(56,182,255,0.18);color:#38b6ff;font-weight:800;font-size:10px;letter-spacing:0.08em;text-transform:uppercase;padding:5px 10px;border-radius:999px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="4" y="10" width="16" height="11" rx="2.5"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg>Why prices are crossed out</span>
 <h2 style="font-size:25px;line-height:1.14;font-weight:900;max-width:450px;margin:12px 0 9px;">{{ clubHeadline }}</h2>
 <p style="font-size:13px;line-height:1.55;font-weight:600;color:rgba(255,255,255,0.85);margin:0;max-width:440px;">Hotels can't publish their lowest rates on public sites — other booking sites would revolt. Members get the same room, same dates, and routinely pay 40–65% less. No coupon hunting.</p>
-<a href="/webinar-optin" style="background:#FF6B8A;color:#fff;font-size:13px;font-weight:900;padding:10px 20px;border-radius:999px;display:inline-block;margin-top:15px;box-shadow:0 8px 24px rgba(255,107,138,0.28);" style-hover="background:#FF87A1;color:#fff;">See how the club works</a>
-<div style="font-size:10.5px;font-weight:700;color:rgba(255,255,255,0.6);margin-top:8px;">Free walkthrough · 2 minutes · No card needed</div></div>
+<a href="/webinar-optin" class="cg-club-cta" style="background:#FF6B8A;color:#fff;font-size:13px;font-weight:900;padding:10px 20px;border-radius:999px;display:inline-block;margin-top:15px;box-shadow:0 8px 24px rgba(255,107,138,0.28);" style-hover="background:#FF87A1;color:#fff;">See how the club works</a>
+<div class="cg-club-note" style="font-size:10.5px;font-weight:700;color:rgba(255,255,255,0.6);margin-top:8px;">Free walkthrough · 2 minutes · No card needed</div></div>
 <sc-if value="{{ clubHasExample }}" hint-placeholder-val=""><div style="background:#fff;border-radius:16px;padding:16px;color:#0e1556;">
-<div style="font-size:10px;letter-spacing:.05em;font-weight:800;text-transform:uppercase;color:#52586b;margin-bottom:10px;">{{ clubExampleLabel }}</div>
+<div class="cg-club-eglabel" style="font-size:10px;letter-spacing:.05em;font-weight:800;text-transform:uppercase;color:#52586b;margin-bottom:10px;">{{ clubExampleLabel }}</div>
 <div style="background:#f6f7fb;border-radius:10px;padding:8px 11px;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#52586b;font-weight:700;">Public price <strong style="font-size:16px;text-decoration:line-through;color:#5d6478;">{{ clubPublicPrice }}</strong></div>
 <div style="background:rgba(192,76,0,0.08);border:1.5px solid rgba(192,76,0,0.35);border-radius:10px;padding:7px 10px;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#b74800;font-weight:800;margin-top:6px;"><span style="display:flex;align-items:center;gap:5px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="4" y="10" width="16" height="11" rx="2.5"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg>Member price</span><strong style="font-size:19px;font-weight:900;">{{ clubMemberPrice }}</strong></div>
-<div style="background:rgba(56,182,255,0.1);border-radius:10px;padding:8px 11px;display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:800;margin-top:6px;">You keep <strong style="font-size:18px;font-weight:900;">{{ clubSavings }}</strong></div><div style="color:#52586b;font-size:9px;line-height:1.4;margin-top:8px;">Typical club savings on a stay like this, not a live quote for these hotels.</div></div></sc-if></article>
+<div style="background:rgba(56,182,255,0.1);border-radius:10px;padding:8px 11px;display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:800;margin-top:6px;">You keep <strong style="font-size:18px;font-weight:900;">{{ clubSavings }}</strong></div><div class="cg-club-fine" style="color:#52586b;font-size:9px;line-height:1.4;margin-top:8px;">Typical club savings on a stay like this, not a live quote for these hotels.</div></div></sc-if></article>
       </sc-if>
     </sc-for>
   </section>
@@ -309,9 +353,9 @@
 <footer style="border-top:1.5px solid rgba(14,21,86,0.08);background:#fff;padding:22px 24px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;">
   <img src="assets/cg-logo.png" alt="cheapgetaway.com" width="2000" height="500" style="height:26px; width:auto;">
   <div style="display:flex;gap:22px;font-size:12.5px;font-weight:700;color:#52586b;flex-wrap:wrap;">
-    <a href="/" style="color:#52586b;" style-hover="color:#38b6ff;">Home</a>
-    <a href="/webinar-optin" style="color:#52586b;" style-hover="color:#38b6ff;">Join the club</a>
-    <a href="/webinar-optin-creator" style="color:#52586b;" style-hover="color:#38b6ff;">For creators</a>
+    <a class="cg-sr-footlink" href="/" style="color:#52586b;" style-hover="color:#38b6ff;">Home</a>
+    <a class="cg-sr-footlink" href="/webinar-optin" style="color:#52586b;" style-hover="color:#38b6ff;">Join the club</a>
+    <a class="cg-sr-footlink" href="/webinar-optin-creator" style="color:#52586b;" style-hover="color:#38b6ff;">For creators</a>
   </div>
   <span style="font-size:12px;font-weight:700;color:#5d6478;">© 2026 cheapgetaway.com</span>
 </footer>

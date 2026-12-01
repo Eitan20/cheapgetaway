@@ -751,3 +751,38 @@ webps; no cache headers in vercel.json. Work on branch `perf/pagespeed`.
   No root `.js` touched (script tags stay `?v=116`). Committed "fix:
   mobile hero layout — compact nav, stacked search card, wrapped chips
   (11.17)" on perf/pagespeed9, not pushed.
+
+
+## Phase 12 — Mobile optimization (2026-12-01)
+
+Spec: docs/spec.md "Phase 12". Branch: fix/mobile-optimization. Audit tool:
+scratchpad/pw/audit.mjs (`node audit.mjs --pages a,b --widths 320,375,414 --desktop --shots DIR`).
+Disjoint file sets so developers can run in parallel.
+
+- [x] **12.1 Web fonts load on dc-runtime pages** (senior-engineer) — root-cause why the
+  Google Fonts stylesheet link disappears after boot; fix; bump ?v= if a root .js changes.
+  DONE: cause = createHelmetManager dedupes helmet links by href only (support.src.js:1337-1342),
+  so rel=preload ate the same-href rel=stylesheet. Fix = font block moved from x-dc helmet to the
+  real <head> on 11 pages. No .js change. Latent runtime bug remains (needs dc-runtime rebuild).
+- [x] **12.2 Home + search** (developer, after 12.1): index.html, search-results.html.
+- [x] **12.3 Booking flow + account** (developer, after 12.1): hotel-detail.html, checkout.html,
+  booking-confirmed.html, my-trips.html, sign-in.html, import.html.
+- [x] **12.4 Funnel** (developer, after 12.1): webinar-optin.html, webinar-optin-creator.html,
+  registration-confirmed.html, join-the-club.html.
+- [x] **12.5 Info pages** (developer, after 12.1): about.html, contact.html, help.html,
+  terms.html, privacy.html, 404.html.
+- [x] **12.6 Verify** (orchestrator): full audit all 18 pages at 320/360/375/390/414/430/768 +
+  1280 regression screenshots; interaction checks (index AI tab, search filters, hotel-detail
+  room select, optin submit → registration-confirmed); `node --test tests/`; fix-up loop.
+- 12.6 result (2026-12-01): orchestrator audit of all 18 pages at 320/360/375/390/414/430/768 —
+  126/126 page×width checks with 0 overflow, 0 clipped, 0 taps <44px, 0 inputs <16px, 0 text <12px,
+  web fonts loaded everywhere; only console errors = localhost-only Google Sign-In 403 (pre-existing).
+  {{ }} expressions, hrefs and on* handlers byte-identical to HEAD on all pages. Desktop 1280
+  unchanged (developer before/after diffs). Opt-in → registration-confirmed flow passes at 375 on
+  both optin pages. Fix-up: sign-in Google button label centered. Tests 33/33. Not committed.
+- [x] **12.7 Homepage mobile polish** (developer, user feedback 2026-12-01): Featured collections
+  too tight on phones; some homepage cards too wordy on phones. Phone-only (≤768px) fixes; desktop
+  copy and layout unchanged.
+  DONE: 4 featured tiles uniform (240/220px, 16px gap, 22px titles, 20px caption inset, stronger
+  gradient); 4 cards get phone-only short copy (.cg-m-only/.cg-d-only). 375 height 12548→12232px.
+  Audit 0 issues at all widths; desktop 1280 byte-identical; tests 33/33.

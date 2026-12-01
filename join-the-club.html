@@ -9,17 +9,21 @@
 <script src="./support.js?v=116" defer></script>
 <script src="./cg-analytics.js?v=1" defer></script>
 <style>x-dc{display:none}</style>
+<!-- Google Fonts live in the real document head, NOT in the x-dc helmet block:
+     the dc runtime de-dupes helmet link tags by href alone, so the rel=preload and
+     rel=stylesheet pair collide and the stylesheet is silently dropped.
+     See createHelmetManager in docs/src/support.src.js. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@400;600;700;800&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@400;600;700;800&display=swap"></noscript>
 </head>
 <body>
 <x-dc>
 <helmet>
 <title>Team Cheap Getaway — Travorium Proof Page</title>
 <meta name="description" content="See how one member turned cheap getaways into recurring income. Join the club and unlock discounted travel plus a shareable earning opportunity.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@400;600;700;800&display=swap">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@400;600;700;800&display=swap" media="print" onload="this.media='all'">
-<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@400;600;700;800&display=swap"></noscript>
 <style>
   @font-face{font-family:'Fredoka Fallback';src:local('Arial');ascent-override:97.4%;descent-override:23.6%;line-gap-override:0%;size-adjust:102.5%;}
   @font-face{font-family:'Nunito Fallback';src:local('Arial');ascent-override:101.1%;descent-override:35.3%;line-gap-override:0%;size-adjust:98.4%;}
@@ -58,6 +62,25 @@
   @media (max-width: 420px) {
     [data-story-toggle] { width: 100%; text-align: center; }
   }
+
+  /* ---------- Phase 12: mobile optimization (phones + tablet) ---------- */
+  @media (max-width: 768px) {
+    [data-stroke] { -webkit-text-stroke-width: 1.8px !important; paint-order: stroke fill; letter-spacing: 0.02em !important; }
+    [data-eyebrow] { font-size: 12px !important; }
+    button[aria-label="Toggle fullscreen"], button[aria-label="Full screen"] { width: 44px !important; height: 44px !important; }
+    [data-story-toggle] { min-height: 44px !important; padding-top: 10px !important; padding-bottom: 10px !important; }
+    [data-stat-label] { font-size: 12px !important; letter-spacing: 0.03em !important; }
+    [data-lang-badge] { font-size: 12px !important; letter-spacing: 0.03em !important; padding: 3px 10px !important; }
+    /* Sticky CTA: one row, <=80px tall incl. the iOS home-indicator inset */
+    [data-sticky-wrap] { padding: 5px 10px calc(5px + env(safe-area-inset-bottom)) !important; }
+    [data-sticky-bar] { flex-wrap: nowrap !important; gap: 10px !important; padding: 8px 10px !important;
+                        border-radius: 18px !important; box-shadow: 4px 4px 0 #1A2258 !important;
+                        width: 100%; max-width: 100% !important; }
+    [data-sticky-text] { flex: 1 1 auto; min-width: 0; font-size: 12px !important; line-height: 1.2 !important; text-align: left !important; }
+    [data-sticky-cta] { flex: 0 0 auto; font-size: 14px !important; padding: 11px 16px !important; }
+    /* Reserve room for the compact bar instead of the 120px desktop reserve */
+    [data-screen-label] > footer { padding-bottom: 96px !important; }
+  }
 </style>
 </helmet>
 
@@ -73,12 +96,12 @@
     <img src="assets/hero-wide.jpg" alt="" width="1600" height="666" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center top; z-index: 0;">
     {{ clouds }}
     <div data-hero-content="" style="position: relative; z-index: 3; width: min(620px, calc(100vw - 24px)); margin-left: auto; margin-right: clamp(12px, 4vw, 64px); padding: clamp(18px, 2.6vw, 44px) clamp(16px, 2vw, 32px) 0; text-align: center; display: flex; flex-direction: column; align-items: center; box-sizing: border-box;">
-      <div data-reveal="" style="display: inline-flex; align-items: center; gap: 9px; background: #FFFFFF; border: 3px solid #1A2258; border-radius: 999px; padding: 8px 16px; font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-weight: 600; font-size: clamp(11px, 1.1vw, 13px); letter-spacing: 0.05em; text-transform: uppercase; box-shadow: 5px 5px 0 #1A2258; max-width: 100%;">
+      <div data-reveal="" data-eyebrow="" style="display: inline-flex; align-items: center; gap: 9px; background: #FFFFFF; border: 3px solid #1A2258; border-radius: 999px; padding: 8px 16px; font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-weight: 600; font-size: clamp(11px, 1.1vw, 13px); letter-spacing: 0.05em; text-transform: uppercase; box-shadow: 5px 5px 0 #1A2258; max-width: 100%;">
         <span style="width: 9px; height: 9px; border-radius: 50%; background: #FF6B8A; flex-shrink: 0;"></span>
         You watched the webinar — this is the proof
       </div>
       <h1 data-reveal="" data-hero-h1="" style="font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-size: clamp(34px, 4.4vw, 64px); line-height: 1.04; letter-spacing: -0.02em; font-weight: 700; margin: 20px 0 0;">
-        Everyone on this page <span style="color: #FFFFFF; text-shadow: 4px 4px 0 #1A2258; -webkit-text-stroke: 2px #1A2258;">said yes</span> to the invite you're holding.
+        Everyone on this page <span data-stroke="" style="color: #FFFFFF; text-shadow: 4px 4px 0 #1A2258; -webkit-text-stroke: 2px #1A2258;">said yes</span> to the invite you're holding.
       </h1>
       <p data-reveal="" style="font-size: clamp(16px, 1.5vw, 21px); line-height: 1.6; font-weight: 700; color: #1A2258; max-width: 640px; margin: 20px auto 0; background: rgba(255,255,255,0.72); backdrop-filter: blur(8px); border-radius: 20px; padding: 16px 24px;">
         Travorium is an invite-only travel club: member pricing on hotels, resorts and cruises — plus a referral income stream for people who can't stop talking about their trips. You've seen how it works. Now watch what members actually do with it.
@@ -126,7 +149,7 @@
 
     <!-- header -->
     <div data-reveal="" style="display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; border-bottom: 3px solid #1A2258; padding-bottom: 18px;">
-      <span style="font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-weight: 700; font-size: clamp(26px, 3vw, 42px); color: #FFD976; -webkit-text-stroke: 2px #1A2258; text-shadow: 3px 3px 0 #1A2258;">01</span>
+      <span data-stroke="" style="font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-weight: 700; font-size: clamp(26px, 3vw, 42px); color: #FFD976; -webkit-text-stroke: 2px #1A2258; text-shadow: 3px 3px 0 #1A2258;">01</span>
       <h2 style="font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-size: clamp(28px, 3.4vw, 52px); font-weight: 700; letter-spacing: -0.02em; margin: 0;">Case study: Julian Bernard</h2>
       <span style="margin-left: auto; font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 800; color: rgba(26,34,88,0.65);">The earner</span>
     </div>
@@ -135,7 +158,7 @@
     <div style="display: flex; flex-wrap: wrap; gap: clamp(32px, 5vw, 72px); align-items: center; justify-content: center; margin-top: clamp(36px, 4vw, 56px);">
       <div data-reveal="" style="flex: 1 1 460px; min-width: 0;">
         <div style="font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-size: clamp(34px, 4.2vw, 64px); font-weight: 700; letter-spacing: -0.02em; line-height: 1.05;">
-          <span style="color: #FFD976; -webkit-text-stroke: 2px #1A2258; text-shadow: 4px 4px 0 #1A2258;">$10K a month</span>, recurring. And Ambassador in under 90 days.
+          <span data-stroke="" style="color: #FFD976; -webkit-text-stroke: 2px #1A2258; text-shadow: 4px 4px 0 #1A2258;">$10K a month</span>, recurring. And Ambassador in under 90 days.
         </div>
         <p style="font-size: clamp(16px, 1.3vw, 19px); font-weight: 600; line-height: 1.6; color: rgba(26,34,88,0.85); max-width: 620px; margin: 24px 0 0;">
           Julian Bernard started at a cell-phone kiosk in the middle of a mall, where even owning the whole thing wouldn't have paid what he wanted. He got coachable, leaned on his team, and hit Ambassador — the company's top rank — in under 90 days. Today he makes about $10,000 a month, recurring, from the people who followed him in.
@@ -175,7 +198,7 @@
   <!-- ============ CHAPTER 02 — THE FEED ============ -->
   <section data-screen-label="02 The Feed" style="position: relative; padding: clamp(72px, 9vw, 130px) min(6vw, 72px) 0;">
     <div data-reveal="" style="display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; border-bottom: 3px solid #1A2258; padding-bottom: 18px;">
-      <span style="font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-weight: 700; font-size: clamp(26px, 3vw, 42px); color: #FFFFFF; -webkit-text-stroke: 2px #1A2258; text-shadow: 3px 3px 0 #1A2258;">02</span>
+      <span data-stroke="" style="font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-weight: 700; font-size: clamp(26px, 3vw, 42px); color: #FFFFFF; -webkit-text-stroke: 2px #1A2258; text-shadow: 3px 3px 0 #1A2258;">02</span>
       <h2 style="font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-size: clamp(28px, 3.4vw, 52px); font-weight: 700; letter-spacing: -0.02em; margin: 0;">This is what members post</h2>
       <span style="margin-left: auto; font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 800; color: rgba(26,34,88,0.6);">The feed</span>
     </div>
@@ -289,23 +312,23 @@
     <div data-reveal="" style="display:flex; gap:16px; flex-wrap:wrap; justify-content:center; margin-top: clamp(48px,6vw,72px);">
       <div style="background:#FFFFFF; border:3px solid #0E1440; border-radius:18px; padding:16px 22px; box-shadow:6px 6px 0 #3EC6D0; transform:rotate(-1.5deg); min-width:150px;">
         <div style="font-family:'Fredoka','Fredoka Fallback',sans-serif; font-size:clamp(26px,2.6vw,34px); font-weight:700; color:#1A2258; line-height:1;">$20K<span style="font-size:0.5em; font-weight:600;">/mo</span></div>
-        <div style="font-size:11px; text-transform:uppercase; letter-spacing:0.06em; font-weight:800; color:rgba(26,34,88,0.6); margin-top:6px;">residual + bonuses</div>
+        <div data-stat-label="" style="font-size:11px; text-transform:uppercase; letter-spacing:0.06em; font-weight:800; color:rgba(26,34,88,0.6); margin-top:6px;">residual + bonuses</div>
       </div>
       <div style="background:#FFFFFF; border:3px solid #0E1440; border-radius:18px; padding:16px 22px; box-shadow:6px 6px 0 #FF6B8A; transform:rotate(1.2deg); min-width:150px;">
         <div style="font-family:'Fredoka','Fredoka Fallback',sans-serif; font-size:clamp(26px,2.6vw,34px); font-weight:700; color:#1A2258; line-height:1;">~9<span style="font-size:0.5em; font-weight:600;"> mo</span></div>
-        <div style="font-size:11px; text-transform:uppercase; letter-spacing:0.06em; font-weight:800; color:rgba(26,34,88,0.6); margin-top:6px;">to replace family income</div>
+        <div data-stat-label="" style="font-size:11px; text-transform:uppercase; letter-spacing:0.06em; font-weight:800; color:rgba(26,34,88,0.6); margin-top:6px;">to replace family income</div>
       </div>
       <div style="background:#FFFFFF; border:3px solid #0E1440; border-radius:18px; padding:16px 22px; box-shadow:6px 6px 0 #58B368; transform:rotate(-0.8deg); min-width:150px;">
         <div style="font-family:'Fredoka','Fredoka Fallback',sans-serif; font-size:clamp(26px,2.6vw,34px); font-weight:700; color:#1A2258; line-height:1;">~$2M</div>
-        <div style="font-size:11px; text-transform:uppercase; letter-spacing:0.06em; font-weight:800; color:rgba(26,34,88,0.6); margin-top:6px;">paid out in &lt;3 years*</div>
+        <div data-stat-label="" style="font-size:11px; text-transform:uppercase; letter-spacing:0.06em; font-weight:800; color:rgba(26,34,88,0.6); margin-top:6px;">paid out in &lt;3 years*</div>
       </div>
       <div style="background:#FFFFFF; border:3px solid #0E1440; border-radius:18px; padding:16px 22px; box-shadow:6px 6px 0 #3FA9F5; transform:rotate(1deg); min-width:150px;">
         <div style="font-family:'Fredoka','Fredoka Fallback',sans-serif; font-size:clamp(26px,2.6vw,34px); font-weight:700; color:#1A2258; line-height:1;">20K+</div>
-        <div style="font-size:11px; text-transform:uppercase; letter-spacing:0.06em; font-weight:800; color:rgba(26,34,88,0.6); margin-top:6px;">partners on their team*</div>
+        <div data-stat-label="" style="font-size:11px; text-transform:uppercase; letter-spacing:0.06em; font-weight:800; color:rgba(26,34,88,0.6); margin-top:6px;">partners on their team*</div>
       </div>
       <div style="background:#FFFFFF; border:3px solid #0E1440; border-radius:18px; padding:16px 22px; box-shadow:6px 6px 0 #FFD976; transform:rotate(-1.1deg); min-width:150px;">
         <div style="font-family:'Fredoka','Fredoka Fallback',sans-serif; font-size:clamp(26px,2.6vw,34px); font-weight:700; color:#1A2258; line-height:1;">3★</div>
-        <div style="font-size:11px; text-transform:uppercase; letter-spacing:0.06em; font-weight:800; color:rgba(26,34,88,0.6); margin-top:6px;">Ambassador rank today</div>
+        <div data-stat-label="" style="font-size:11px; text-transform:uppercase; letter-spacing:0.06em; font-weight:800; color:rgba(26,34,88,0.6); margin-top:6px;">Ambassador rank today</div>
       </div>
     </div>
     <p data-reveal="" style="text-align:center; font-size:12px; font-weight:700; color:rgba(253,246,227,0.5); max-width:700px; margin:20px auto 0; line-height:1.5;">
@@ -367,7 +390,7 @@
   <!-- ============ CHAPTER 01 — WINNERS ============ -->
   <section data-screen-label="04 Stories winners" style="position: relative; padding: clamp(72px, 9vw, 130px) min(6vw, 72px) 0;">
     <div data-reveal="" style="display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; border-bottom: 3px solid #1A2258; padding-bottom: 18px;">
-      <span style="font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-weight: 700; font-size: clamp(26px, 3vw, 42px); color: #FFFFFF; -webkit-text-stroke: 2px #1A2258; text-shadow: 3px 3px 0 #1A2258;">04</span>
+      <span data-stroke="" style="font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-weight: 700; font-size: clamp(26px, 3vw, 42px); color: #FFFFFF; -webkit-text-stroke: 2px #1A2258; text-shadow: 3px 3px 0 #1A2258;">04</span>
       <h2 style="font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-size: clamp(28px, 3.4vw, 52px); font-weight: 700; letter-spacing: -0.02em; margin: 0;">Travorium Stories winners</h2>
       <span style="margin-left: auto; font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 800; color: rgba(26,34,88,0.6);">Real members · real trips</span>
     </div>
@@ -480,22 +503,22 @@
       <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:14px;">
         <div style="background:#FFFFFF; border:3px solid #1A2258; border-radius:16px; padding:14px 20px; box-shadow:5px 5px 0 #3EC6D0; transform:rotate(-1.2deg); min-width:130px;">
           <div style="font-family:'Fredoka','Fredoka Fallback',sans-serif; font-size:26px; font-weight:700; color:#1A2258; line-height:1;">$4.10</div>
-          <div style="font-size:11px; text-transform:uppercase; letter-spacing:0.06em; font-weight:800; color:rgba(26,34,88,0.6); margin-top:6px;">first commission</div>
+          <div data-stat-label="" style="font-size:11px; text-transform:uppercase; letter-spacing:0.06em; font-weight:800; color:rgba(26,34,88,0.6); margin-top:6px;">first commission</div>
         </div>
         <span style="font-family:'Fredoka','Fredoka Fallback',sans-serif; font-size:26px; font-weight:700; color:#1A2258;">→</span>
         <div style="background:#FFFFFF; border:3px solid #1A2258; border-radius:16px; padding:14px 20px; box-shadow:5px 5px 0 #FF6B8A; transform:rotate(1deg); min-width:130px;">
           <div style="font-family:'Fredoka','Fredoka Fallback',sans-serif; font-size:26px; font-weight:700; color:#1A2258; line-height:1;">$10</div>
-          <div style="font-size:11px; text-transform:uppercase; letter-spacing:0.06em; font-weight:800; color:rgba(26,34,88,0.6); margin-top:6px;">they laughed</div>
+          <div data-stat-label="" style="font-size:11px; text-transform:uppercase; letter-spacing:0.06em; font-weight:800; color:rgba(26,34,88,0.6); margin-top:6px;">they laughed</div>
         </div>
         <span style="font-family:'Fredoka','Fredoka Fallback',sans-serif; font-size:26px; font-weight:700; color:#1A2258;">→</span>
         <div style="background:#FFFFFF; border:3px solid #1A2258; border-radius:16px; padding:14px 20px; box-shadow:5px 5px 0 #3FA9F5; transform:rotate(-0.8deg); min-width:130px;">
           <div style="font-family:'Fredoka','Fredoka Fallback',sans-serif; font-size:26px; font-weight:700; color:#1A2258; line-height:1;">1 month</div>
-          <div style="font-size:11px; text-transform:uppercase; letter-spacing:0.06em; font-weight:800; color:rgba(26,34,88,0.6); margin-top:6px;">he did nothing</div>
+          <div data-stat-label="" style="font-size:11px; text-transform:uppercase; letter-spacing:0.06em; font-weight:800; color:rgba(26,34,88,0.6); margin-top:6px;">he did nothing</div>
         </div>
         <span style="font-family:'Fredoka','Fredoka Fallback',sans-serif; font-size:26px; font-weight:700; color:#1A2258;">→</span>
         <div style="background:#FFD976; border:3px solid #1A2258; border-radius:16px; padding:14px 24px; box-shadow:5px 5px 0 #1A2258; transform:rotate(1.4deg); min-width:140px;">
           <div style="font-family:'Fredoka','Fredoka Fallback',sans-serif; font-size:34px; font-weight:700; color:#1A2258; line-height:1;">$3,200</div>
-          <div style="font-size:11px; text-transform:uppercase; letter-spacing:0.06em; font-weight:800; color:rgba(26,34,88,0.7); margin-top:6px;">he couldn't sleep</div>
+          <div data-stat-label="" style="font-size:11px; text-transform:uppercase; letter-spacing:0.06em; font-weight:800; color:rgba(26,34,88,0.7); margin-top:6px;">he couldn't sleep</div>
         </div>
       </div>
       <blockquote style="font-family:'Fredoka','Fredoka Fallback',sans-serif; font-weight:700; font-size:clamp(22px,2.8vw,38px); line-height:1.18; letter-spacing:-0.02em; color:#1A2258; margin:36px auto 0; max-width:760px;">“That's the moment I lost my sleep. I ran upstairs to my wife — ‘Look. Look at this.’”</blockquote>
@@ -506,27 +529,27 @@
     <div data-reveal="" style="display:flex; gap:16px; flex-wrap:wrap; justify-content:center; margin-top: clamp(48px,6vw,72px);">
       <div style="background:#FFFFFF; border:3px solid #1A2258; border-radius:18px; padding:16px 22px; box-shadow:6px 6px 0 #FFD976; transform:rotate(-1.4deg); min-width:150px;">
         <div style="font-family:'Fredoka','Fredoka Fallback',sans-serif; font-size:clamp(26px,2.6vw,34px); font-weight:700; color:#1A2258; line-height:1;">5★</div>
-        <div style="font-size:11px; text-transform:uppercase; letter-spacing:0.06em; font-weight:800; color:rgba(26,34,88,0.6); margin-top:6px;">his rank today</div>
+        <div data-stat-label="" style="font-size:11px; text-transform:uppercase; letter-spacing:0.06em; font-weight:800; color:rgba(26,34,88,0.6); margin-top:6px;">his rank today</div>
       </div>
       <div style="background:#FFFFFF; border:3px solid #1A2258; border-radius:18px; padding:16px 22px; box-shadow:6px 6px 0 #3EC6D0; transform:rotate(1.1deg); min-width:150px;">
         <div style="font-family:'Fredoka','Fredoka Fallback',sans-serif; font-size:clamp(26px,2.6vw,34px); font-weight:700; color:#1A2258; line-height:1;">~$50K<span style="font-size:0.5em; font-weight:600;">/mo</span></div>
-        <div style="font-size:11px; text-transform:uppercase; letter-spacing:0.06em; font-weight:800; color:rgba(26,34,88,0.6); margin-top:6px;">Igor · residual + bonuses</div>
+        <div data-stat-label="" style="font-size:11px; text-transform:uppercase; letter-spacing:0.06em; font-weight:800; color:rgba(26,34,88,0.6); margin-top:6px;">Igor · residual + bonuses</div>
       </div>
       <div style="background:#FFFFFF; border:3px solid #1A2258; border-radius:18px; padding:16px 22px; box-shadow:6px 6px 0 #FF6B8A; transform:rotate(-0.8deg); min-width:150px;">
         <div style="font-family:'Fredoka','Fredoka Fallback',sans-serif; font-size:clamp(26px,2.6vw,34px); font-weight:700; color:#1A2258; line-height:1;">~$70K<span style="font-size:0.5em; font-weight:600;">/mo</span></div>
-        <div style="font-size:11px; text-transform:uppercase; letter-spacing:0.06em; font-weight:800; color:rgba(26,34,88,0.6); margin-top:6px;">household (with Larisa)</div>
+        <div data-stat-label="" style="font-size:11px; text-transform:uppercase; letter-spacing:0.06em; font-weight:800; color:rgba(26,34,88,0.6); margin-top:6px;">household (with Larisa)</div>
       </div>
       <div style="background:#FFFFFF; border:3px solid #1A2258; border-radius:18px; padding:16px 22px; box-shadow:6px 6px 0 #58B368; transform:rotate(1deg); min-width:150px;">
         <div style="font-family:'Fredoka','Fredoka Fallback',sans-serif; font-size:clamp(26px,2.6vw,34px); font-weight:700; color:#1A2258; line-height:1;">$1M+</div>
-        <div style="font-size:11px; text-transform:uppercase; letter-spacing:0.06em; font-weight:800; color:rgba(26,34,88,0.6); margin-top:6px;">first million, ~2 mo ago</div>
+        <div data-stat-label="" style="font-size:11px; text-transform:uppercase; letter-spacing:0.06em; font-weight:800; color:rgba(26,34,88,0.6); margin-top:6px;">first million, ~2 mo ago</div>
       </div>
       <div style="background:#FFFFFF; border:3px solid #1A2258; border-radius:18px; padding:16px 22px; box-shadow:6px 6px 0 #3FA9F5; transform:rotate(-1.1deg); min-width:150px;">
         <div style="font-family:'Fredoka','Fredoka Fallback',sans-serif; font-size:clamp(26px,2.6vw,34px); font-weight:700; color:#1A2258; line-height:1;">17</div>
-        <div style="font-size:11px; text-transform:uppercase; letter-spacing:0.06em; font-weight:800; color:rgba(26,34,88,0.6); margin-top:6px;">trips in his first 2 yrs</div>
+        <div data-stat-label="" style="font-size:11px; text-transform:uppercase; letter-spacing:0.06em; font-weight:800; color:rgba(26,34,88,0.6); margin-top:6px;">trips in his first 2 yrs</div>
       </div>
       <div style="background:#FFFFFF; border:3px solid #1A2258; border-radius:18px; padding:16px 22px; box-shadow:6px 6px 0 #FFD976; transform:rotate(0.9deg); min-width:150px;">
         <div style="font-family:'Fredoka','Fredoka Fallback',sans-serif; font-size:clamp(26px,2.6vw,34px); font-weight:700; color:#1A2258; line-height:1;">~2.5<span style="font-size:0.5em; font-weight:600;"> yrs</span></div>
-        <div style="font-size:11px; text-transform:uppercase; letter-spacing:0.06em; font-weight:800; color:rgba(26,34,88,0.6); margin-top:6px;">time in the business</div>
+        <div data-stat-label="" style="font-size:11px; text-transform:uppercase; letter-spacing:0.06em; font-weight:800; color:rgba(26,34,88,0.6); margin-top:6px;">time in the business</div>
       </div>
     </div>
     <p data-reveal="" style="text-align:center; font-size:12px; font-weight:700; color:rgba(26,34,88,0.5); max-width:700px; margin:20px auto 0; line-height:1.5;">
@@ -596,7 +619,7 @@
   <!-- ============ CHAPTER 06 — MEMBER STORIES ============ -->
   <section data-screen-label="06 Member stories" style="position: relative; padding: clamp(72px, 9vw, 130px) min(6vw, 72px) clamp(44px, 6vw, 80px);">
     <div data-reveal="" style="display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; border-bottom: 3px solid #1A2258; padding-bottom: 18px;">
-      <span style="font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-weight: 700; font-size: clamp(26px, 3vw, 42px); color: #FFFFFF; -webkit-text-stroke: 2px #1A2258; text-shadow: 3px 3px 0 #1A2258;">06</span>
+      <span data-stroke="" style="font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-weight: 700; font-size: clamp(26px, 3vw, 42px); color: #FFFFFF; -webkit-text-stroke: 2px #1A2258; text-shadow: 3px 3px 0 #1A2258;">06</span>
       <h2 style="font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-size: clamp(28px, 3.4vw, 52px); font-weight: 700; letter-spacing: -0.02em; margin: 0;">Real stories, real savings</h2>
       <span style="margin-left: auto; font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 800; color: rgba(26,34,88,0.6);">Straight from members</span>
     </div>
@@ -622,7 +645,7 @@
               </div>
               <div style="flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 6px;">
                 <span style="background: #58B368; color: #FFFFFF; border: 2px solid #1A2258; border-radius: 999px; padding: 5px 12px; font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-weight: 700; font-size: 13px; white-space: nowrap;">Saved {{ s.saved }}</span>
-                <span style="font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; font-weight: 800; color: #1A2258; background: #EFE7CF; border: 1.5px solid #1A2258; border-radius: 999px; padding: 2px 9px; white-space: nowrap;">{{ s.lang }}</span>
+                <span data-lang-badge="" style="font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; font-weight: 800; color: #1A2258; background: #EFE7CF; border: 1.5px solid #1A2258; border-radius: 999px; padding: 2px 9px; white-space: nowrap;">{{ s.lang }}</span>
               </div>
             </div>
             <button onClick="{{ toggleStory }}" data-story-toggle="" aria-expanded="false" style="margin-top: 16px; align-self: flex-start; background: #FFD976; color: #1A2258; border: 3px solid #1A2258; border-radius: 999px; padding: 9px 18px; font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-weight: 600; font-size: 14px; cursor: pointer; box-shadow: 3px 3px 0 #1A2258;" style-hover="transform: translate(-1px,-1px); color: #1A2258; box-shadow: 4px 4px 0 #1A2258;">Read the full story</button>
@@ -648,7 +671,7 @@
               </div>
               <div style="flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 6px;">
                 <span style="background: #58B368; color: #FFFFFF; border: 2px solid #1A2258; border-radius: 999px; padding: 5px 12px; font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-weight: 700; font-size: 13px; white-space: nowrap;">Saved {{ s.saved }}</span>
-                <span style="font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; font-weight: 800; color: #1A2258; background: #EFE7CF; border: 1.5px solid #1A2258; border-radius: 999px; padding: 2px 9px; white-space: nowrap;">{{ s.lang }}</span>
+                <span data-lang-badge="" style="font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; font-weight: 800; color: #1A2258; background: #EFE7CF; border: 1.5px solid #1A2258; border-radius: 999px; padding: 2px 9px; white-space: nowrap;">{{ s.lang }}</span>
               </div>
             </div>
             <button onClick="{{ toggleStory }}" data-story-toggle="" aria-expanded="false" style="margin-top: 16px; align-self: flex-start; background: #FFD976; color: #1A2258; border: 3px solid #1A2258; border-radius: 999px; padding: 9px 18px; font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-weight: 600; font-size: 14px; cursor: pointer; box-shadow: 3px 3px 0 #1A2258;" style-hover="transform: translate(-1px,-1px); color: #1A2258; box-shadow: 4px 4px 0 #1A2258;">Read the full story</button>
@@ -665,7 +688,7 @@
     <div style="position: relative; z-index: 2; max-width: 880px; margin: 0 auto;">
       <div data-reveal="" style="display: inline-block; background: #FFFFFF; border: 3px solid #1A2258; border-radius: 999px; padding: 9px 20px; font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-weight: 600; font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; box-shadow: 5px 5px 0 #1A2258;">The webinar was the pitch — this page was the evidence</div>
       <h2 data-reveal="" style="font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-size: clamp(38px, 5.2vw, 78px); font-weight: 700; letter-spacing: -0.02em; line-height: 1.02; margin: 26px 0 0;">
-        The only person not <span style="color: #FFFFFF; -webkit-text-stroke: 2px #1A2258; text-shadow: 4px 4px 0 #1A2258;">in the videos yet</span> is you.
+        The only person not <span data-stroke="" style="color: #FFFFFF; -webkit-text-stroke: 2px #1A2258; text-shadow: 4px 4px 0 #1A2258;">in the videos yet</span> is you.
       </h2>
       <p data-reveal="" style="font-size: clamp(16px, 1.4vw, 20px); font-weight: 600; line-height: 1.6; color: rgba(26,34,88,0.8); max-width: 620px; margin: 24px auto 0;">
         Join through this link and you enroll directly under Team Cheap Getaway — the people who will actually pick up the phone when you ask how Julian did it.
@@ -686,10 +709,10 @@
   </footer>
 
   <!-- ============ STICKY CTA ============ -->
-  <div style="position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; display: flex; justify-content: center; padding: 14px 16px; pointer-events: none; transform: {{ stickyTransform }}; transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);">
-    <div style="pointer-events: auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; background: #FFFFFF; border: 3px solid #1A2258; border-radius: 22px; padding: 10px 14px; box-shadow: 7px 7px 0 #1A2258; max-width: calc(100vw - 24px); box-sizing: border-box;">
-      <span style="font-size: clamp(12.5px, 2.6vw, 15px); font-weight: 800; color: #1A2258; text-align: center; line-height: 1.25;">Invite-only · you're in through <span style="color: #3FA9F5;">Team Cheap Getaway</span></span>
-      <a href="https://travorium.com/enroll.php?sponsor=106720" target="_blank" rel="noopener" onClick="{{ trackEnroll }}" style="background: #FF6B8A; color: #FFFFFF; font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-weight: 600; font-size: 15px; padding: 12px 24px; border-radius: 999px; border: 3px solid #1A2258; white-space: nowrap;" style-hover="background: #FF87A1; color: #FFFFFF;">{{ ctaLabel }} →</a>
+  <div data-sticky-wrap="" style="position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; display: flex; justify-content: center; padding: 14px 16px; pointer-events: none; transform: {{ stickyTransform }}; transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);">
+    <div data-sticky-bar="" style="pointer-events: auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; background: #FFFFFF; border: 3px solid #1A2258; border-radius: 22px; padding: 10px 14px; box-shadow: 7px 7px 0 #1A2258; max-width: calc(100vw - 24px); box-sizing: border-box;">
+      <span data-sticky-text="" style="font-size: clamp(12.5px, 2.6vw, 15px); font-weight: 800; color: #1A2258; text-align: center; line-height: 1.25;">Invite-only · you're in through <span style="color: #3FA9F5;">Team Cheap Getaway</span></span>
+      <a href="https://travorium.com/enroll.php?sponsor=106720" target="_blank" rel="noopener" onClick="{{ trackEnroll }}" data-sticky-cta="" style="background: #FF6B8A; color: #FFFFFF; font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-weight: 600; font-size: 15px; padding: 12px 24px; border-radius: 999px; border: 3px solid #1A2258; white-space: nowrap;" style-hover="background: #FF87A1; color: #FFFFFF;">{{ ctaLabel }} →</a>
     </div>
   </div>
 

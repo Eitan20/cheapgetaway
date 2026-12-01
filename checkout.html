@@ -11,17 +11,21 @@
 <script src="./cg-rates.js?v=116" defer></script>
 <script src="./cg-analytics.js?v=1" defer></script>
 <style>x-dc{display:none}</style>
+<!-- Google Fonts live in the real document head, NOT in the x-dc helmet block:
+     the dc runtime de-dupes helmet link tags by href alone, so the rel=preload and
+     rel=stylesheet pair collide and the stylesheet is silently dropped.
+     See createHelmetManager in docs/src/support.src.js. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap"></noscript>
 </head>
 <body>
 <x-dc>
 <helmet>
 <title>Checkout — cheapgetaway.com</title>
 <meta name="description" content="Complete your hotel booking securely. Review your room, dates, and member price before confirming your reservation on cheapgetaway.com.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" media="print" onload="this.media='all'">
-<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap"></noscript>
 <style>
   @font-face{font-family:'Nunito Fallback';src:local('Arial');ascent-override:101.1%;descent-override:35.3%;line-gap-override:0%;size-adjust:98.4%;}
   html,body{margin:0;padding:0;background:#f6f7fb;font-family:'Nunito','Nunito Fallback',sans-serif;color:#0b0f1f;}
@@ -38,12 +42,20 @@
     main.cg-checkout-main{padding:16px 16px 64px;}
     #cg-payment-target{width:100%;}
   }
+  @media (max-width:768px){
+    /* 16px keeps iOS from zooming the viewport when a guest field gets focus */
+    #cg-co-first,#cg-co-last,#cg-co-email,#cg-co-phone{font-size:16px!important;}
+    .cg-co-logo{min-height:44px;}
+    .cg-co-back{min-height:44px!important;padding:6px 0!important;}
+    .cg-co-backbtn{min-height:44px!important;display:inline-flex!important;align-items:center!important;}
+    .cg-co-tax{font-size:12px!important;}
+  }
 </style>
 </helmet>
 
 <nav style="position:sticky;top:0;z-index:50;background:rgba(255,255,255,0.94);backdrop-filter:blur(12px);">
   <div style="max-width:1100px;margin:0 auto;padding:12px 24px;display:flex;align-items:center;justify-content:space-between;gap:20px;">
-    <a href="/" style="display:flex;align-items:center;"><img src="assets/cg-logo.png" alt="cheapgetaway.com" width="2000" height="500" style="height:40px; width:auto;display:block;"></a>
+    <a href="/" class="cg-co-logo" style="display:flex;align-items:center;"><img src="assets/cg-logo.png" alt="cheapgetaway.com" width="2000" height="500" style="height:40px; width:auto;display:block;"></a>
     <div style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:800;color:#52586b;">
       <span style="color:#1d9e55;display:flex;align-items:center;gap:6px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1d9e55" stroke-width="2.4" stroke-linecap="round"><rect x="4" y="10" width="16" height="11" rx="2.5"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg>Secure checkout</span>
     </div>
@@ -52,7 +64,7 @@
 
 <main class="cg-checkout-main" style="max-width:1100px;margin:0 auto;padding:24px 24px 80px;display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap;">
   <section style="flex:1.6 1 420px;min-width:0;display:flex;flex-direction:column;gap:18px;">
-    <a href="{{ backHref }}" style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:800;color:#52586b;width:fit-content;" style-hover="color:#38b6ff;">
+    <a href="{{ backHref }}" class="cg-co-back" style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:800;color:#52586b;width:fit-content;" style-hover="color:#38b6ff;">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><polyline points="14 6 8 12 14 18"></polyline></svg>
       Back to hotel
     </a>
@@ -95,7 +107,7 @@
         <div style="background:#fff;border-radius:20px;padding:24px;box-shadow:0 8px 24px rgba(14,21,86,0.06);display:flex;flex-direction:column;gap:10px;">
           <p style="margin:0;font-size:15px;font-weight:800;color:#0e1556;">This room just sold out for your dates.</p>
           <p style="margin:0;font-size:13.5px;font-weight:600;color:#52586b;line-height:1.55;">Live availability changed while you were checking out. Head back to the hotel page to pick another room or adjust your dates.</p>
-          <a href="{{ backHref }}" style="margin-top:6px;background:#38b6ff;color:#0e1556;font-weight:800;font-size:14px;padding:11px 22px;border-radius:999px;width:fit-content;" style-hover="background:#2da1e6;color:#fff;">Back to the hotel</a>
+          <a href="{{ backHref }}" class="cg-co-backbtn" style="margin-top:6px;background:#38b6ff;color:#0e1556;font-weight:800;font-size:14px;padding:11px 22px;border-radius:999px;width:fit-content;" style-hover="background:#2da1e6;color:#fff;">Back to the hotel</a>
         </div>
       </sc-if>
 
@@ -175,7 +187,7 @@
           <div style="display:flex;justify-content:space-between;gap:10px;"><span style="color:#52586b;">Policy</span><span style="color:{{ refundColor }};">{{ refundLabel }}</span></div>
         </div>
         <div style="border-top:1.5px solid rgba(14,21,86,0.08);padding-top:12px;display:flex;justify-content:space-between;align-items:baseline;gap:10px;">
-          <span style="font-size:14px;font-weight:900;color:#0e1556;">Total <span style="font-weight:600;color:#52586b;font-size:11.5px;">incl. taxes</span></span>
+          <span style="font-size:14px;font-weight:900;color:#0e1556;">Total <span class="cg-co-tax" style="font-weight:600;color:#52586b;font-size:11.5px;">incl. taxes</span></span>
           <strong style="font-size:24px;font-weight:900;color:#0e1556;">{{ priceLabel }}</strong>
         </div>
       </div>

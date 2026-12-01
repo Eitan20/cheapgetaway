@@ -9,17 +9,21 @@
 <script src="./support.js?v=116" defer></script>
 <script src="./cg-analytics.js?v=1" defer></script>
 <style>x-dc{display:none}</style>
+<!-- Google Fonts live in the real document head, NOT in the x-dc helmet block:
+     the dc runtime de-dupes helmet link tags by href alone, so the rel=preload and
+     rel=stylesheet pair collide and the stylesheet is silently dropped.
+     See createHelmetManager in docs/src/support.src.js. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@400;600;700;800&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@400;600;700;800&display=swap"></noscript>
 </head>
 <body>
 <x-dc>
 <helmet>
 <title>Unlock Members-Only Hotel Prices — Free Workshop</title>
 <meta name="description" content="Reserve your seat for a free workshop and unlock members-only hotel prices on 2M+ properties — real deals, real savings, no catch.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@400;600;700;800&display=swap">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@400;600;700;800&display=swap" media="print" onload="this.media='all'">
-<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@400;600;700;800&display=swap"></noscript>
 <style>
   @font-face{font-family:'Fredoka Fallback';src:local('Arial');ascent-override:97.4%;descent-override:23.6%;line-gap-override:0%;size-adjust:102.5%;}
   @font-face{font-family:'Nunito Fallback';src:local('Arial');ascent-override:101.1%;descent-override:35.3%;line-gap-override:0%;size-adjust:98.4%;}
@@ -54,6 +58,20 @@
     background: #000 !important;
   }
   video::-webkit-media-controls { z-index: 2147483647; }
+
+  /* ---------- Phase 12: mobile optimization (phones + tablet) ---------- */
+  @media (max-width: 768px) {
+    /* Fredoka outline headlines: a 2px centre stroke closes the counters and
+       crowds the glyphs at phone sizes — thin it so the words stay readable. */
+    [data-stroke] { -webkit-text-stroke-width: 1.8px !important; paint-order: stroke fill; letter-spacing: 0.02em !important; }
+    [data-eyebrow] { font-size: 12px !important; }
+    /* Video controls: 40px hit area -> 44px */
+    button[aria-label="Full screen"] { width: 44px !important; height: 44px !important; }
+    /* Countdown: 11px labels -> 12px, cells share the row instead of overflowing */
+    [data-cd-row] { gap: 10px !important; width: 100%; max-width: 420px; }
+    [data-cd-cell] { padding: 14px 8px !important; min-width: 0 !important; flex: 1 1 0 !important; text-align: center; }
+    [data-cd-label] { font-size: 12px !important; letter-spacing: 0.03em !important; }
+  }
 </style>
 </helmet>
 
@@ -68,13 +86,13 @@
   <section data-screen-label="Hero" style="position: relative; overflow: hidden; padding: clamp(40px, 6vw, 80px) min(6vw, 72px) clamp(20px, 3vw, 40px);">
     {{ clouds }}
     <div style="position: relative; z-index: 3; max-width: 920px; margin: 0 auto; text-align: center; display: flex; flex-direction: column; align-items: center;">
-      <div style="display: inline-flex; align-items: center; gap: 9px; background: #FFFFFF; border: 3px solid #1A2258; border-radius: 999px; padding: 8px 18px; font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-weight: 600; font-size: clamp(11px, 1.1vw, 13px); letter-spacing: 0.06em; text-transform: uppercase; box-shadow: 5px 5px 0 #1A2258;">
+      <div data-eyebrow="" style="display: inline-flex; align-items: center; gap: 9px; background: #FFFFFF; border: 3px solid #1A2258; border-radius: 999px; padding: 8px 18px; font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-weight: 600; font-size: clamp(11px, 1.1vw, 13px); letter-spacing: 0.06em; text-transform: uppercase; box-shadow: 5px 5px 0 #1A2258;">
         <span style="width: 9px; height: 9px; border-radius: 50%; background: #FF6B8A; flex-shrink: 0;"></span>
         {{ eyebrow }}
       </div>
       <h1 style="font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-weight: 700; letter-spacing: -0.02em; line-height: 1.02; margin: 22px 0 0;">
         <span style="display: block; font-size: clamp(20px, 2.4vw, 30px); color: rgba(26,34,88,0.72); font-weight: 600; letter-spacing: 0; margin-bottom: 10px;">The trips you’re already planning…</span>
-        <span style="font-size: clamp(34px, 5vw, 66px); display: block;">could cost <span style="color: #FFFFFF; text-shadow: 4px 4px 0 #1A2258; -webkit-text-stroke: 2px #1A2258;">about half as much.</span></span>
+        <span style="font-size: clamp(34px, 5vw, 66px); display: block;">could cost <span data-stroke="" style="color: #FFFFFF; text-shadow: 4px 4px 0 #1A2258; -webkit-text-stroke: 2px #1A2258;">about half as much.</span></span>
       </h1>
       <p style="font-size: clamp(16px, 1.35vw, 20px); line-height: 1.6; font-weight: 700; max-width: 700px; margin: 22px auto 0; background: rgba(255,255,255,0.72); backdrop-filter: blur(8px); border-radius: 20px; padding: 16px 24px;">
         There’s a members-only layer of hotel pricing the public sites never show you. On this free workshop we pull it up live — the same rooms, the same dates, at rates 40–70% lower. No timeshare pitch, no points to juggle, no catch hiding in the fine print.
@@ -140,18 +158,18 @@
     <!-- countdown -->
     <div style="position: relative; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 20px; max-width: 1080px; margin: clamp(48px, 5vw, 72px) auto 0; text-align: center;">
       <div style="font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-weight: 700; font-style: italic; font-size: clamp(22px, 2.4vw, 34px); letter-spacing: -0.01em;">The next workshop starts in…</div>
-      <div style="display: flex; gap: clamp(12px, 1.6vw, 20px);">
-        <div style="background: #FFFFFF; border: 3px solid #1A2258; border-radius: 20px; padding: 16px clamp(16px, 2.4vw, 30px); box-shadow: 7px 7px 0 #3EC6D0; min-width: clamp(72px, 8vw, 100px); box-sizing: border-box;">
+      <div data-cd-row="" style="display: flex; gap: clamp(12px, 1.6vw, 20px);">
+        <div data-cd-cell="" style="background: #FFFFFF; border: 3px solid #1A2258; border-radius: 20px; padding: 16px clamp(16px, 2.4vw, 30px); box-shadow: 7px 7px 0 #3EC6D0; min-width: clamp(72px, 8vw, 100px); box-sizing: border-box;">
           <div style="font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-weight: 700; font-size: clamp(34px, 4vw, 54px); line-height: 1; font-variant-numeric: tabular-nums;">{{ cdH }}</div>
-          <div style="font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 800; color: rgba(26,34,88,0.6); margin-top: 8px;">Hours</div>
+          <div data-cd-label="" style="font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 800; color: rgba(26,34,88,0.6); margin-top: 8px;">Hours</div>
         </div>
-        <div style="background: #FFFFFF; border: 3px solid #1A2258; border-radius: 20px; padding: 16px clamp(16px, 2.4vw, 30px); box-shadow: 7px 7px 0 #FF6B8A; min-width: clamp(72px, 8vw, 100px); box-sizing: border-box;">
+        <div data-cd-cell="" style="background: #FFFFFF; border: 3px solid #1A2258; border-radius: 20px; padding: 16px clamp(16px, 2.4vw, 30px); box-shadow: 7px 7px 0 #FF6B8A; min-width: clamp(72px, 8vw, 100px); box-sizing: border-box;">
           <div style="font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-weight: 700; font-size: clamp(34px, 4vw, 54px); line-height: 1; font-variant-numeric: tabular-nums;">{{ cdM }}</div>
-          <div style="font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 800; color: rgba(26,34,88,0.6); margin-top: 8px;">Minutes</div>
+          <div data-cd-label="" style="font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 800; color: rgba(26,34,88,0.6); margin-top: 8px;">Minutes</div>
         </div>
-        <div style="background: #FFFFFF; border: 3px solid #1A2258; border-radius: 20px; padding: 16px clamp(16px, 2.4vw, 30px); box-shadow: 7px 7px 0 #FFD976; min-width: clamp(72px, 8vw, 100px); box-sizing: border-box;">
+        <div data-cd-cell="" style="background: #FFFFFF; border: 3px solid #1A2258; border-radius: 20px; padding: 16px clamp(16px, 2.4vw, 30px); box-shadow: 7px 7px 0 #FFD976; min-width: clamp(72px, 8vw, 100px); box-sizing: border-box;">
           <div style="font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-weight: 700; font-size: clamp(34px, 4vw, 54px); line-height: 1; font-variant-numeric: tabular-nums;">{{ cdS }}</div>
-          <div style="font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 800; color: rgba(26,34,88,0.6); margin-top: 8px;">Seconds</div>
+          <div data-cd-label="" style="font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 800; color: rgba(26,34,88,0.6); margin-top: 8px;">Seconds</div>
         </div>
       </div>
       <button onClick="{{ focusForm }}" style="background: #FF6B8A; color: #FFFFFF; font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-weight: 600; font-size: clamp(17px, 1.5vw, 21px); padding: 16px 36px; border-radius: 999px; border: 3px solid #1A2258; cursor: pointer; animation: cg-pop 2.4s ease-in-out infinite;" style-hover="background: #FF87A1;">{{ formCta }} →</button>
@@ -281,17 +299,17 @@
     </div>
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 22px; max-width: 1000px; margin: clamp(44px, 5vw, 64px) auto 0;">
       <div style="background: #FFFFFF; border: 3px solid #1A2258; border-radius: 22px; padding: 26px; box-shadow: 8px 8px 0 #3EC6D0; transform: rotate(-0.8deg);">
-        <div style="font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-weight: 700; font-size: clamp(26px, 3vw, 40px); color: #FFD976; -webkit-text-stroke: 2px #1A2258; text-shadow: 3px 3px 0 #1A2258;">01</div>
+        <div data-stroke="" style="font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-weight: 700; font-size: clamp(26px, 3vw, 40px); color: #FFD976; -webkit-text-stroke: 2px #1A2258; text-shadow: 3px 3px 0 #1A2258;">01</div>
         <div style="font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-weight: 700; font-size: 20px; color: #1A2258; margin: 12px 0 8px;">Watch the walkthrough</div>
         <p style="font-size: 15px; line-height: 1.55; font-weight: 600; color: rgba(26,34,88,0.78); margin: 0;">Five to ten minutes, live — the member portal on screen, real price comparisons side by side.</p>
       </div>
       <div style="background: #FFFFFF; border: 3px solid #1A2258; border-radius: 22px; padding: 26px; box-shadow: 8px 8px 0 #FF6B8A; transform: rotate(0.7deg);">
-        <div style="font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-weight: 700; font-size: clamp(26px, 3vw, 40px); color: #FF6B8A; -webkit-text-stroke: 2px #1A2258; text-shadow: 3px 3px 0 #1A2258;">02</div>
+        <div data-stroke="" style="font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-weight: 700; font-size: clamp(26px, 3vw, 40px); color: #FF6B8A; -webkit-text-stroke: 2px #1A2258; text-shadow: 3px 3px 0 #1A2258;">02</div>
         <div style="font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-weight: 700; font-size: 20px; color: #1A2258; margin: 12px 0 8px;">Compare a real trip</div>
         <p style="font-size: 15px; line-height: 1.55; font-weight: 600; color: rgba(26,34,88,0.78); margin: 0;">Pull up a trip you’d actually take and check the member rate on the same hotel, same dates.</p>
       </div>
       <div style="background: #FFFFFF; border: 3px solid #1A2258; border-radius: 22px; padding: 26px; box-shadow: 8px 8px 0 #58B368; transform: rotate(-0.6deg);">
-        <div style="font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-weight: 700; font-size: clamp(26px, 3vw, 40px); color: #58B368; -webkit-text-stroke: 2px #1A2258; text-shadow: 3px 3px 0 #1A2258;">03</div>
+        <div data-stroke="" style="font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-weight: 700; font-size: clamp(26px, 3vw, 40px); color: #58B368; -webkit-text-stroke: 2px #1A2258; text-shadow: 3px 3px 0 #1A2258;">03</div>
         <div style="font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-weight: 700; font-size: 20px; color: #1A2258; margin: 12px 0 8px;">Book it for less</div>
         <p style="font-size: 15px; line-height: 1.55; font-weight: 600; color: rgba(26,34,88,0.78); margin: 0;">If the math works — and it usually does — join and keep the difference on every trip after.</p>
       </div>
@@ -303,7 +321,7 @@
     {{ ctaClouds }}
     <div style="position: relative; z-index: 2; max-width: 800px; margin: 0 auto;">
       <h2 style="font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-size: clamp(32px, 4.6vw, 64px); font-weight: 700; letter-spacing: -0.02em; line-height: 1.04; margin: 0;">
-        Stop paying the <span style="color: #FFFFFF; -webkit-text-stroke: 2px #1A2258; text-shadow: 4px 4px 0 #1A2258;">tourist price.</span>
+        Stop paying the <span data-stroke="" style="color: #FFFFFF; -webkit-text-stroke: 2px #1A2258; text-shadow: 4px 4px 0 #1A2258;">tourist price.</span>
       </h2>
       <p style="font-size: clamp(16px, 1.4vw, 20px); font-weight: 600; line-height: 1.6; color: rgba(26,34,88,0.82); max-width: 580px; margin: 20px auto 0;">
         Save your seat, watch the workshop, and do the math on your own next trip — it takes about 5–10 minutes to know if it’s for you.
