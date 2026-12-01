@@ -11,17 +11,21 @@
 <script src="./cg-rates.js?v=116" defer></script>
 <script src="./cg-analytics.js?v=1" defer></script>
 <style>x-dc{display:none}</style>
+<!-- Google Fonts live in the real document head, NOT in the x-dc helmet block:
+     the dc runtime de-dupes helmet link tags by href alone, so the rel=preload and
+     rel=stylesheet pair collide and the stylesheet is silently dropped.
+     See createHelmetManager in docs/src/support.src.js. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap"></noscript>
 </head>
 <body>
 <x-dc>
 <helmet>
 <title>Hotel details — cheapgetaway.com</title>
 <meta name="description" content="View photos, amenities, guest reviews, and real-time member pricing for this hotel, then book your discounted stay directly on cheapgetaway.com.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" media="print" onload="this.media='all'">
-<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap"></noscript>
 <style>
   @font-face{font-family:'Nunito Fallback';src:local('Arial');ascent-override:101.1%;descent-override:35.3%;line-gap-override:0%;size-adjust:98.4%;}
   html,body{margin:0;padding:0;background:#fff;font-family:'Nunito','Nunito Fallback',sans-serif;color:#1a2b3c;}
@@ -46,7 +50,7 @@
   .cg-hd-ai-keep{white-space:nowrap;}
   @media (max-width: 768px) {
     html,body{overflow-x:clip;max-width:100%;}
-    .cg-hd-nav-spacer{height:112px!important;}
+    .cg-hd-nav-spacer{height:124px!important;}
     .cg-hd-nav-row{flex-wrap:wrap!important;gap:8px 10px!important;padding:10px 12px!important;align-items:center!important;justify-content:space-between!important;}
     .cg-hd-nav-logo{flex:0 0 auto!important;}
     .cg-hd-nav-logo img{height:28px!important;width:auto!important;max-width:140px!important;}
@@ -103,7 +107,7 @@
     .cg-hd-showall{bottom:10px!important;right:10px!important;padding:8px 12px!important;font-size:12px!important;max-width:calc(100% - 20px);box-sizing:border-box;}
     .cg-hd-lightbox{padding:16px!important;}
     .cg-hd-lightbox-img{max-width:100%!important;max-height:70vh!important;width:auto!important;height:auto!important;}
-    .cg-hd-sticky-tabs{top:112px!important;flex-wrap:wrap!important;gap:8px!important;align-items:center!important;}
+    .cg-hd-sticky-tabs{top:124px!important;flex-wrap:wrap!important;gap:8px!important;align-items:center!important;}
     .cg-hd-tabs{gap:16px!important;width:100%!important;min-width:0!important;}
     .cg-hd-tabs-cta{width:100%!important;justify-content:space-between!important;padding-bottom:10px;}
     .cg-hd-tabs-cta .cg-hd-from-price{font-size:13px!important;}
@@ -124,12 +128,44 @@
     .cg-hd-ask{padding:20px 16px!important;}
     .cg-hd-club-note{flex-direction:column!important;align-items:flex-start!important;gap:10px!important;}
     .cg-hd-club-note > div:last-child{text-align:left!important;}
+    /* in a column flex box "flex:1 1 200px" becomes a 200px MIN HEIGHT, which
+       left a tall empty gap inside the note; let the blocks size to content */
+    .cg-hd-club-note > div{flex:0 0 auto!important;width:100%!important;}
     .cg-hd-title-row{gap:12px!important;}
     .cg-hd-title-row h1{font-size:clamp(20px,6vw,26px)!important;word-break:break-word;}
+
+    /* --- 12.3 mobile pass: tap targets, iOS-zoom inputs, tiny text --- */
+    /* 16px on every text control keeps iOS from zooming the viewport on focus */
+    #cg-checkin,#cg-checkout,#cg-ask{font-size:16px!important;}
+    select{font-size:16px!important;}
+    #cg-ask{padding:11px 0!important;min-width:0!important;}
+    .cg-hd-askbtn{width:44px!important;height:44px!important;flex-shrink:0;}
+    .cg-hd-nav-logo{min-height:44px!important;}
+    .cg-hd-nav-pill{padding:2px 2px 2px 12px!important;}
+    .cg-hd-nav-search-btn{width:44px!important;height:44px!important;margin-left:8px!important;}
+    .cg-hd-nav-join{min-height:44px!important;display:inline-flex!important;align-items:center!important;}
+    .cg-hd-backlink{min-height:44px!important;}
+    .cg-hd-save{min-height:44px!important;}
+    .cg-hd-selectrooms{min-height:44px!important;}
+    .cg-hd-chip{min-height:44px!important;}
+    .cg-hd-loadmore{min-height:44px!important;}
+    /* vertical padding grows the hit area without moving the text */
+    .cg-hd-maplink,.cg-hd-seelink,.cg-hd-clublink{display:inline-flex!important;align-items:center!important;min-height:44px!important;}
+    .cg-hd-flink{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-height:44px!important;min-width:44px!important;}
+    [aria-label="Previous photo"],[aria-label="Next photo"]{width:44px!important;height:44px!important;font-size:20px!important;}
+    /* nothing visible under 12px on phones */
+    .cg-hd-beta{font-size:12px!important;}
+    .cg-hd-clubnote{font-size:12px!important;}
+    /* the tab row scrolls; fade the right edge so that reads as "more to the right" */
+    .cg-hd-tabs{
+      padding-right:18px!important;
+      -webkit-mask-image:linear-gradient(to right,#000 calc(100% - 26px),rgba(0,0,0,0) 100%);
+      mask-image:linear-gradient(to right,#000 calc(100% - 26px),rgba(0,0,0,0) 100%);
+    }
   }
   @media (max-width: 480px) {
-    .cg-hd-nav-spacer{height:118px!important;}
-    .cg-hd-sticky-tabs{top:118px!important;}
+    .cg-hd-nav-spacer{height:130px!important;}
+    .cg-hd-sticky-tabs{top:130px!important;}
     .cg-hd-gallery > .cg-hd-tile{flex-basis:86%!important;width:86%!important;max-width:86%!important;height:200px!important;}
     .cg-hd-gallery > .cg-hd-tile:first-child{flex-basis:90%!important;width:90%!important;max-width:90%!important;height:220px!important;}
     .cg-hd-nav-logo img{max-width:120px!important;}
@@ -157,7 +193,7 @@
 
 <main class="cg-hd-main" style="max-width:1280px;margin:0 auto;padding:26px 24px 70px;display:flex;flex-direction:column;gap:0;">
 
-  <a href="/" style="display:flex;align-items:center;gap:12px;font-size:15px;font-weight:800;color:#1a2b3c;padding:2px 0;" style-hover="color:#38b6ff;">
+  <a href="/" class="cg-hd-backlink" style="display:flex;align-items:center;gap:12px;font-size:15px;font-weight:800;color:#1a2b3c;padding:2px 0;" style-hover="color:#38b6ff;">
     <span style="width:34px;height:34px;border-radius:50%;background:#fff;border:1px solid #e3e8ee;display:flex;align-items:center;justify-content:center;"><svg width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="14 6 8 12 14 18"></polyline></svg></span>
     See all properties
   </a>
@@ -186,10 +222,10 @@
           <svg width="15" height="15" sc-camel-view-box="0 0 24 24" fill="none" stroke="#5a6a7a" stroke-width="2" style="flex-shrink:0;"><path d="M12 21s-7-6.1-7-11a7 7 0 0 1 14 0c0 4.9-7 11-7 11z"></path><circle cx="12" cy="10" r="2.5"></circle></svg>
           {{ addressLine }}
           <span style="color:#c3ccd5;">•</span>
-          <a href="#overview" style="color:#16202c;text-decoration:underline;font-weight:700;" style-hover="color:#38b6ff;">Show Map</a>
+          <a href="#overview" class="cg-hd-maplink" style="color:#16202c;text-decoration:underline;font-weight:700;" style-hover="color:#38b6ff;">Show Map</a>
         </p>
       </div>
-      <button style="display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #e3e8ee;border-radius:12px;padding:10px 20px;font-size:14.5px;font-weight:700;color:#16202c;cursor:pointer;" style-hover="border-color:#38b6ff;color:#38b6ff;">
+      <button class="cg-hd-save" style="display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #e3e8ee;border-radius:12px;padding:10px 20px;font-size:14.5px;font-weight:700;color:#16202c;cursor:pointer;" style-hover="border-color:#38b6ff;color:#38b6ff;">
         <svg width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7.5-4.9-9.5-9.1C1 8.6 3 5 6.5 5c2 0 3.6 1.2 4.5 2.6C11.9 6.2 13.5 5 15.5 5 19 5 21 8.6 20.5 11.9 19.5 16.1 12 21 12 21z"></path></svg>
         Save
       </button>
@@ -223,13 +259,13 @@
     <div class="cg-hd-sticky-tabs" style="position:sticky;top:60px;z-index:40;display:flex;align-items:center;justify-content:space-between;gap:16px;background:#fff;border-bottom:1px solid #eef1f4;margin-top:8px;">
       <div class="cg-hd-tabs" style="display:flex;gap:30px;font-size:15px;font-weight:700;overflow-x:auto;-webkit-overflow-scrolling:touch;">
         <sc-for list="{{ navTabs }}" as="tab" hint-placeholder-count="5">
-          <a href="{{ tab.href }}" style="color:{{ tab.color }};padding:16px 0 13px;border-bottom:{{ tab.border }};white-space:nowrap;font-weight:{{ tab.weight }};display:flex;align-items:center;gap:6px;" style-hover="color:#16202c;">{{ tab.label }}<sc-if value="{{ tab.beta }}" hint-placeholder-val=""><span style="background:#fff;border:1px solid #ffd9a8;color:#ff9838;font-size:10.5px;font-weight:800;padding:2px 9px;border-radius:999px;">Beta</span></sc-if></a>
+          <a href="{{ tab.href }}" style="color:{{ tab.color }};padding:16px 0 13px;border-bottom:{{ tab.border }};white-space:nowrap;font-weight:{{ tab.weight }};display:flex;align-items:center;gap:6px;" style-hover="color:#16202c;">{{ tab.label }}<sc-if value="{{ tab.beta }}" hint-placeholder-val=""><span class="cg-hd-beta" style="background:#fff;border:1px solid #ffd9a8;color:#ff9838;font-size:10.5px;font-weight:800;padding:2px 9px;border-radius:999px;">Beta</span></sc-if></a>
         </sc-for>
       </div>
       <sc-if value="{{ showSelectRooms }}" hint-placeholder-val="{{ true }}">
         <div class="cg-hd-tabs-cta" style="display:flex;align-items:center;gap:16px;flex-shrink:0;min-width:0;">
           <span class="cg-hd-from-price" style="font-size:14px;font-weight:600;color:#5a6a7a;">from <strong style="font-size:22px;font-weight:900;color:#16202c;margin:0 2px;">{{ fromPrice }}</strong> / night</span>
-          <a href="#rooms" style="background:#38b6ff;color:#0e1556;font-weight:800;font-size:14.5px;padding:12px 22px;border-radius:999px;display:flex;align-items:center;gap:8px;flex-shrink:0;" style-hover="background:#2da1e6;color:#fff;">Select rooms <svg width="12" height="12" sc-camel-view-box="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><polyline points="6 9 12 15 18 9"></polyline></svg></a>
+          <a href="#rooms" class="cg-hd-selectrooms" style="background:#38b6ff;color:#0e1556;font-weight:800;font-size:14.5px;padding:12px 22px;border-radius:999px;display:flex;align-items:center;gap:8px;flex-shrink:0;" style-hover="background:#2da1e6;color:#fff;">Select rooms <svg width="12" height="12" sc-camel-view-box="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><polyline points="6 9 12 15 18 9"></polyline></svg></a>
         </div>
       </sc-if>
     </div>
@@ -251,7 +287,7 @@
     <section id="facilities" style="margin-top:52px;">
       <div style="display:flex;align-items:baseline;justify-content:space-between;gap:16px;">
         <h2 style="margin:0 0 24px;font-size:22px;font-weight:900;color:#16202c;">Popular facilities</h2>
-        <a href="#facilities" style="font-size:14px;font-weight:700;color:#16202c;text-decoration:underline;" style-hover="color:#38b6ff;">See all facilities</a>
+        <a href="#facilities" class="cg-hd-seelink" style="font-size:14px;font-weight:700;color:#16202c;text-decoration:underline;" style-hover="color:#38b6ff;">See all facilities</a>
       </div>
       <div class="cg-hd-facilities" style="display:flex;flex-wrap:wrap;gap:24px 44px;">
         <sc-for list="{{ facilityChips }}" as="f" hint-placeholder-count="12">
@@ -266,7 +302,7 @@
     <section style="margin-top:52px;">
       <div style="display:flex;align-items:baseline;justify-content:space-between;gap:16px;">
         <h2 style="margin:0 0 18px;font-size:22px;font-weight:900;color:#16202c;">Review highlights</h2>
-        <a href="#reviews" style="font-size:14px;font-weight:700;color:#16202c;text-decoration:underline;" style-hover="color:#38b6ff;">Read all reviews</a>
+        <a href="#reviews" class="cg-hd-seelink" style="font-size:14px;font-weight:700;color:#16202c;text-decoration:underline;" style-hover="color:#38b6ff;">Read all reviews</a>
       </div>
       <div style="display:flex;align-items:center;gap:14px;">
         <span style="width:52px;height:52px;border-radius:18px 18px 18px 4px;background:{{ scoreColor }};color:#fff;font-weight:800;font-size:17px;display:flex;align-items:center;justify-content:center;">{{ score }}</span>
@@ -286,7 +322,7 @@
         <div style="margin-top:32px;">
           <div style="display:flex;align-items:baseline;justify-content:space-between;gap:16px;">
             <div style="font-size:16px;font-weight:800;color:#16202c;margin-bottom:16px;">Categories</div>
-            <a href="#reviews" style="font-size:14px;font-weight:700;color:#16202c;text-decoration:underline;" style-hover="color:#38b6ff;">Show details</a>
+            <a href="#reviews" class="cg-hd-seelink" style="font-size:14px;font-weight:700;color:#16202c;text-decoration:underline;" style-hover="color:#38b6ff;">Show details</a>
           </div>
           <div class="cg-hd-categories" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:24px 46px;">
             <sc-for list="{{ categoryBars }}" as="c" hint-placeholder-count="6">
@@ -322,8 +358,8 @@
         </button>
       </div>
       <div style="display:flex;gap:12px;margin-top:20px;flex-wrap:wrap;">
-        <button sc-camel-on-click="{{ toggleBreakfast }}" style="display:flex;align-items:center;gap:9px;background:{{ bfBg }};border:1px solid {{ bfBorder }};border-radius:12px;padding:10px 18px;font-size:14px;font-weight:700;color:{{ bfColor }};cursor:pointer;">Breakfast included <span style="font-size:17px;line-height:1;font-weight:500;">{{ bfSign }}</span></button>
-        <button sc-camel-on-click="{{ toggleFreeCancel }}" style="display:flex;align-items:center;gap:9px;background:{{ fcBg }};border:1px solid {{ fcBorder }};border-radius:12px;padding:10px 18px;font-size:14px;font-weight:700;color:{{ fcColor }};cursor:pointer;">Free cancellation <span style="font-size:17px;line-height:1;font-weight:500;">{{ fcSign }}</span></button>
+        <button sc-camel-on-click="{{ toggleBreakfast }}" class="cg-hd-chip" style="display:flex;align-items:center;gap:9px;background:{{ bfBg }};border:1px solid {{ bfBorder }};border-radius:12px;padding:10px 18px;font-size:14px;font-weight:700;color:{{ bfColor }};cursor:pointer;">Breakfast included <span style="font-size:17px;line-height:1;font-weight:500;">{{ bfSign }}</span></button>
+        <button sc-camel-on-click="{{ toggleFreeCancel }}" class="cg-hd-chip" style="display:flex;align-items:center;gap:9px;background:{{ fcBg }};border:1px solid {{ fcBorder }};border-radius:12px;padding:10px 18px;font-size:14px;font-weight:700;color:{{ fcColor }};cursor:pointer;">Free cancellation <span style="font-size:17px;line-height:1;font-weight:500;">{{ fcSign }}</span></button>
       </div>
 
       <sc-if value="{{ ratesLoading }}" hint-placeholder-val="">
@@ -333,7 +369,7 @@
       <sc-if value="{{ hasRates }}" hint-placeholder-val="">
         <div style="display:flex;flex-direction:column;gap:26px;margin-top:24px;">
           <div class="cg-hd-club-note" style="border:1px solid rgba(14,21,86,0.14);border-radius:12px;padding:14px 17px;background:#fff;display:flex;align-items:center;gap:13px;flex-wrap:wrap;box-shadow:0 2px 8px rgba(14,21,86,0.04);">
-<span style="color:#0e1556;flex-shrink:0;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="4" y="10" width="16" height="11" rx="2.5"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg></span><div style="flex:1 1 200px;min-width:0;"><strong style="font-size:14px;font-weight:800;color:#0e1556;">A little club knowledge before you book.</strong><div style="font-size:12px;color:#5a6a7a;font-weight:600;margin-top:3px;">Explore private hotel rates. Availability and savings vary.</div></div><div style="text-align:right;flex-shrink:0;"><a href="/webinar-optin" style="font-size:12.5px;font-weight:800;color:#0e1556;text-decoration:underline;text-underline-offset:3px;">See how the club works →</a><div style="font-size:10.5px;color:#7b8794;font-weight:600;margin-top:4px;">Free walkthrough · 2 min</div></div></div>
+<span style="color:#0e1556;flex-shrink:0;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="4" y="10" width="16" height="11" rx="2.5"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg></span><div style="flex:1 1 200px;min-width:0;"><strong style="font-size:14px;font-weight:800;color:#0e1556;">A little club knowledge before you book.</strong><div style="font-size:12px;color:#5a6a7a;font-weight:600;margin-top:3px;">Explore private hotel rates. Availability and savings vary.</div></div><div style="text-align:right;flex-shrink:0;"><a href="/webinar-optin" class="cg-hd-clublink" style="font-size:12.5px;font-weight:800;color:#0e1556;text-decoration:underline;text-underline-offset:3px;">See how the club works →</a><div class="cg-hd-clubnote" style="font-size:10.5px;color:#7b8794;font-weight:600;margin-top:4px;">Free walkthrough · 2 min</div></div></div>
           <sc-for list="{{ roomGroups }}" as="g" hint-placeholder-count="2">
             <div class="cg-hd-room-card" style="background:#fbfcfd;border:1px solid #eef1f4;border-radius:16px;padding:26px;display:grid;grid-template-columns:290px 1fr;gap:30px;align-items:start;">
               <div style="display:flex;flex-direction:column;gap:14px;min-width:0;">
@@ -358,7 +394,7 @@
                       </sc-for>
                     </div>
                   </sc-if>
-                  <a href="#rooms" style="font-size:14px;font-weight:700;color:#16202c;text-decoration:underline;margin-top:2px;" style-hover="color:#38b6ff;">Room details</a>
+                  <a href="#rooms" class="cg-hd-seelink" style="font-size:14px;font-weight:700;color:#16202c;text-decoration:underline;margin-top:2px;" style-hover="color:#38b6ff;">Room details</a>
                 </div>
               </div>
               <div style="background:#fff;border:1px solid #eef1f4;border-radius:14px;display:flex;flex-direction:column;">
@@ -410,7 +446,7 @@
       <form sc-camel-on-submit="{{ askSubmit }}" style="display:flex;gap:12px;align-items:center;background:#fff;border:1px solid #e3e8ee;border-radius:14px;padding:8px 8px 8px 18px;">
         <svg width="19" height="19" sc-camel-view-box="0 0 24 24" style="flex-shrink:0;"><path d="M10 2l2 6.5L18.5 10 12 12 10 18.5 8 12 1.5 10 8 8.5 10 2z" fill="#ff4da6"></path><path d="M18.5 13l1 3 3 1-3 1-1 3-1-3-3-1 3-1 1-3z" fill="#ff9838"></path></svg>
         <input id="cg-ask" type="text" placeholder="Ask anything..." style="flex:1;border:none;font-size:15px;font-weight:600;color:#1a2b3c;background:transparent;">
-        <button type="submit" aria-label="Ask" style="width:38px;height:38px;border-radius:50%;background:#f2f4f7;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;" style-hover="background:#e3e8ee;"><svg width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="#5a6a7a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="12" x2="20" y2="12"></line><polyline points="13 5 20 12 13 19"></polyline></svg></button>
+        <button type="submit" aria-label="Ask" class="cg-hd-askbtn" style="width:38px;height:38px;border-radius:50%;background:#f2f4f7;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;" style-hover="background:#e3e8ee;"><svg width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="#5a6a7a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="12" x2="20" y2="12"></line><polyline points="13 5 20 12 13 19"></polyline></svg></button>
       </form>
       <sc-if value="{{ askLoading }}" hint-placeholder-val="">
         <div style="margin-top:14px;font-size:14px;font-weight:800;color:#e91e8c;">Thinking…</div>
@@ -476,7 +512,7 @@
                   <span style="font-size:13px;color:#9aa5b1;font-weight:600;">{{ rv.date }}</span>
                   <sc-if value="{{ rv.headline }}" hint-placeholder-val=""><div style="margin-top:8px;font-size:14.5px;font-weight:800;color:#16202c;">{{ rv.headline }}</div></sc-if>
                   <sc-if value="{{ rv.text }}" hint-placeholder-val="">
-                    <p style="margin:4px 0 0;font-size:14.5px;font-weight:500;line-height:1.6;color:#1a2b3c;">{{ rv.text }}<sc-if value="{{ rv.showMore }}" hint-placeholder-val=""> <a href="#reviews" sc-camel-on-click="{{ rv.expand }}" style="color:#16202c;text-decoration:underline;font-weight:700;">Show More</a></sc-if></p>
+                    <p style="margin:4px 0 0;font-size:14.5px;font-weight:500;line-height:1.6;color:#1a2b3c;">{{ rv.text }}<sc-if value="{{ rv.showMore }}" hint-placeholder-val=""> <a href="#reviews" sc-camel-on-click="{{ rv.expand }}" class="cg-hd-seelink" style="color:#16202c;text-decoration:underline;font-weight:700;">Show More</a></sc-if></p>
                   </sc-if>
                 </div>
                 <span style="flex-shrink:0;width:40px;height:40px;border-radius:14px 14px 14px 3px;background:{{ rv.scoreColor }};color:#fff;font-weight:800;font-size:14.5px;display:flex;align-items:center;justify-content:center;">{{ rv.score }}</span>
@@ -484,7 +520,7 @@
             </sc-for>
             <div style="display:flex;align-items:center;gap:20px;padding:20px 28px;border-top:1px solid #f2f4f7;">
               <sc-if value="{{ hasMoreReviews }}" hint-placeholder-val="">
-                <button sc-camel-on-click="{{ loadMore }}" style="background:#fff;border:1px solid #e3e8ee;border-radius:12px;padding:11px 22px;font-size:14px;font-weight:700;color:#16202c;cursor:pointer;" style-hover="border-color:#16202c;">Load more reviews</button>
+                <button sc-camel-on-click="{{ loadMore }}" class="cg-hd-loadmore" style="background:#fff;border:1px solid #e3e8ee;border-radius:12px;padding:11px 22px;font-size:14px;font-weight:700;color:#16202c;cursor:pointer;" style-hover="border-color:#16202c;">Load more reviews</button>
               </sc-if>
               <span style="font-size:14px;font-weight:600;color:#5a6a7a;">{{ showingLabel }}</span>
             </div>
@@ -505,10 +541,10 @@
   <div style="max-width:1280px;margin:0 auto;padding:26px 24px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;">
     <img src="assets/cg-logo.png" alt="cheapgetaway.com" width="2000" height="500" style="height:26px; width:auto;">
     <div style="display:flex;gap:34px;font-size:14px;font-weight:600;color:#3c4a58;flex-wrap:wrap;">
-      <a href="/" style="color:#3c4a58;" style-hover="color:#38b6ff;">Home</a>
-      <a href="/webinar-optin" style="color:#3c4a58;" style-hover="color:#38b6ff;">Join the club</a>
-      <a href="/webinar-optin-creator" style="color:#3c4a58;" style-hover="color:#38b6ff;">For creators</a>
-      <a href="/my-trips" style="color:#3c4a58;" style-hover="color:#38b6ff;">Contact us</a>
+      <a href="/" class="cg-hd-flink" style="color:#3c4a58;" style-hover="color:#38b6ff;">Home</a>
+      <a href="/webinar-optin" class="cg-hd-flink" style="color:#3c4a58;" style-hover="color:#38b6ff;">Join the club</a>
+      <a href="/webinar-optin-creator" class="cg-hd-flink" style="color:#3c4a58;" style-hover="color:#38b6ff;">For creators</a>
+      <a href="/my-trips" class="cg-hd-flink" style="color:#3c4a58;" style-hover="color:#38b6ff;">Contact us</a>
     </div>
     <span style="font-size:13.5px;font-weight:600;color:#9aa5b1;">© cheapgetaway.com, 2026</span>
   </div>

@@ -9,30 +9,42 @@
 <script src="./support.js?v=116" defer></script>
 <script src="./cg-analytics.js?v=1" defer></script>
 <style>x-dc{display:none}</style>
+<!-- Google Fonts live in the real document head, NOT in the x-dc helmet block:
+     the dc runtime de-dupes helmet link tags by href alone, so the rel=preload and
+     rel=stylesheet pair collide and the stylesheet is silently dropped.
+     See createHelmetManager in docs/src/support.src.js. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap"></noscript>
 </head>
 <body>
 <x-dc>
 <helmet>
 <title>Booking confirmed — cheapgetaway.com</title>
 <meta name="description" content="Your hotel booking is confirmed. Review your stay details, dates, and confirmation number, and manage upcoming trips from your cheapgetaway.com account.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" media="print" onload="this.media='all'">
-<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap"></noscript>
 <style>
   @font-face{font-family:'Nunito Fallback';src:local('Arial');ascent-override:101.1%;descent-override:35.3%;line-gap-override:0%;size-adjust:98.4%;}
   html,body{margin:0;padding:0;background:#f6f7fb;font-family:'Nunito','Nunito Fallback',sans-serif;color:#0b0f1f;}
   a{color:#0e1556;text-decoration:none;}
   a:hover{color:#38b6ff;}
   *{box-sizing:border-box;}
+  @media (max-width:768px){
+    .cg-bc-logo{min-height:44px;}
+    .cg-bc-navlink{display:inline-flex;align-items:center;min-height:44px;}
+    .cg-bc-cta{min-height:44px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;}
+    /* no visible text under 12px on phones */
+    .cg-bc-micro{font-size:12px!important;}
+    .cg-bc-grid > div > div:first-child{font-size:12px!important;}
+  }
 </style>
 </helmet>
 
 <nav style="background:rgba(255,255,255,0.94);backdrop-filter:blur(12px);">
   <div style="max-width:900px;margin:0 auto;padding:12px 24px;display:flex;align-items:center;justify-content:space-between;gap:20px;">
-    <a href="/" style="display:flex;align-items:center;"><img src="assets/cg-logo.png" alt="cheapgetaway.com" width="2000" height="500" style="height:40px; width:auto;display:block;"></a>
-    <a href="/my-trips" style="font-weight:800;font-size:14px;color:#0e1556;" style-hover="color:#38b6ff;">My trips</a>
+    <a href="/" class="cg-bc-logo" style="display:flex;align-items:center;"><img src="assets/cg-logo.png" alt="cheapgetaway.com" width="2000" height="500" style="height:40px; width:auto;display:block;"></a>
+    <a href="/my-trips" class="cg-bc-navlink" style="font-weight:800;font-size:14px;color:#0e1556;" style-hover="color:#38b6ff;">My trips</a>
   </div>
 </nav>
 
@@ -55,11 +67,11 @@
             <p style="margin:4px 0 0;font-size:13px;color:#52586b;font-weight:600;">{{ address }}</p>
           </div>
           <div style="background:rgba(29,158,85,0.1);border:1.5px solid rgba(29,158,85,0.35);border-radius:12px;padding:9px 16px;text-align:center;">
-            <div style="font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.07em;color:#1d9e55;">Confirmation</div>
+            <div class="cg-bc-micro" style="font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.07em;color:#1d9e55;">Confirmation</div>
             <div style="font-size:17px;font-weight:900;color:#0e1556;font-variant-numeric:tabular-nums;">{{ confirmation }}</div>
           </div>
         </div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;border-top:1.5px solid rgba(14,21,86,0.08);padding-top:16px;">
+        <div class="cg-bc-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;border-top:1.5px solid rgba(14,21,86,0.08);padding-top:16px;">
           <div><div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#52586b;">Check-in</div><div style="font-size:15px;font-weight:800;color:#0b0f1f;margin-top:3px;">{{ checkinLabel }}</div></div>
           <div><div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#52586b;">Check-out</div><div style="font-size:15px;font-weight:800;color:#0b0f1f;margin-top:3px;">{{ checkoutLabel }}</div></div>
           <div><div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#52586b;">Guests</div><div style="font-size:15px;font-weight:800;color:#0b0f1f;margin-top:3px;">{{ guestsLabel }}</div></div>
@@ -82,14 +94,14 @@
         <h3 style="margin:0;font-size:17px;font-weight:900;">Nice booking. Want the next one to cost even less?</h3>
         <p style="margin:6px 0 0;font-size:13.5px;font-weight:600;color:rgba(255,255,255,0.75);line-height:1.55;">There's a members-only rate under prices like this one. A free 2-minute walkthrough shows you how travelers unlock it.</p>
       </div>
-      <a href="/webinar-optin" style="background:#FF6B8A;color:#fff;font-weight:800;font-size:14px;padding:12px 24px;border-radius:999px;box-shadow:0 8px 24px rgba(255,107,138,0.35);flex-shrink:0;" style-hover="background:#FF87A1;color:#fff;">Show me</a>
+      <a href="/webinar-optin" class="cg-bc-cta" style="background:#FF6B8A;color:#fff;font-weight:800;font-size:14px;padding:12px 24px;border-radius:999px;box-shadow:0 8px 24px rgba(255,107,138,0.35);flex-shrink:0;" style-hover="background:#FF87A1;color:#fff;">Show me</a>
     </div>
   </sc-if>
 
   <sc-if value="{{ notFound }}" hint-placeholder-val="">
     <div style="background:#fff;border-radius:18px;padding:30px;text-align:center;box-shadow:0 8px 24px rgba(14,21,86,0.06);">
       <p style="margin:0;font-size:15px;font-weight:800;color:#0e1556;">We couldn't find that booking on this device.</p>
-      <a href="/my-trips" style="display:inline-block;margin-top:16px;background:#38b6ff;color:#0e1556;font-weight:800;font-size:14px;padding:11px 22px;border-radius:999px;" style-hover="background:#2da1e6;color:#fff;">Go to My Trips</a>
+      <a href="/my-trips" class="cg-bc-cta" style="display:inline-block;margin-top:16px;background:#38b6ff;color:#0e1556;font-weight:800;font-size:14px;padding:11px 22px;border-radius:999px;" style-hover="background:#2da1e6;color:#fff;">Go to My Trips</a>
     </div>
   </sc-if>
 </main>

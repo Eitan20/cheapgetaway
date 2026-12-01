@@ -12,17 +12,21 @@
 <script src="./cg-rates.js?v=116" defer></script>
 <script src="./cg-analytics.js?v=1" defer></script>
 <style>x-dc{display:none}</style>
+<!-- Google Fonts live in the real document head, NOT in the x-dc helmet block:
+     the dc runtime de-dupes helmet link tags by href alone, so the rel=preload and
+     rel=stylesheet pair collide and the stylesheet is silently dropped.
+     See createHelmetManager in docs/src/support.src.js. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap"></noscript>
 </head>
 <body>
 <x-dc>
 <helmet>
 <title>Cheap Getaway — Members-Only Hotel Deals & Cheap Stays</title>
 <meta name="description" content="Search 2M+ hotels at member prices. Real-time deals, weekend getaways, and a free workshop that unlocks members-only travel rates.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" media="print" onload="this.media='all'">
-<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap"></noscript>
 <style>
   @font-face{font-family:'Nunito Fallback';src:local('Arial');ascent-override:101.1%;descent-override:35.3%;line-gap-override:0%;size-adjust:98.4%;}
   html,body{margin:0;padding:0;background:#fff;font-family:'Nunito','Nunito Fallback',sans-serif;color:#0b0f1f;}
@@ -31,6 +35,9 @@
   *{box-sizing:border-box;}
   input,select,button{font-family:'Nunito','Nunito Fallback',sans-serif;}
   input:focus,select:focus{outline:none;}
+  /* 12.7 phone-only copy swap: .cg-m-only shows only at <=768px,
+     .cg-d-only is hidden there. Desktop DOM/copy is unchanged. */
+  .cg-m-only{display:none;}
 
   @media (max-width: 768px) {
     /* Header nav row (11.17): compact single row, no wrap — logo left,
@@ -50,7 +57,7 @@
     .cg-hero-h1 { white-space: normal !important; font-size: clamp(26px, 8vw, 34px) !important; }
 
     /* Stays/AI mode toggle: reach the 40px tap-target minimum. */
-    .cg-mode-btn { min-height: 40px; padding-top: 11px !important; padding-bottom: 11px !important; }
+    .cg-mode-btn { min-height: 44px; padding-top: 11px !important; padding-bottom: 11px !important; }
 
     /* Search widget (11.17): the desktop pill (border-radius:999px,
        row layout with vertical dividers) becomes a rounded-rect card;
@@ -78,13 +85,65 @@
     /* Quick-filter chips: horizontal wrap, centered, 8px gap, auto-width
        (member chip keeps its #c04c00 orange text); reach 40px tap target. */
     .cg-quick-chips { gap: 8px !important; justify-content: center !important; }
-    .cg-quick-btn { min-height: 40px; padding-top: 12px !important; padding-bottom: 12px !important; flex: 0 1 auto !important; }
+    .cg-quick-btn { min-height: 44px; padding-top: 12px !important; padding-bottom: 12px !important; flex: 0 1 auto !important; }
 
     /* Membership section decorative circle: keep it well inside its
        overflow:hidden ancestor at mobile widths (defensive — reinforce the
        clip and shrink/reposition so it can never reach the page edge). */
     .cg-decor-clip { overflow: hidden !important; }
     .cg-decor-circle { width: 160px !important; height: 160px !important; top: -40px !important; right: -40px !important; }
+    /* ---- 12.2 mobile pass ---------------------------------------------
+       Phone layout for the content below the hero. The 11.17 hero/nav
+       treatment above is unchanged apart from 40px -> 44px tap targets. */
+
+    /* Page gutters: 24px gutters leave only 272px of content at 320px,
+       which is narrower than the card grids' minimum column. */
+    .cg-main { padding-left: 16px !important; padding-right: 16px !important; gap: 64px !important; }
+    .cg-h2 { font-size: clamp(22px, 6.4vw, 30px) !important; }
+    /* "Recommended hotels" + the prev/next pair do not fit on one line at
+       320px; let the arrows drop under the heading instead of overflowing. */
+    .cg-sec-head { flex-wrap: wrap !important; }
+    .cg-sec-head > div { margin-left: auto; }
+
+    /* Card grids: a fixed minmax() minimum (300/320/280px) is wider than
+       the viewport at 320px and pushed the page to 344px. min(100%, X)
+       keeps the same desktop/tablet column count but never overflows. */
+    .cg-rec-grid, .cg-doors-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)) !important; }
+    .cg-cards-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)) !important; }
+    .cg-door-card { padding: 26px 20px !important; }
+
+    /* Featured collections (12.7): the desktop mosaic gives each tile a
+       different size, so two titles rendered at 24/22px and two at 18px.
+       On phones every tile is identical — full width, same height, same
+       caption — with a deeper gradient so white text clears contrast on
+       bright photos (beach sand, desert rock). */
+    .cg-mosaic { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: auto !important; gap: 16px !important; }
+    .cg-mosaic > a { grid-column: span 1 !important; grid-row: auto !important; height: 240px !important; }
+    .cg-mosaic-grad { background: linear-gradient(to top, rgba(11,15,31,0.92) 0%, rgba(11,15,31,0.74) 28%, rgba(11,15,31,0.34) 58%, rgba(11,15,31,0) 88%) !important; }
+    .cg-mosaic-cap { left: 20px !important; right: 20px !important; bottom: 20px !important; }
+    .cg-mosaic-cap h3 { font-size: 22px !important; font-weight: 800 !important; line-height: 1.22 !important; }
+    .cg-mosaic-cap p { font-size: 14px !important; line-height: 1.35 !important; margin: 4px 0 0 !important; opacity: 0.92 !important; }
+    .cg-fc-head { margin-bottom: 24px !important; }
+
+    /* Phone-only short copy (12.7). */
+    .cg-m-only { display: block !important; }
+    .cg-d-only { display: none !important; }
+
+    /* Tap targets and readable labels (44px hit area, no text under 12px). */
+    .cg-logo-link { min-height: 44px; }
+    .cg-nav-links a { display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
+    .cg-signin-btn, .cg-join-btn { min-height: 44px; display: inline-flex !important; align-items: center; justify-content: center; }
+    #cg-dest { min-height: 44px; }
+    .cg-field-label { font-size: 12px !important; }
+    .cg-foot-cols { gap: 28px !important; }
+    .cg-foot-col { gap: 0 !important; }
+    .cg-foot-link { display: flex; align-items: center; min-height: 44px; }
+  }
+  /* Phone-only tightening on top of the 768 block. */
+  @media (max-width: 480px) {
+    /* Slightly shorter tiles on the narrowest phones (12.7). */
+    .cg-mosaic > a { height: 220px !important; }
+    .cg-main { gap: 52px !important; }
   }
 
   @media (max-width: 640px) {
@@ -157,7 +216,7 @@
       <sc-if value="{{ staysMode }}" hint-placeholder-val="{{ true }}">
       <div class="cg-search-widget" style="background:#fff;border-radius:999px;box-shadow:0 24px 64px rgba(14,21,86,0.22);padding:6px;display:flex;align-items:stretch;gap:0;flex-wrap:wrap;">
         <div data-cg-pop="" class="cg-search-field cg-field-dest" style="position:relative;flex:2 1 240px;display:flex;flex-direction:column;justify-content:center;gap:2px;padding:10px 14px 10px 22px;text-align:left;border-right:1.5px solid rgba(14,21,86,0.1);">
-          <label style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#52586b;">{{ searchLabel }}</label>
+          <label class="cg-field-label" style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#52586b;">{{ searchLabel }}</label>
           <div style="display:flex;align-items:center;gap:8px;">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#52586b" stroke-width="2.2" stroke-linecap="round" style="flex-shrink:0;"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.5" y2="16.5"></line></svg>
             <input id="cg-dest" type="text" placeholder="{{ searchPlaceholder }}" autocomplete="off" onInput="{{ onDestInput }}" style="border:none;width:100%;font-size:16px;font-weight:700;color:#0b0f1f;background:transparent;">
@@ -175,7 +234,7 @@
         </div>
         <div data-cg-pop="" class="cg-search-field cg-field-dates" style="position:relative;flex:1.6 1 220px;display:flex;flex-direction:column;justify-content:center;border-right:1.5px solid rgba(14,21,86,0.1);">
           <button onClick="{{ toggleDates }}" style="border:none;background:transparent;cursor:pointer;display:flex;flex-direction:column;gap:2px;padding:12px 18px;text-align:left;width:100%;">
-            <span style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#52586b;">Dates</span>
+            <span class="cg-field-label" style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#52586b;">Dates</span>
             <span style="display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;color:#0b0f1f;">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#52586b" stroke-width="2.2" stroke-linecap="round" style="flex-shrink:0;"><rect x="3" y="5" width="18" height="16" rx="2"></rect><line x1="3" y1="10" x2="21" y2="10"></line><line x1="8" y1="3" x2="8" y2="7"></line><line x1="16" y1="3" x2="16" y2="7"></line></svg>
               {{ stayDatesLabel }}
@@ -195,7 +254,7 @@
         </div>
         <div data-cg-pop="" class="cg-search-field cg-field-guests" style="position:relative;flex:1 1 130px;display:flex;flex-direction:column;justify-content:center;">
           <button onClick="{{ toggleGuests }}" style="border:none;background:transparent;cursor:pointer;display:flex;flex-direction:column;gap:2px;padding:12px 18px;text-align:left;width:100%;">
-            <span style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#52586b;">Guests</span>
+            <span class="cg-field-label" style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#52586b;">Guests</span>
             <span style="display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;color:#0b0f1f;">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#52586b" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"></path></svg>
               {{ stayGuestsLabel }}
@@ -238,12 +297,12 @@
   </div>
 </section>
 
-<main style="max-width:1200px;margin:0 auto;padding:0 24px 80px;display:flex;flex-direction:column;gap:88px;">
+<main class="cg-main" style="max-width:1200px;margin:0 auto;padding:0 24px 80px;display:flex;flex-direction:column;gap:88px;">
 
   <sc-if value="{{ recsMode }}" hint-placeholder-val="{{ true }}">
   <section id="recommended" style="margin-top:64px;">
-    <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:22px;">
-      <h2 style="margin:0;font-size:30px;font-weight:900;color:#0e1556;">Recommended hotels</h2>
+    <div class="cg-sec-head" style="display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:22px;">
+      <h2 class="cg-h2" style="margin:0;font-size:30px;font-weight:900;color:#0e1556;">Recommended hotels</h2>
       <div style="display:flex;gap:8px;">
         <button onClick="{{ recPrev }}" aria-label="Previous" style="width:44px;height:44px;border-radius:50%;border:1.5px solid rgba(14,21,86,0.15);background:#fff;color:{{ recPrevColor }};cursor:pointer;display:flex;align-items:center;justify-content:center;" style-hover="border-color:#38b6ff;">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="14 6 8 12 14 18"></polyline></svg>
@@ -253,7 +312,7 @@
         </button>
       </div>
     </div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:22px;">
+    <div class="cg-rec-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:22px;">
       <sc-for list="{{ recVisible }}" as="hotel" hint-placeholder-count="3">
         <a href="{{ hotel.href }}" style="background:#fff;border-radius:20px;overflow:hidden;box-shadow:0 8px 24px rgba(14,21,86,0.06);display:flex;flex-direction:column;color:inherit;transition:transform .25s cubic-bezier(0.22,1,0.36,1), box-shadow .25s;" style-hover="transform:translateY(-4px);box-shadow:0 16px 48px rgba(14,21,86,0.12);color:inherit;">
           <div style="height:190px;overflow:hidden;background:#e8eaf2;">{{ hotel.imgEl }}</div>
@@ -294,7 +353,8 @@
       <div style="flex:1.4 1 380px;display:flex;flex-direction:column;gap:16px;">
         <span style="width:fit-content;background:rgba(56,182,255,0.18);color:#38b6ff;font-weight:800;font-size:12px;letter-spacing:0.1em;text-transform:uppercase;padding:6px 14px;border-radius:999px;">Why prices are crossed out</span>
         <h2 style="margin:0;font-size:clamp(28px,3.2vw,40px);font-weight:900;line-height:1.12;text-wrap:balance;">The price you see isn't the price members pay.</h2>
-        <p style="margin:0;font-size:17px;font-weight:600;line-height:1.65;color:rgba(255,255,255,0.85);max-width:560px;">Hotels can't publish their lowest rates — public sites would revolt. So they release them inside closed clubs instead. Our club taps those rates. Same room, same dates, no coupon hunting. Members routinely knock 40–65% off the public price.</p>
+        <p class="cg-d-only" style="margin:0;font-size:17px;font-weight:600;line-height:1.65;color:rgba(255,255,255,0.85);max-width:560px;">Hotels can't publish their lowest rates — public sites would revolt. So they release them inside closed clubs instead. Our club taps those rates. Same room, same dates, no coupon hunting. Members routinely knock 40–65% off the public price.</p>
+        <p class="cg-m-only" style="margin:0;font-size:17px;font-weight:600;line-height:1.65;color:rgba(255,255,255,0.85);max-width:560px;">Hotels hide their lowest rates inside closed clubs. Members get the same room for 40–65% less.</p>
         <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-top:6px;">
           <a href="/webinar-optin" style="background:#FF6B8A;color:#fff;font-weight:900;font-size:16px;padding:14px 28px;border-radius:999px;box-shadow:0 8px 24px rgba(255,107,138,0.35);" style-hover="background:#FF87A1;color:#fff;">See how the club works</a>
           <span style="font-size:13px;font-weight:700;color:rgba(255,255,255,0.6);">Free walkthrough · 2 minutes · No card needed</span>
@@ -322,40 +382,40 @@
   </section>
 
   <section id="vibes">
-    <div style="margin-bottom:22px;">
-      <h2 style="margin:0 0 6px;font-size:30px;font-weight:900;color:#0e1556;">Featured collections</h2>
+    <div class="cg-fc-head" style="margin-bottom:22px;">
+      <h2 class="cg-h2" style="margin:0 0 6px;font-size:30px;font-weight:900;color:#0e1556;">Featured collections</h2>
       <p style="margin:0;color:#52586b;font-weight:600;font-size:16px;">Curated trips for whatever vibe you're chasing.</p>
     </div>
-    <div style="display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:220px 220px;gap:18px;">
-      <a href="/search-results?ai=Beachfront%20resorts%20in%20Miami%20with%20pools" style="grid-column:span 2;grid-row:span 2;position:relative;border-radius:22px;overflow:hidden;display:block;" style-hover="opacity:0.96;">
+    <div class="cg-mosaic" style="display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:220px 220px;gap:18px;">
+      <a class="cg-mosaic-a" href="/search-results?ai=Beachfront%20resorts%20in%20Miami%20with%20pools" style="grid-column:span 2;grid-row:span 2;position:relative;border-radius:22px;overflow:hidden;display:block;" style-hover="opacity:0.96;">
         {{ featuredBeachImgEl }}
-        <div style="position:absolute;inset:0;background:linear-gradient(to top, rgba(11,15,31,0.72) 0%, rgba(11,15,31,0) 55%);"></div>
-        <div style="position:absolute;left:22px;bottom:20px;color:#fff;"><h3 style="margin:0;font-size:24px;font-weight:900;">Beach Escapes</h3><p style="margin:2px 0 0;font-weight:600;opacity:0.9;">Sun, sand, and savings</p></div>
+        <div class="cg-mosaic-grad" style="position:absolute;inset:0;background:linear-gradient(to top, rgba(11,15,31,0.72) 0%, rgba(11,15,31,0) 55%);"></div>
+        <div class="cg-mosaic-cap" style="position:absolute;left:22px;bottom:20px;color:#fff;"><h3 style="margin:0;font-size:24px;font-weight:900;">Beach Escapes</h3><p style="margin:2px 0 0;font-weight:600;opacity:0.9;">Sun, sand, and savings</p></div>
       </a>
-      <a href="/search-results?ai=Top-rated%20hotels%20near%20Times%20Square%20New%20York" style="grid-column:span 2;position:relative;border-radius:22px;overflow:hidden;display:block;" style-hover="opacity:0.96;">
+      <a class="cg-mosaic-b" href="/search-results?ai=Top-rated%20hotels%20near%20Times%20Square%20New%20York" style="grid-column:span 2;position:relative;border-radius:22px;overflow:hidden;display:block;" style-hover="opacity:0.96;">
         {{ featuredRoadtripImgEl }}
-        <div style="position:absolute;inset:0;background:linear-gradient(to top, rgba(11,15,31,0.72) 0%, rgba(11,15,31,0) 55%);"></div>
-        <div style="position:absolute;left:22px;bottom:20px;color:#fff;"><h3 style="margin:0;font-size:22px;font-weight:900;">City Breaks</h3><p style="margin:2px 0 0;font-weight:600;opacity:0.9;">Neon lights and late nights</p></div>
+        <div class="cg-mosaic-grad" style="position:absolute;inset:0;background:linear-gradient(to top, rgba(11,15,31,0.72) 0%, rgba(11,15,31,0) 55%);"></div>
+        <div class="cg-mosaic-cap" style="position:absolute;left:22px;bottom:20px;color:#fff;"><h3 style="margin:0;font-size:22px;font-weight:900;">City Breaks</h3><p style="margin:2px 0 0;font-weight:600;opacity:0.9;">Neon lights and late nights</p></div>
       </a>
-      <a href="/search-results?ai=Mountain%20cabin%20resorts%20near%20Denver%20Colorado" style="position:relative;border-radius:22px;overflow:hidden;display:block;" style-hover="opacity:0.96;">
+      <a class="cg-mosaic-c" href="/search-results?ai=Mountain%20cabin%20resorts%20near%20Denver%20Colorado" style="position:relative;border-radius:22px;overflow:hidden;display:block;" style-hover="opacity:0.96;">
         {{ featuredMountainImgEl }}
-        <div style="position:absolute;inset:0;background:linear-gradient(to top, rgba(11,15,31,0.72) 0%, rgba(11,15,31,0) 55%);"></div>
-        <div style="position:absolute;left:18px;bottom:16px;color:#fff;"><h3 style="margin:0;font-size:18px;font-weight:900;">Mountain Retreats</h3><p style="margin:2px 0 0;font-weight:600;font-size:13px;opacity:0.9;">Cabins and cozy fireplaces</p></div>
+        <div class="cg-mosaic-grad" style="position:absolute;inset:0;background:linear-gradient(to top, rgba(11,15,31,0.72) 0%, rgba(11,15,31,0) 55%);"></div>
+        <div class="cg-mosaic-cap" style="position:absolute;left:18px;bottom:16px;color:#fff;"><h3 style="margin:0;font-size:18px;font-weight:900;">Mountain Retreats</h3><p style="margin:2px 0 0;font-weight:600;font-size:13px;opacity:0.9;">Cabins and cozy fireplaces</p></div>
       </a>
-      <a href="/search-results?ai=Desert%20resorts%20with%20pools%20in%20Scottsdale%20Arizona" style="position:relative;border-radius:22px;overflow:hidden;display:block;" style-hover="opacity:0.96;">
+      <a class="cg-mosaic-d" href="/search-results?ai=Desert%20resorts%20with%20pools%20in%20Scottsdale%20Arizona" style="position:relative;border-radius:22px;overflow:hidden;display:block;" style-hover="opacity:0.96;">
         {{ featuredForestImgEl }}
-        <div style="position:absolute;inset:0;background:linear-gradient(to top, rgba(11,15,31,0.72) 0%, rgba(11,15,31,0) 55%);"></div>
-        <div style="position:absolute;left:18px;bottom:16px;color:#fff;"><h3 style="margin:0;font-size:18px;font-weight:900;">Desert Vibes</h3><p style="margin:2px 0 0;font-weight:600;font-size:13px;opacity:0.9;">Oasis luxury</p></div>
+        <div class="cg-mosaic-grad" style="position:absolute;inset:0;background:linear-gradient(to top, rgba(11,15,31,0.72) 0%, rgba(11,15,31,0) 55%);"></div>
+        <div class="cg-mosaic-cap" style="position:absolute;left:18px;bottom:16px;color:#fff;"><h3 style="margin:0;font-size:18px;font-weight:900;">Desert Vibes</h3><p style="margin:2px 0 0;font-weight:600;font-size:13px;opacity:0.9;">Oasis luxury</p></div>
       </a>
     </div>
   </section>
 
   <section id="deals">
     <div style="margin-bottom:22px;">
-      <h2 style="margin:0 0 6px;font-size:30px;font-weight:900;color:#0e1556;">Top deals right now</h2>
+      <h2 class="cg-h2" style="margin:0 0 6px;font-size:30px;font-weight:900;color:#0e1556;">Top deals right now</h2>
       <p style="margin:0;color:#52586b;font-weight:600;font-size:16px;">Hand-picked stays offering incredible value.</p>
     </div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:20px;">
+    <div class="cg-cards-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:20px;">
       <sc-for list="{{ topDeals }}" as="deal" hint-placeholder-count="8">
         <a href="{{ deal.href }}" style="background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 8px 24px rgba(14,21,86,0.06);display:flex;flex-direction:column;color:inherit;transition:transform .25s cubic-bezier(0.22,1,0.36,1), box-shadow .25s;" style-hover="transform:translateY(-4px);box-shadow:0 16px 48px rgba(14,21,86,0.12);color:inherit;">
           <div style="position:relative;height:150px;background:#e8eaf2;">
@@ -378,14 +438,15 @@
 
   <section id="two-doors">
     <div style="margin-bottom:26px;text-align:center;">
-      <h2 style="margin:0 0 6px;font-size:30px;font-weight:900;color:#0e1556;">Two ways to use the club</h2>
+      <h2 class="cg-h2" style="margin:0 0 6px;font-size:30px;font-weight:900;color:#0e1556;">Two ways to use the club</h2>
       <p style="margin:0;color:#52586b;font-weight:600;font-size:16px;">Most people join for the prices. Some turn it into a paycheck. Pick your door.</p>
     </div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:22px;">
-      <div style="background:#fff;border-radius:22px;padding:32px;box-shadow:0 8px 24px rgba(14,21,86,0.06);display:flex;flex-direction:column;gap:14px;border-top:5px solid #38b6ff;">
+    <div class="cg-doors-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:22px;">
+      <div class="cg-door-card" style="background:#fff;border-radius:22px;padding:32px;box-shadow:0 8px 24px rgba(14,21,86,0.06);display:flex;flex-direction:column;gap:14px;border-top:5px solid #38b6ff;">
         <span style="width:52px;height:52px;border-radius:14px;background:rgba(56,182,255,0.14);color:#38b6ff;display:flex;align-items:center;justify-content:center;"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2z"></path><path d="M2 12h20M12 2c2.5 2.7 4 6.2 4 10s-1.5 7.3-4 10c-2.5-2.7-4-6.2-4-10s1.5-7.3 4-10z"></path></svg></span>
         <h3 style="margin:0;font-size:22px;font-weight:900;color:#0e1556;">Door #1: Just travel cheaper</h3>
-        <p style="margin:0;font-size:15px;font-weight:600;line-height:1.65;color:#52586b;">You don't have to sell anything, post anything, or talk to anyone. Book the same hotels you'd book anyway — at member rates. Our members' average first booking saves more than the membership costs. After that, every trip is pure discount.</p>
+        <p class="cg-d-only" style="margin:0;font-size:15px;font-weight:600;line-height:1.65;color:#52586b;">You don't have to sell anything, post anything, or talk to anyone. Book the same hotels you'd book anyway — at member rates. Our members' average first booking saves more than the membership costs. After that, every trip is pure discount.</p>
+        <p class="cg-m-only" style="margin:0;font-size:15px;font-weight:600;line-height:1.65;color:#52586b;">Book the hotels you already would — at member rates.</p>
         <ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:9px;font-size:14px;font-weight:700;color:#0b0f1f;">
           <li style="display:flex;gap:9px;align-items:center;"><span style="color:#38b6ff;font-weight:900;">✓</span>40–65% off public hotel rates</li>
           <li style="display:flex;gap:9px;align-items:center;"><span style="color:#38b6ff;font-weight:900;">✓</span>Resorts, cruises and condo weeks too</li>
@@ -393,10 +454,11 @@
         </ul>
         <a href="/webinar-optin" style="margin-top:auto;width:fit-content;background:#38b6ff;color:#0e1556;font-weight:800;font-size:15px;padding:12px 24px;border-radius:999px;" style-hover="background:#2da1e6;color:#fff;">Start saving on trips</a>
       </div>
-      <div style="background:#fff;border-radius:22px;padding:32px;box-shadow:0 8px 24px rgba(14,21,86,0.06);display:flex;flex-direction:column;gap:14px;border-top:5px solid #c04c00;">
+      <div class="cg-door-card" style="background:#fff;border-radius:22px;padding:32px;box-shadow:0 8px 24px rgba(14,21,86,0.06);display:flex;flex-direction:column;gap:14px;border-top:5px solid #c04c00;">
         <span style="width:52px;height:52px;border-radius:14px;background:rgba(192,76,0,0.12);color:#c04c00;display:flex;align-items:center;justify-content:center;"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 1v22M17 5.5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg></span>
         <h3 style="margin:0;font-size:22px;font-weight:900;color:#0e1556;">Door #2: Get paid to talk about it</h3>
-        <p style="margin:0;font-size:15px;font-weight:600;line-height:1.65;color:#52586b;">You already post your trips. What if the "how did you afford that?" comments paid you? Refer people to the club and earn recurring income on every membership — no products to ship, no inventory, nothing to peddle. Just a membership people keep using, like Netflix.</p>
+        <p class="cg-d-only" style="margin:0;font-size:15px;font-weight:600;line-height:1.65;color:#52586b;">You already post your trips. What if the "how did you afford that?" comments paid you? Refer people to the club and earn recurring income on every membership — no products to ship, no inventory, nothing to peddle. Just a membership people keep using, like Netflix.</p>
+        <p class="cg-m-only" style="margin:0;font-size:15px;font-weight:600;line-height:1.65;color:#52586b;">Share your trips. Earn when friends join.</p>
         <ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:9px;font-size:14px;font-weight:700;color:#0b0f1f;">
           <li style="display:flex;gap:9px;align-items:center;"><span style="color:#c04c00;font-weight:900;">✓</span>Recurring referral income, month after month</li>
           <li style="display:flex;gap:9px;align-items:center;"><span style="color:#c04c00;font-weight:900;">✓</span>The work happens once — post what you saved</li>
@@ -409,10 +471,10 @@
 
   <section id="find-your-vibe">
     <div style="margin-bottom:22px;">
-      <h2 style="margin:0 0 6px;font-size:30px;font-weight:900;color:#0e1556;">Find your vibe</h2>
+      <h2 class="cg-h2" style="margin:0 0 6px;font-size:30px;font-weight:900;color:#0e1556;">Find your vibe</h2>
       <p style="margin:0;color:#52586b;font-weight:600;font-size:16px;">AI-powered searches matching exactly what you're feeling.</p>
     </div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:18px;">
+    <div class="cg-cards-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:18px;">
       <sc-for list="{{ vibeCards }}" as="vibe" hint-placeholder-count="4">
         <a href="{{ vibe.href }}" style="position:relative;height:280px;border-radius:20px;overflow:hidden;display:flex;align-items:flex-end;padding:20px;color:#fff;transition:transform .25s cubic-bezier(0.22,1,0.36,1);" style-hover="transform:translateY(-4px);color:#fff;">
           {{ vibe.imgEl }}
@@ -425,10 +487,10 @@
 
   <section id="weekend">
     <div style="margin-bottom:22px;">
-      <h2 style="margin:0 0 6px;font-size:30px;font-weight:900;color:#0e1556;">Weekend steals</h2>
+      <h2 class="cg-h2" style="margin:0 0 6px;font-size:30px;font-weight:900;color:#0e1556;">Weekend steals</h2>
       <p style="margin:0;color:#52586b;font-weight:600;font-size:16px;">Prices just dropped for this upcoming weekend.</p>
     </div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:20px;">
+    <div class="cg-cards-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:20px;">
       <sc-for list="{{ weekendDeals }}" as="deal" hint-placeholder-count="4">
         <a href="{{ deal.href }}" style="background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 8px 24px rgba(14,21,86,0.06);display:flex;flex-direction:column;color:inherit;transition:transform .25s cubic-bezier(0.22,1,0.36,1), box-shadow .25s;" style-hover="transform:translateY(-4px);box-shadow:0 16px 48px rgba(14,21,86,0.12);color:inherit;">
           <div style="position:relative;height:160px;background:#e8eaf2;">
@@ -448,10 +510,10 @@
 
   <section id="member-stories">
     <div style="margin-bottom:26px;">
-      <h2 style="margin:0 0 6px;font-size:30px;font-weight:900;color:#0e1556;">Members keep the receipts</h2>
+      <h2 class="cg-h2" style="margin:0 0 6px;font-size:30px;font-weight:900;color:#0e1556;">Members keep the receipts</h2>
       <p style="margin:0;color:#52586b;font-weight:600;font-size:16px;">Hundreds send in their trips — what they saved, in their own words.</p>
     </div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px;">
+    <div class="cg-cards-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px;">
       <div style="background:#fff;border-radius:20px;padding:26px;box-shadow:0 8px 24px rgba(14,21,86,0.06);display:flex;flex-direction:column;gap:12px;">
         <span style="width:fit-content;background:rgba(56,182,255,0.12);color:#0e1556;font-weight:900;font-size:15px;padding:6px 14px;border-radius:999px;">Saved $1,072</span>
         <p style="margin:0;font-size:15px;font-weight:600;line-height:1.6;color:#0b0f1f;">"Booked the same all-inclusive my sister paid full price for in March. Four nights, oceanfront. She still brings it up."</p>
@@ -472,7 +534,7 @@
   </section>
 
   <section style="background:#fff;border-radius:24px;box-shadow:0 8px 24px rgba(14,21,86,0.06);padding:44px 32px;">
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:32px;text-align:center;">
+    <div class="cg-cards-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:32px;text-align:center;">
       <div style="display:flex;flex-direction:column;align-items:center;gap:10px;">
         <span style="width:56px;height:56px;border-radius:16px;background:rgba(56,182,255,0.14);color:#38b6ff;display:flex;align-items:center;justify-content:center;"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15.5 14"></polyline></svg></span>
         <h3 style="margin:0;font-size:18px;font-weight:800;color:#0e1556;">Real-time pricing</h3>
@@ -493,7 +555,8 @@
 
   <section style="text-align:center;padding:24px 0 0;">
     <h2 style="margin:0 auto;font-size:clamp(30px,3.8vw,46px);font-weight:900;color:#0e1556;line-height:1.1;max-width:760px;text-wrap:balance;">Book like a member, not a tourist.</h2>
-    <p style="margin:18px auto 0;font-size:17px;font-weight:600;line-height:1.65;color:#52586b;max-width:600px;">Every crossed-out price on this page is a trip you could be taking for less. The walkthrough takes two minutes — watch it, do the math on your next trip, then decide.</p>
+    <p class="cg-d-only" style="margin:18px auto 0;font-size:17px;font-weight:600;line-height:1.65;color:#52586b;max-width:600px;">Every crossed-out price on this page is a trip you could be taking for less. The walkthrough takes two minutes — watch it, do the math on your next trip, then decide.</p>
+    <p class="cg-m-only" style="margin:18px auto 0;font-size:17px;font-weight:600;line-height:1.65;color:#52586b;max-width:600px;">The walkthrough takes two minutes. Do the math on your next trip, then decide.</p>
     <div style="margin-top:28px;display:flex;flex-direction:column;align-items:center;gap:12px;">
       <a href="/webinar-optin" style="background:#FF6B8A;color:#fff;font-weight:900;font-size:18px;padding:16px 38px;border-radius:999px;box-shadow:0 12px 32px rgba(255,107,138,0.35);" style-hover="background:#FF87A1;color:#fff;">Unlock member prices</a>
       <span style="font-size:13px;font-weight:700;color:#5d6478;">2-minute signup · Cancel anytime · You join a team, not just a website</span>
@@ -508,25 +571,25 @@
         {{ footerLogoImgEl }}
         <p style="margin:0;font-size:14px;font-weight:600;line-height:1.6;color:rgba(255,255,255,0.7);">Seriously good stays at seriously low prices. Real-time rates from suppliers worldwide.</p>
       </div>
-      <div style="display:flex;gap:64px;flex-wrap:wrap;">
-        <div style="display:flex;flex-direction:column;gap:10px;font-size:14px;font-weight:600;">
+      <div class="cg-foot-cols" style="display:flex;gap:64px;flex-wrap:wrap;">
+        <div class="cg-foot-col" style="display:flex;flex-direction:column;gap:10px;font-size:14px;font-weight:600;">
           <strong style="color:#fff;font-weight:800;font-size:13px;text-transform:uppercase;letter-spacing:0.08em;">Explore</strong>
-          <a href="#deals" style="color:rgba(255,255,255,0.75);" style-hover="color:#38b6ff;">Top deals</a>
-          <a href="#weekend" style="color:rgba(255,255,255,0.75);" style-hover="color:#38b6ff;">Weekend steals</a>
-          <a href="#find-your-vibe" style="color:rgba(255,255,255,0.75);" style-hover="color:#38b6ff;">Find your vibe</a>
-          <a href="/webinar-optin-creator" style="color:rgba(255,255,255,0.75);" style-hover="color:#38b6ff;">For creators</a>
+          <a class="cg-foot-link" href="#deals" style="color:rgba(255,255,255,0.75);" style-hover="color:#38b6ff;">Top deals</a>
+          <a class="cg-foot-link" href="#weekend" style="color:rgba(255,255,255,0.75);" style-hover="color:#38b6ff;">Weekend steals</a>
+          <a class="cg-foot-link" href="#find-your-vibe" style="color:rgba(255,255,255,0.75);" style-hover="color:#38b6ff;">Find your vibe</a>
+          <a class="cg-foot-link" href="/webinar-optin-creator" style="color:rgba(255,255,255,0.75);" style-hover="color:#38b6ff;">For creators</a>
         </div>
-        <div style="display:flex;flex-direction:column;gap:10px;font-size:14px;font-weight:600;">
+        <div class="cg-foot-col" style="display:flex;flex-direction:column;gap:10px;font-size:14px;font-weight:600;">
           <strong style="color:#fff;font-weight:800;font-size:13px;text-transform:uppercase;letter-spacing:0.08em;">Support</strong>
-          <a href="/help" style="color:rgba(255,255,255,0.75);" style-hover="color:#38b6ff;">Help center</a>
-          <a href="/my-trips" style="color:rgba(255,255,255,0.75);" style-hover="color:#38b6ff;">Manage booking</a>
-          <a href="/contact" style="color:rgba(255,255,255,0.75);" style-hover="color:#38b6ff;">Contact us</a>
+          <a class="cg-foot-link" href="/help" style="color:rgba(255,255,255,0.75);" style-hover="color:#38b6ff;">Help center</a>
+          <a class="cg-foot-link" href="/my-trips" style="color:rgba(255,255,255,0.75);" style-hover="color:#38b6ff;">Manage booking</a>
+          <a class="cg-foot-link" href="/contact" style="color:rgba(255,255,255,0.75);" style-hover="color:#38b6ff;">Contact us</a>
         </div>
-        <div style="display:flex;flex-direction:column;gap:10px;font-size:14px;font-weight:600;">
+        <div class="cg-foot-col" style="display:flex;flex-direction:column;gap:10px;font-size:14px;font-weight:600;">
           <strong style="color:#fff;font-weight:800;font-size:13px;text-transform:uppercase;letter-spacing:0.08em;">Company</strong>
-          <a href="/about" style="color:rgba(255,255,255,0.75);" style-hover="color:#38b6ff;">About</a>
-          <a href="/privacy" style="color:rgba(255,255,255,0.75);" style-hover="color:#38b6ff;">Privacy</a>
-          <a href="/terms" style="color:rgba(255,255,255,0.75);" style-hover="color:#38b6ff;">Terms</a>
+          <a class="cg-foot-link" href="/about" style="color:rgba(255,255,255,0.75);" style-hover="color:#38b6ff;">About</a>
+          <a class="cg-foot-link" href="/privacy" style="color:rgba(255,255,255,0.75);" style-hover="color:#38b6ff;">Privacy</a>
+          <a class="cg-foot-link" href="/terms" style="color:rgba(255,255,255,0.75);" style-hover="color:#38b6ff;">Terms</a>
         </div>
       </div>
     </div>

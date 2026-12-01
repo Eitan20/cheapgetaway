@@ -22,18 +22,47 @@
   h2{font-size:19px;font-weight:800;margin:32px 0 10px;}
   p,li{font-size:15px;line-height:1.7;color:#3a3f56;}
   ul{padding-left:20px;}
+
+  /* --- Phase 12: mobile optimization (desktop >=769px unchanged) --- */
+  @media (max-width: 768px){
+    .cg-nav-row{padding:12px 16px !important;gap:12px !important;}
+    .cg-logo-link{min-height:44px;padding:2px 0;}
+    .cg-logo-link img{height:40px !important;}
+    .cg-back{display:inline-flex !important;align-items:center;min-height:44px;padding:10px 0 10px 14px;white-space:nowrap;}
+    .cg-main{padding:40px 20px 72px !important;}
+    h1{font-size:28px;overflow-wrap:break-word;}
+    h2{font-size:18px;margin:28px 0 10px;}
+    p,li,a{overflow-wrap:anywhere;}
+    .cg-main p a,.cg-main li a{padding-block:12px;}
+    .cg-foot{padding:12px 12px 20px !important;gap:6px !important;}
+    .cg-foot-link{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 12px;font-size:13px;}
+    .cg-foot-copy{flex-basis:100%;text-align:center;padding-top:6px;}
+  }
+  @media (max-width: 480px){
+    .cg-main{padding:32px 16px 64px !important;}
+    h1{font-size:25px;}
+    h2{font-size:17.5px;}
+    ul{padding-left:18px;}
+    .cg-cta-row{flex-direction:column !important;gap:10px !important;margin-top:28px !important;}
+    .cg-cta{display:block;width:100%;text-align:center;}
+  }
+  @media (max-width: 360px){
+    .cg-logo-link img{height:32px !important;}
+    .cg-back{font-size:13px !important;padding-left:10px;}
+    h1{font-size:23px;}
+  }
 </style>
 </head>
 <body>
 
 <nav style="background:#fff;border-bottom:1.5px solid rgba(14,21,86,0.08);">
-  <div style="max-width:1200px;margin:0 auto;padding:14px 24px;display:flex;align-items:center;justify-content:space-between;gap:24px;">
-    <a href="/" style="display:flex;align-items:center;"><img src="assets/cg-logo.png" alt="cheapgetaway.com" width="2000" height="500" style="height:46px; width:auto;display:block;"></a>
-    <a href="/" style="font-weight:800;font-size:14px;color:#52586b;">&larr; Back to home</a>
+  <div class="cg-nav-row" style="max-width:1200px;margin:0 auto;padding:14px 24px;display:flex;align-items:center;justify-content:space-between;gap:24px;">
+    <a href="/" class="cg-logo-link" style="display:flex;align-items:center;"><img src="assets/cg-logo.png" alt="cheapgetaway.com" width="2000" height="500" style="height:46px; width:auto;display:block;"></a>
+    <a href="/" class="cg-back" style="font-weight:800;font-size:14px;color:#52586b;">&larr; Back to home</a>
   </div>
 </nav>
 
-<main style="max-width:760px;margin:0 auto;padding:56px 24px 96px;">
+<main class="cg-main" style="max-width:760px;margin:0 auto;padding:56px 24px 96px;">
   <p style="margin:0 0 4px;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.08em;color:#38b6ff;">About us</p>
   <h1>About cheapgetaway.com</h1>
 
@@ -59,19 +88,19 @@
     <li><strong>Your data stays yours.</strong> We don't sell your personal information. Read the specifics in our <a href="/privacy">Privacy Policy</a>.</li>
   </ul>
 
-  <div style="margin-top:36px;display:flex;gap:14px;flex-wrap:wrap;">
-    <a href="/" style="background:#0e1556;color:#fff;font-weight:800;font-size:15px;padding:14px 28px;border-radius:999px;">Search deals</a>
-    <a href="/webinar-optin" style="background:#FF6B8A;color:#fff;font-weight:800;font-size:15px;padding:14px 28px;border-radius:999px;border:2px solid #1A2258;">Join the club</a>
+  <div class="cg-cta-row" style="margin-top:36px;display:flex;gap:14px;flex-wrap:wrap;">
+    <a href="/" class="cg-cta" style="background:#0e1556;color:#fff;font-weight:800;font-size:15px;padding:14px 28px;border-radius:999px;">Search deals</a>
+    <a href="/webinar-optin" class="cg-cta" style="background:#FF6B8A;color:#fff;font-weight:800;font-size:15px;padding:14px 28px;border-radius:999px;border:2px solid #1A2258;">Join the club</a>
   </div>
 </main>
 
-<footer style="border-top:1.5px solid rgba(14,21,86,0.08);background:#fff;padding:22px 24px;display:flex;align-items:center;justify-content:center;gap:22px;font-size:12.5px;font-weight:700;color:#52586b;flex-wrap:wrap;">
-  <a href="/" style="color:#52586b;">Home</a>
-  <a href="/contact" style="color:#52586b;">Contact</a>
-  <a href="/privacy" style="color:#52586b;">Privacy Policy</a>
-  <a href="/terms" style="color:#52586b;">Terms of Use</a>
-  <a href="/webinar-optin" style="color:#52586b;">Join the club</a>
-  <span style="color:#5d6478;">&copy; 2026 cheapgetaway.com</span>
+<footer class="cg-foot" style="border-top:1.5px solid rgba(14,21,86,0.08);background:#fff;padding:22px 24px;display:flex;align-items:center;justify-content:center;gap:22px;font-size:12.5px;font-weight:700;color:#52586b;flex-wrap:wrap;">
+  <a href="/" class="cg-foot-link" style="color:#52586b;">Home</a>
+  <a href="/contact" class="cg-foot-link" style="color:#52586b;">Contact</a>
+  <a href="/privacy" class="cg-foot-link" style="color:#52586b;">Privacy Policy</a>
+  <a href="/terms" class="cg-foot-link" style="color:#52586b;">Terms of Use</a>
+  <a href="/webinar-optin" class="cg-foot-link" style="color:#52586b;">Join the club</a>
+  <span class="cg-foot-copy" style="color:#5d6478;">&copy; 2026 cheapgetaway.com</span>
 </footer>
 </body>
 </html>

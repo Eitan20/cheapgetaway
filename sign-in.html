@@ -9,17 +9,21 @@
 <script src="./support.js?v=116" defer></script>
 <script src="./cg-analytics.js?v=1" defer></script>
 <style>x-dc{display:none}</style>
+<!-- Google Fonts live in the real document head, NOT in the x-dc helmet block:
+     the dc runtime de-dupes helmet link tags by href alone, so the rel=preload and
+     rel=stylesheet pair collide and the stylesheet is silently dropped.
+     See createHelmetManager in docs/src/support.src.js. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap"></noscript>
 </head>
 <body>
 <x-dc>
 <helmet>
 <title>Sign in — cheapgetaway.com</title>
 <meta name="description" content="Sign in to your cheapgetaway.com account to book member-priced hotels, manage trips, and access your saved travel preferences.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" media="print" onload="this.media='all'">
-<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap"></noscript>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
   @font-face{font-family:'Nunito Fallback';src:local('Arial');ascent-override:101.1%;descent-override:35.3%;line-gap-override:0%;size-adjust:98.4%;}
@@ -29,23 +33,52 @@
   *{box-sizing:border-box;}
   input,button{font-family:'Nunito','Nunito Fallback',sans-serif;}
   input:focus{outline:none;}
+  @media (max-width:768px){
+    /* The desktop card is a two-panel row whose flex items cannot shrink below
+       their content, so below ~700px the form was cut off by overflow:hidden.
+       Stack the panels instead. */
+    .cg-auth-navrow{padding:10px 14px!important;gap:12px!important;}
+    .cg-auth-navrow img{height:38px!important;}
+    .cg-auth-navrow > a:first-child{min-height:44px!important;}
+    .cg-auth-main{min-height:0!important;align-items:flex-start!important;padding:20px 16px 48px!important;}
+    .cg-auth-card{flex-direction:column!important;border-radius:24px!important;max-width:520px!important;}
+    .cg-auth-pane{flex:1 1 auto!important;width:100%!important;min-width:0!important;padding:26px 20px!important;gap:16px!important;}
+    .cg-auth-aside{flex:1 1 auto!important;width:100%!important;min-width:0!important;padding:26px 20px!important;gap:16px!important;justify-content:flex-start!important;}
+    .cg-auth-asidelink{width:auto!important;max-width:100%!important;display:inline-flex!important;align-items:center!important;min-height:44px!important;}
+    .cg-auth-tabs{width:100%!important;}
+    .cg-auth-tab{flex:1 1 0!important;min-height:44px!important;padding:9px 12px!important;white-space:nowrap;}
+    /* 16px keeps iOS from zooming the viewport on focus */
+    .cg-auth-input{font-size:16px!important;}
+    .cg-auth-submit{min-height:48px!important;}
+    .cg-auth-back{display:inline-flex!important;align-items:center!important;min-height:44px!important;white-space:nowrap!important;}
+    .cg-auth-flink{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-height:44px!important;min-width:44px!important;}
+    .cg-auth-remember{min-height:44px!important;}
+    .cg-auth-check{width:20px!important;height:20px!important;}
+    #cg-gsi-btn{width:100%;max-width:100%;}
+    #cg-gsi-btn > div,#cg-gsi-btn iframe{max-width:100%!important;}
+    /* Google's own button CSS gives the inner icon+label row height:100%; with
+       height:auto on the button that resolved to the 18px content height, so the
+       row sat at the top of the 44px tap target. A definite height restores it. */
+    #cg-gsi-btn [role="button"]{min-height:44px!important;height:44px!important;max-width:100%!important;}
+    #cg-gsi-btn [role="button"] > div{height:100%!important;}
+  }
 </style>
 </helmet>
 
 <nav style="background:#fff;">
-  <div style="max-width:1200px;margin:0 auto;padding:14px 24px;display:flex;align-items:center;justify-content:space-between;gap:24px;">
+  <div class="cg-auth-navrow" style="max-width:1200px;margin:0 auto;padding:14px 24px;display:flex;align-items:center;justify-content:space-between;gap:24px;">
     <a href="/" style="display:flex;align-items:center;"><img src="assets/cg-logo.png" alt="cheapgetaway.com" width="2000" height="500" style="height:46px; width:auto;display:block;"></a>
-    <a href="/" style="font-weight:800;font-size:14px;color:#52586b;" style-hover="color:#38b6ff;">← Back to home</a>
+    <a href="/" class="cg-auth-back" style="font-weight:800;font-size:14px;color:#52586b;" style-hover="color:#38b6ff;">← Back to home</a>
   </div>
 </nav>
 
-<main style="min-height:calc(100vh - 180px);display:flex;align-items:center;justify-content:center;padding:40px 24px 80px;">
-  <div style="display:flex;gap:0;max-width:920px;width:100%;border-radius:32px;overflow:hidden;box-shadow:0 24px 64px rgba(14,21,86,0.14);">
+<main class="cg-auth-main" style="min-height:calc(100vh - 180px);display:flex;align-items:center;justify-content:center;padding:40px 24px 80px;">
+  <div class="cg-auth-card" style="display:flex;gap:0;max-width:920px;width:100%;border-radius:32px;overflow:hidden;box-shadow:0 24px 64px rgba(14,21,86,0.14);">
 
-    <div style="flex:1 1 380px;background:#fff;padding:clamp(28px,4vw,48px);display:flex;flex-direction:column;gap:18px;">
-      <div style="display:flex;gap:8px;background:#f6f7fb;border-radius:999px;padding:5px;width:fit-content;">
-        <button onClick="{{ setSignin }}" style="border:none;cursor:pointer;padding:9px 22px;border-radius:999px;font-weight:800;font-size:14px;background:{{ signinChipBg }};color:{{ signinChipColor }};">Sign in</button>
-        <button onClick="{{ setSignup }}" style="border:none;cursor:pointer;padding:9px 22px;border-radius:999px;font-weight:800;font-size:14px;background:{{ signupChipBg }};color:{{ signupChipColor }};">Create account</button>
+    <div class="cg-auth-pane" style="flex:1 1 380px;background:#fff;padding:clamp(28px,4vw,48px);display:flex;flex-direction:column;gap:18px;">
+      <div class="cg-auth-tabs" style="display:flex;gap:8px;background:#f6f7fb;border-radius:999px;padding:5px;width:fit-content;">
+        <button onClick="{{ setSignin }}" class="cg-auth-tab" style="border:none;cursor:pointer;padding:9px 22px;border-radius:999px;font-weight:800;font-size:14px;background:{{ signinChipBg }};color:{{ signinChipColor }};">Sign in</button>
+        <button onClick="{{ setSignup }}" class="cg-auth-tab" style="border:none;cursor:pointer;padding:9px 22px;border-radius:999px;font-weight:800;font-size:14px;background:{{ signupChipBg }};color:{{ signupChipColor }};">Create account</button>
       </div>
       <div>
         <h1 style="margin:0;font-size:26px;font-weight:900;color:#0e1556;">{{ formTitle }}</h1>
@@ -57,22 +90,22 @@
       <form onSubmit="{{ handleSubmit }}" style="display:flex;flex-direction:column;gap:14px;">
         <sc-if value="{{ isSignup }}" hint-placeholder-val="">
           <label style="display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#52586b;">First name
-            <input id="cg-auth-name" type="text" autocomplete="given-name" placeholder="Your first name" style="border:1.5px solid rgba(14,21,86,0.15);border-radius:14px;padding:13px 16px;font-size:15px;font-weight:700;color:#0b0f1f;background:#f6f7fb;" style-focus="border-color:#38b6ff;background:#fff;">
+            <input id="cg-auth-name" type="text" class="cg-auth-input" autocomplete="given-name" placeholder="Your first name" style="border:1.5px solid rgba(14,21,86,0.15);border-radius:14px;padding:13px 16px;font-size:15px;font-weight:700;color:#0b0f1f;background:#f6f7fb;" style-focus="border-color:#38b6ff;background:#fff;">
           </label>
         </sc-if>
         <label style="display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#52586b;">Email
-          <input id="cg-auth-email" type="email" autocomplete="email" placeholder="you@email.com" style="border:1.5px solid rgba(14,21,86,0.15);border-radius:14px;padding:13px 16px;font-size:15px;font-weight:700;color:#0b0f1f;background:#f6f7fb;" style-focus="border-color:#38b6ff;background:#fff;">
+          <input id="cg-auth-email" type="email" class="cg-auth-input" autocomplete="email" placeholder="you@email.com" style="border:1.5px solid rgba(14,21,86,0.15);border-radius:14px;padding:13px 16px;font-size:15px;font-weight:700;color:#0b0f1f;background:#f6f7fb;" style-focus="border-color:#38b6ff;background:#fff;">
         </label>
         <label style="display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#52586b;">Password
-          <input id="cg-auth-pass" type="password" autocomplete="current-password" placeholder="••••••••" style="border:1.5px solid rgba(14,21,86,0.15);border-radius:14px;padding:13px 16px;font-size:15px;font-weight:700;color:#0b0f1f;background:#f6f7fb;" style-focus="border-color:#38b6ff;background:#fff;">
+          <input id="cg-auth-pass" type="password" class="cg-auth-input" autocomplete="current-password" placeholder="••••••••" style="border:1.5px solid rgba(14,21,86,0.15);border-radius:14px;padding:13px 16px;font-size:15px;font-weight:700;color:#0b0f1f;background:#f6f7fb;" style-focus="border-color:#38b6ff;background:#fff;">
         </label>
         <sc-if value="{{ errorMsg }}" hint-placeholder-val="">
           <div style="font-size:13px;font-weight:800;color:#e2554f;">{{ errorMsg }}</div>
         </sc-if>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
-          <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:#52586b;cursor:pointer;"><input type="checkbox" style="width:16px;height:16px;accent-color:#38b6ff;">Remember me</label>
+          <label class="cg-auth-remember" style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:#52586b;cursor:pointer;"><input type="checkbox" class="cg-auth-check" style="width:16px;height:16px;accent-color:#38b6ff;">Remember me</label>
         </div>
-        <button type="submit" style="background:#FF6B8A;color:#fff;border:none;cursor:pointer;font-weight:900;font-size:16px;padding:14px 24px;border-radius:999px;box-shadow:0 8px 24px rgba(255,107,138,0.28);" style-hover="background:#FF87A1;">{{ submitLabel }}</button>
+        <button type="submit" class="cg-auth-submit" style="background:#FF6B8A;color:#fff;border:none;cursor:pointer;font-weight:900;font-size:16px;padding:14px 24px;border-radius:999px;box-shadow:0 8px 24px rgba(255,107,138,0.28);" style-hover="background:#FF87A1;">{{ submitLabel }}</button>
       </form>
       <div style="display:flex;align-items:center;gap:12px;color:#5d6478;font-size:12px;font-weight:800;">
         <span style="flex:1;height:1.5px;background:rgba(14,21,86,0.08);"></span>OR<span style="flex:1;height:1.5px;background:rgba(14,21,86,0.08);"></span>
@@ -83,7 +116,7 @@
       <p style="margin:0;font-size:12px;font-weight:600;color:#5d6478;line-height:1.5;">By continuing you agree to our <a href="/terms" style="color:#38b6ff;">Terms</a> and <a href="/privacy" style="color:#38b6ff;">Privacy Policy</a>.</p>
     </div>
 
-    <div style="flex:1 1 320px;background:#0e1556;color:#fff;padding:clamp(28px,4vw,48px);display:flex;flex-direction:column;justify-content:center;gap:22px;position:relative;overflow:hidden;">
+    <div class="cg-auth-aside" style="flex:1 1 320px;background:#0e1556;color:#fff;padding:clamp(28px,4vw,48px);display:flex;flex-direction:column;justify-content:center;gap:22px;position:relative;overflow:hidden;">
       <div style="position:absolute;top:-70px;right:-70px;width:260px;height:260px;border-radius:50%;background:rgba(56,182,255,0.15);"></div>
       <h2 style="position:relative;margin:0;font-size:24px;font-weight:900;line-height:1.2;">Your trips and saved stays — all in one place.</h2>
       <ul style="position:relative;margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:14px;font-size:14.5px;font-weight:700;">
@@ -93,15 +126,15 @@
       </ul>
       <div style="position:relative;border-top:1px solid rgba(255,255,255,0.15);padding-top:18px;display:flex;flex-direction:column;gap:10px;">
         <p style="margin:0;font-size:13px;font-weight:700;color:rgba(255,255,255,0.7);line-height:1.55;">Psst — the prices on this site aren't even the low ones.</p>
-        <a href="/webinar-optin" style="width:fit-content;font-weight:800;font-size:14px;color:#38b6ff;" style-hover="color:#fff;">See how travelers unlock bigger discounts →</a>
+        <a href="/webinar-optin" class="cg-auth-asidelink" style="width:fit-content;font-weight:800;font-size:14px;color:#38b6ff;" style-hover="color:#fff;">See how travelers unlock bigger discounts →</a>
       </div>
     </div>
   </div>
 </main>
 
 <footer style="border-top:1.5px solid rgba(14,21,86,0.08);background:#fff;padding:22px 24px;display:flex;align-items:center;justify-content:center;gap:22px;font-size:12.5px;font-weight:700;color:#52586b;flex-wrap:wrap;">
-  <a href="/" style="color:#52586b;" style-hover="color:#38b6ff;">Home</a>
-  <a href="/webinar-optin" style="color:#52586b;" style-hover="color:#38b6ff;">Join the club</a>
+  <a href="/" class="cg-auth-flink" style="color:#52586b;" style-hover="color:#38b6ff;">Home</a>
+  <a href="/webinar-optin" class="cg-auth-flink" style="color:#52586b;" style-hover="color:#38b6ff;">Join the club</a>
   <span style="color:#5d6478;">© 2026 cheapgetaway.com</span>
 </footer>
 </x-dc>
