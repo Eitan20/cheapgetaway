@@ -927,3 +927,70 @@ test('search-results.html passes timeout: 8 and preserves/saves pinned P.hotelId
   assert.ok(saved, 'search-results must save pinned hotel live rate snapshot');
   assert.equal(saved.data[0].roomTypes[0].rates[0].retailRate.total[0].amount, 891.19);
 });
+
+test('api/liteapi.js: strips includeHotelData on single-hotel 2001 fallback (Venetian/Hyatt quirk) and caches both keys', async () => {
+  _resetRatesCache();
+  const prevKey = process.env.LITEAPI_KEY;
+  const prevFetch = globalThis.fetch;
+  process.env.LITEAPI_KEY = 'live_test_key';
+  try {
+    const calls = [];
+    globalThis.fetch = async (url, init) => {
+      const body = JSON.parse(init.body);
+      calls.push(body);
+      if (body.includeHotelData) {
+        return { status: 200, text: async () => JSON.stringify({ error: { code: 2001, message: 'no availability found' } }) };
+      }
+      return { status: 200, text: async () => JSON.stringify(makeRatesPayload('lp2408a', 742.50, 820.00)) };
+    };
+
+    const res1 = makeMockRes();
+    await liteapiHandler({
+      method: 'POST',
+      query: { path: 'hotels/rates' },
+      body: {
+        hotelIds: ['lp2408a'],
+        checkin: '2027-02-12',
+        checkout: '2027-02-15',
+        occupancies: [{ adults: 2 }],
+        currency: 'USD',
+        guestNationality: 'US',
+        includeHotelData: true,
+        roomMapping: true,
+        timeout: 10
+      }
+    }, res1);
+
+    assert.equal(res1.statusCode, 200);
+    assert.equal(res1.headers['x-cg-rates-cache'], 'FALLBACK');
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0].includeHotelData, true);
+    assert.equal(calls[1].includeHotelData, undefined);
+    assert.equal(calls[1].roomMapping, undefined);
+    assert.equal(JSON.parse(res1.body).data[0].hotelId, 'lp2408a');
+
+    // Subsequent call without includeHotelData/roomMapping hits warm cache immediately
+    const res2 = makeMockRes();
+    await liteapiHandler({
+      method: 'POST',
+      query: { path: 'hotels/rates' },
+      body: {
+        hotelIds: ['lp2408a'],
+        checkin: '2027-02-12',
+        checkout: '2027-02-15',
+        occupancies: [{ adults: 2 }],
+        currency: 'USD',
+        guestNationality: 'US',
+        timeout: 10
+      }
+    }, res2);
+    assert.equal(res2.headers['x-cg-rates-cache'], 'HIT');
+    assert.equal(calls.length, 2);
+  } finally {
+    globalThis.fetch = prevFetch;
+    if (prevKey === undefined) delete process.env.LITEAPI_KEY;
+    else process.env.LITEAPI_KEY = prevKey;
+    _resetRatesCache();
+  }
+});
+

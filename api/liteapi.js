@@ -224,12 +224,13 @@ async function executeRatesWithStabilization(upstreamUrl, upstreamHeaders, outgo
     const got2001 = is2001Error(attempt.json);
     const gotEmptyOk = attempt.status === 200 && !hasValidRates(attempt.status, attempt.json);
 
-    if (outgoingBody.roomMapping === true && (got2001 || gotEmptyOk)) {
+    if ((outgoingBody.roomMapping === true || outgoingBody.includeHotelData === true) && (got2001 || gotEmptyOk)) {
       const fallbackBody = {
         ...outgoingBody,
         timeout: Math.max(RETRY_RATES_TIMEOUT_SEC, Number(outgoingBody.timeout) || 0)
       };
       delete fallbackBody.roomMapping;
+      delete fallbackBody.includeHotelData;
       const fb = await tryFetchRatesOnce(upstreamUrl, upstreamHeaders, fallbackBody);
       if (hasValidRates(fb.status, fb.json)) {
         return { status: fb.status, text: fb.text, cacheable: true, cacheHeader: 'FALLBACK', fallbackBody };
@@ -237,7 +238,7 @@ async function executeRatesWithStabilization(upstreamUrl, upstreamHeaders, outgo
       if (!fb.networkError) {
         attempt = fb;
       }
-    } else if (!outgoingBody.roomMapping && (got2001 || gotEmptyOk) && Number(outgoingBody.timeout) < RETRY_RATES_TIMEOUT_SEC) {
+    } else if (!outgoingBody.roomMapping && !outgoingBody.includeHotelData && (got2001 || gotEmptyOk) && Number(outgoingBody.timeout) < RETRY_RATES_TIMEOUT_SEC) {
       const retryBody = { ...outgoingBody, timeout: RETRY_RATES_TIMEOUT_SEC };
       const retried = await tryFetchRatesOnce(upstreamUrl, upstreamHeaders, retryBody);
       if (hasValidRates(retried.status, retried.json)) {

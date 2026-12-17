@@ -1209,7 +1209,7 @@
   var REDUCED = !!(HAS_WIN && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   var MATCH_HOLD_MS = 1150;
   var RATE_TIMEOUT_MS = 11000;
-  var COMPETITOR_TIMEOUT_MS = 4200;
+  var COMPETITOR_TIMEOUT_MS = 5800;
   var RATE_SNAPSHOT_TTL_MS = 600000;
   var AUTO_ADVANCE_MS = 4500;
 
@@ -1825,7 +1825,6 @@
       occupancies: [{ adults: numAdults }],
       currency: 'USD',
       guestNationality: 'US',
-      includeHotelData: true,
       timeout: 10
     };
     var mappedBody = Object.assign({}, unmappedBody, { roomMapping: true });
@@ -2116,7 +2115,11 @@
 
     var imgSrc = optimizeImg(savings.photo, 384);
     var rawPhoto = savings.photo || '/assets/hotel-fallback-sm.webp';
-    var cityLabel = savings.cityName ? ('Compare nearby hotels in ' + savings.cityName) : 'Compare nearby hotels';
+    var prettyCityName = savings.cityName || '';
+    if (prettyCityName && prettyCityName.length > 3 && prettyCityName === prettyCityName.toUpperCase()) {
+      prettyCityName = prettyCityName.toLowerCase().replace(/\b[a-z]/g, function (c) { return c.toUpperCase(); });
+    }
+    var cityLabel = prettyCityName ? ('Compare nearby hotels in ' + prettyCityName) : 'Compare nearby hotels';
 
     var companionHtml = isLiveOnly
       ? ('<span id="cg-save-sub">' + escapeHtml(fmtMoney2(savings.finalPerNight, savings.currency)) + ' per night · Taxes &amp; fees included</span>')

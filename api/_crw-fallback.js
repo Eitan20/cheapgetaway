@@ -172,7 +172,7 @@ export async function tryCrwHotelFallback(pageUrl, opts = {}) {
   }
 }
 
-export const PRICE_SCRAPE_TIMEOUT_MS = 2800;
+export const PRICE_SCRAPE_TIMEOUT_MS = 4800;
 export const PRICE_SCRAPE_MAX_INFLIGHT = 4;
 export const PRICE_SCRAPE_CACHE_TTL_MS = 10 * 60 * 1000;
 export const PRICE_SCRAPE_CACHE_MAX = 300;
