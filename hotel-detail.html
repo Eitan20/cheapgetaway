@@ -20,7 +20,7 @@
 <script src="./support.js?v=116" defer></script>
 <script src="./cg-api.js?v=116" defer></script>
 <script src="./cg-rates.js?v=119" defer></script>
-<script src="./cg-meta.js?v=2" defer></script>
+<script src="./cg-meta.js?v=3" defer></script>
 <script src="./cg-analytics.js?v=1" defer></script>
 <style>x-dc{display:none}</style>
 <!-- Google Fonts live in the real document head, NOT in the x-dc helmet block:
@@ -644,7 +644,7 @@ class Component extends DCLogic {
       nights: nights,
       adults: stay.adults,
       perNight: perNight,
-      total: isFinite(minTotal) ? minTotal : 0,
+      total: bestBd ? bestBd.beforeTax : (isFinite(minTotal) ? minTotal : 0),
       currency: minCur,
       stars: hotel && (hotel.stars || hotel.starRating) || 0,
       rating: hotel && hotel.rating || 0,

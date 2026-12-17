@@ -553,7 +553,7 @@
       } else if (place && mode === 'live_rate' && totalStr) {
         title = (hotelName || place) + ' ' + updatedPricesTag;
         var liveLead = place + (staySpan ? ' \u2014 ' + staySpan : '') + ': live rate ' + totalStr + ' total' + (perNightStr ? ' (' + perNightStr + '/nt)' : '');
-        description = appendDescriptionOrFallback(liveLead, hotelDescription, 'Taxes included on ' + SITE_NAME + '.', MAX_DESC_LEN);
+        description = appendDescriptionOrFallback(liveLead, hotelDescription, 'Book live member rates on ' + SITE_NAME + '.', MAX_DESC_LEN);
       } else if (hotelName) {
         title = hotelName + ' ' + updatedPricesTag;
         var vsPart = srcLabel

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<script src="/cg-meta.js?v=2"></script>
+<script src="/cg-meta.js?v=3"></script>
 <script src="/cg-analytics.js?v=1" defer></script>
 <title>Finding your hotel — cheapgetaway.com</title>
 <meta name="description" content="Paste any hotel link to unlock lower member rates for the exact same stay and dates on cheapgetaway.com.">
@@ -1676,9 +1676,29 @@
           var sspAmt = sspObj ? Number(sspObj.amount) : NaN;
           var sspCur = (sspObj && sspObj.currency) ? String(sspObj.currency).toUpperCase() : '';
           var totalCur = String((totalObj && totalObj.currency) || sspCur || 'USD').toUpperCase();
+          var totalRounded = round2(amt);
+          var sspRounded = (!isNaN(sspAmt) && sspAmt > 0 && (!sspCur || sspCur === totalCur)) ? round2(sspAmt) : null;
+          var includedSum = 0;
+          var taxes = Array.isArray(rr && rr.taxesAndFees) ? rr.taxesAndFees : [];
+          for (var t = 0; t < taxes.length; t++) {
+            var item = taxes[t];
+            if (!item || item.included !== true) continue;
+            var ta = Number(item.amount);
+            if (!isFinite(ta) || ta <= 0) continue;
+            var tCur = item.currency ? String(item.currency).toUpperCase() : totalCur;
+            if (tCur === totalCur) includedSum += ta;
+          }
+          var includedTaxes = round2(includedSum);
+          var hasIncludedTaxes = includedTaxes > 0 && includedTaxes < totalRounded;
+          var beforeTax = hasIncludedTaxes ? round2(totalRounded - includedTaxes) : totalRounded;
+          var sspBeforeTax = (sspRounded && sspRounded > totalRounded * 1.02)
+            ? (hasIncludedTaxes ? round2(sspRounded * (beforeTax / totalRounded)) : sspRounded)
+            : null;
           best = {
-            total: amt,
-            ssp: (!isNaN(sspAmt) && sspAmt > 0 && (!sspCur || sspCur === totalCur)) ? sspAmt : null,
+            total: totalRounded,
+            beforeTax: beforeTax,
+            ssp: sspRounded,
+            sspBeforeTax: sspBeforeTax,
             currency: totalCur
           };
         }
@@ -1944,9 +1964,11 @@
 
     var nights = Math.max(1, Number(effDates && effDates.nights) || 1);
     var ourTotal = round2(best.total);
-    var ourPerNight = round2(ourTotal / nights);
+    var ourBeforeTax = round2(best.beforeTax > 0 ? best.beforeTax : best.total);
+    var ourPerNight = round2(ourBeforeTax / nights);
     var ourCurrency = String(best.currency || 'USD').toUpperCase();
     var sspTotal = (best.ssp && isFinite(best.ssp) && best.ssp > 0) ? round2(best.ssp) : 0;
+    var sspBeforeTax = (best.sspBeforeTax && isFinite(best.sspBeforeTax) && best.sspBeforeTax > 0) ? round2(best.sspBeforeTax) : sspTotal;
 
     // 1. Resolve verified competitor price (strict currency + sanity bounds 0.25x..3.5x)
     var verifiedComp = null;
@@ -2007,7 +2029,7 @@
       nights: nights,
       ourTotal: ourTotal,
       ourPerNight: ourPerNight,
-      finalTotal: ourTotal,
+      finalTotal: ourBeforeTax,
       finalPerNight: ourPerNight,
       publicTotal: null,
       publicPerNight: null,
@@ -2024,16 +2046,17 @@
 
     // Mode 1: Verified competitor price is strictly higher than our live rate (+ $1 buffer)
     if (verifiedComp) {
-      if (verifiedComp.total > ourTotal + 1) {
+      var compareBase = verifiedComp.taxIncluded ? ourTotal : ourBeforeTax;
+      if (verifiedComp.total > compareBase + 1) {
         result.mode = 'verified_competitor';
+        result.finalTotal = compareBase;
+        result.finalPerNight = round2(compareBase / nights);
         result.publicTotal = verifiedComp.total;
         result.publicPerNight = round2(result.publicTotal / nights);
         result.savedTotal = round2(result.publicTotal - result.finalTotal);
         result.savedPerNight = round2(result.savedTotal / nights);
         result.pctOff = Math.max(1, Math.round((result.savedTotal / result.publicTotal) * 100));
-        result.taxNote = verifiedComp.taxIncluded
-          ? ''
-          : ('before ' + (srcText || 'competitor') + ' taxes & fees');
+        result.taxNote = '';
         return result;
       }
       // Verified competitor is cheaper or within $1 -> NEVER fall through to SSP or invent savings!
@@ -2042,9 +2065,9 @@
     }
 
     // Mode 2: No verified competitor price; exact same winning rate plan has verified SSP spread
-    if (sspTotal > ourTotal * 1.02 && (sspTotal - ourTotal) >= 2) {
+    if (sspTotal > ourTotal * 1.02 && (sspTotal - ourTotal) >= 2 && sspBeforeTax > ourBeforeTax) {
       result.mode = 'verified_public';
-      result.publicTotal = sspTotal;
+      result.publicTotal = sspBeforeTax;
       result.publicPerNight = round2(result.publicTotal / nights);
       result.savedTotal = round2(result.publicTotal - result.finalTotal);
       result.savedPerNight = round2(result.savedTotal / nights);
@@ -2164,7 +2187,7 @@
     var cityLabel = prettyCityName ? ('Compare nearby hotels in ' + prettyCityName) : 'Compare nearby hotels';
 
     var companionHtml = isLiveOnly
-      ? ('<span id="cg-save-sub">' + escapeHtml(fmtMoney2(savings.finalPerNight, savings.currency)) + ' per night · Taxes &amp; fees included</span>')
+      ? ('<span id="cg-save-sub">' + escapeHtml(fmtMoney2(savings.finalPerNight, savings.currency)) + ' per night</span>')
       : ('<span id="cg-save-sub">' + escapeHtml(fmtMoney2(savings.savedPerNight, savings.currency)) + ' per night</span>' +
          '<span class="pct-pill">' + escapeHtml(pctBadgeText) + '</span>');
 
@@ -2172,7 +2195,7 @@
       ? (
         '<div class="highlights-strip" id="cg-highlights-strip">' +
           '<span class="highlight-item"><span class="highlight-check" aria-hidden="true">✓</span><span>Exact hotel matched</span></span>' +
-          '<span class="highlight-item"><span class="highlight-check" aria-hidden="true">✓</span><span>Taxes included</span></span>' +
+          '<span class="highlight-item"><span class="highlight-check" aria-hidden="true">✓</span><span>Live member rate</span></span>' +
           '<span class="highlight-item"><span class="highlight-check" aria-hidden="true">✓</span><span>Instant confirmation</span></span>' +
         '</div>'
       )
@@ -2377,8 +2400,8 @@
         if (subCompEl) {
           if (isLiveOnly) {
             subCompEl.textContent = isNight
-              ? (fmtMoney2(savings.finalTotal, savings.currency) + ' total for ' + nightWord + ' · Taxes & fees included')
-              : (fmtMoney2(savings.finalPerNight, savings.currency) + ' per night · Taxes & fees included');
+              ? (fmtMoney2(savings.finalTotal, savings.currency) + ' total for ' + nightWord)
+              : (fmtMoney2(savings.finalPerNight, savings.currency) + ' per night');
           } else {
             subCompEl.textContent = isNight
               ? (fmtMoney2(savings.savedTotal, savings.currency) + ' total for ' + nightWord)
@@ -2563,15 +2586,17 @@
           var hd = r.hotelData || hMap[r.hotelId] || {};
           if (!hd.name) continue;
           var altNights = Math.max(1, effDates.nights || 1);
+          var altBase = (best.beforeTax > 0) ? best.beforeTax : best.total;
           var hasAltSpread = !!(best.ssp && best.ssp > best.total * 1.02 && (best.ssp - best.total) >= 2);
+          var altSspBase = hasAltSpread ? ((best.sspBeforeTax > 0) ? best.sspBeforeTax : best.ssp) : 0;
           picked.push({
             id: r.hotelId,
             name: hd.name,
             photo: hd.main_photo || hd.thumbnail || '/assets/hotel-fallback-sm.webp',
             stars: Number(hd.starRating || hd.stars || 0) || 0,
             rating: Number(hd.rating || 0) || 0,
-            perNight: round2(best.total / altNights),
-            sspPerNight: hasAltSpread ? round2(best.ssp / altNights) : 0,
+            perNight: round2(altBase / altNights),
+            sspPerNight: hasAltSpread ? round2(altSspBase / altNights) : 0,
             pctOff: hasAltSpread ? Math.round((1 - best.total / best.ssp) * 100) : 0,
             currency: best.currency || 'USD'
           });

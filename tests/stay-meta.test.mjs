@@ -357,11 +357,11 @@ test('hotel-detail.html dynamically updates meta description on hotel load and d
 
 test('stay HTML pages place title & meta description in real <head> (not <helmet>) and load cg-meta.js', () => {
   for (const [name, html, scriptRe] of [
-    ['import.html', importHtml, /src="\/cg-meta\.js\?v=2"/],
-    ['hotel-detail.html', hotelDetailHtml, /src="\.\/cg-meta\.js\?v=2"/],
-    ['search-results.html', searchResultsHtml, /src="\.\/cg-meta\.js\?v=2"/],
-    ['checkout.html', checkoutHtml, /src="\.\/cg-meta\.js\?v=2"/],
-    ['booking-confirmed.html', bookingConfirmedHtml, /src="\.\/cg-meta\.js\?v=2"/]
+    ['import.html', importHtml, /src="\/cg-meta\.js\?v=3"/],
+    ['hotel-detail.html', hotelDetailHtml, /src="\.\/cg-meta\.js\?v=3"/],
+    ['search-results.html', searchResultsHtml, /src="\.\/cg-meta\.js\?v=3"/],
+    ['checkout.html', checkoutHtml, /src="\.\/cg-meta\.js\?v=3"/],
+    ['booking-confirmed.html', bookingConfirmedHtml, /src="\.\/cg-meta\.js\?v=3"/]
   ]) {
     const headMatch = html.match(/<head>([\s\S]*?)<\/head>/i);
     assert.ok(headMatch, `${name} must have <head>`);

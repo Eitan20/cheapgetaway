@@ -35,7 +35,12 @@
 
 const HOTEL_REGISTRY = require('./_homepage-hotels.json');
 
-const LITEAPI_BASE = 'https://api.liteapi.travel/v3.0';
+const LITEAPI_BASE = (process.env.LITEAPI_BASE || 'https://api.liteapi.travel/v3.0').replace(/\/+$/, '');
+const CG_STRIKE = 1.02;
+
+function _round2(n) {
+  return Math.round(Number(n) * 100) / 100;
+}
 
 // Same algorithm as index.html's nextWeekendDates() (UTC-safe: uses Date.UTC
 // throughout so the server's local timezone can never shift the result).
@@ -60,24 +65,54 @@ function luxuryDates() {
   return { checkin: fmt(checkinDate), checkout: fmt(checkoutDate) };
 }
 
-// Duplicate of cg-rates.js cgBestRate() — this function runs on the server
-// and can't load browser globals, so the ~15 lines are copied verbatim
-// (logic must stay identical to the client-side helper).
+// Mirrors cg-rates.js cgBestRateDetailed() + cgRateBreakdown(): picks the cheapest
+// positive rate plan and strips included same-currency taxes so homepage cards show
+// pre-tax room rates (taxes & fees are shown only on checkout) while preserving
+// apples-to-apples pre-tax SSP strikethroughs.
 function cgBestRate(rateRow) {
   const roomTypes = (rateRow && rateRow.roomTypes) || [];
   let best = null;
+  let bestRawAmt = Infinity;
   roomTypes.forEach((rt) => {
     ((rt && rt.rates) || []).forEach((r) => {
       const rr = r && r.retailRate;
       const totalObj = rr && rr.total && rr.total[0];
       const amt = totalObj ? Number(totalObj.amount) : NaN;
-      if (!isNaN(amt) && (!best || amt < best.total)) {
+      if (!isNaN(amt) && isFinite(amt) && amt > 0 && amt < bestRawAmt) {
+        bestRawAmt = amt;
         const sspObj = rr.suggestedSellingPrice && rr.suggestedSellingPrice[0];
         const sspAmt = sspObj ? Number(sspObj.amount) : NaN;
+        const currency = (totalObj && totalObj.currency) || (sspObj && sspObj.currency) || 'USD';
+        const curUpper = String(currency).toUpperCase();
+        const sspCur = (sspObj && sspObj.currency) ? String(sspObj.currency).toUpperCase() : '';
+        const total = _round2(amt);
+        const ssp = (!isNaN(sspAmt) && isFinite(sspAmt) && sspAmt > 0 && (!sspCur || sspCur === curUpper))
+          ? _round2(sspAmt)
+          : null;
+
+        let includedSum = 0;
+        const taxes = Array.isArray(rr && rr.taxesAndFees) ? rr.taxesAndFees : [];
+        taxes.forEach((t) => {
+          if (!t || t.included !== true) return;
+          const ta = Number(t.amount);
+          if (!isFinite(ta) || ta <= 0) return;
+          const tCur = t.currency ? String(t.currency).toUpperCase() : curUpper;
+          if (tCur === curUpper) includedSum += ta;
+        });
+        const includedTaxes = _round2(includedSum);
+        const hasIncludedTaxes = includedTaxes > 0 && includedTaxes < total;
+        const beforeTax = hasIncludedTaxes ? _round2(total - includedTaxes) : total;
+        const hasStrike = Boolean(ssp && ssp > total * CG_STRIKE);
+        const sspBeforeTax = hasStrike
+          ? (hasIncludedTaxes ? _round2(ssp * (beforeTax / total)) : ssp)
+          : null;
+
         best = {
-          total: amt,
-          ssp: !isNaN(sspAmt) ? sspAmt : null,
-          currency: totalObj.currency || (sspObj && sspObj.currency) || 'USD'
+          total,
+          beforeTax,
+          ssp,
+          sspBeforeTax,
+          currency
         };
       }
     });
@@ -127,9 +162,10 @@ async function fetchRatesBlock(apiKey, hotelIds, checkin, checkout) {
     guestNationality: 'US'
   });
 
+  const base = (process.env.LITEAPI_BASE || LITEAPI_BASE).replace(/\/+$/, '');
   let upstreamRes;
   try {
-    upstreamRes = await fetch(LITEAPI_BASE + '/hotels/rates', {
+    upstreamRes = await fetch(base + '/hotels/rates', {
       method: 'POST',
       headers: {
         'X-API-Key': apiKey,
@@ -214,3 +250,5 @@ module.exports = async function handler(req, res) {
   res.setHeader('Cache-Control', 'public, s-maxage=600, stale-while-revalidate=3600');
   res.send(JSON.stringify(payload));
 };
+
+module.exports._extractRecommendedRate = cgBestRate;

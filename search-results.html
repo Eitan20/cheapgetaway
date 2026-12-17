@@ -20,7 +20,7 @@
 <script src="./support.js?v=116" defer></script>
 <script src="./cg-api.js?v=116" defer></script>
 <script src="./cg-rates.js?v=119" defer></script>
-<script src="./cg-meta.js?v=2" defer></script>
+<script src="./cg-meta.js?v=3" defer></script>
 <script src="./cg-analytics.js?v=1" defer></script>
 <style>x-dc{display:none}</style>
 <!-- Google Fonts live in the real document head, NOT in the x-dc helmet block:
@@ -421,18 +421,22 @@ class Component extends DCLogic {
     const nights = this.nights(stay);
     const list = Array.isArray(rows) ? rows : [];
     const pinnedRow = stay.hotelId ? list.find(x => x && String(x.hotelId) === String(stay.hotelId)) : null;
+    const bestDetailed = (x) => (typeof cgBestRateDetailed === 'function')
+      ? cgBestRateDetailed(x)
+      : ((typeof cgBestRate === 'function') ? cgBestRate(x) : null);
     const rateDisplayNight = (b) => {
       if (!b || !(b.total > 0)) return 0;
       const bd = (b.rate && typeof cgRateBreakdown === 'function') ? cgRateBreakdown(b.rate, nights) : null;
       if (bd && bd.displayPerNight > 0) return bd.displayPerNight;
-      return (typeof cgPerNight === 'function') ? cgPerNight(b.total, nights) : (b.total / nights);
+      const base = (b.beforeTax > 0) ? b.beforeTax : b.total;
+      return (typeof cgPerNight === 'function') ? cgPerNight(base, nights) : (base / nights);
     };
     let firstPricedRow = null;
     let minPerNight = Infinity;
     let minCur = 'USD';
     let pricedCount = 0;
     list.forEach(x => {
-      const b = (typeof cgBestRate === 'function') ? cgBestRate(x) : null;
+      const b = bestDetailed(x);
       if (b && b.total > 0) {
         if (!firstPricedRow) firstPricedRow = x;
         pricedCount += 1;
@@ -467,8 +471,8 @@ class Component extends DCLogic {
     let leadPerNight = 0;
     let leadCur = 'USD';
     if (isHotelSearch) {
-      if (matchedHotelRow && typeof cgBestRate === 'function') {
-        const pb = cgBestRate(matchedHotelRow);
+      if (matchedHotelRow) {
+        const pb = bestDetailed(matchedHotelRow);
         if (pb && pb.total > 0) {
           leadPerNight = rateDisplayNight(pb);
           leadCur = pb.currency || 'USD';
@@ -998,8 +1002,14 @@ class Component extends DCLogic {
 
     // SSP is a suggested public stay total, not a member quote. Ignore tiny
     // supplier strikes (<10% above retail); retail itself is public-facing.
-    const publicTotal = (!isDemoImport && first) ? (Number.isFinite(first.sspAmt) && first.sspAmt >= first.total * 1.10
-      ? first.sspAmt : first.total) : 0;
+    // Use pre-tax amounts when rate breakdown is available so search-results
+    // stays 100% pre-tax until checkout.
+    const baseTotal = (first && first.bd && first.bd.beforeTax > 0) ? first.bd.beforeTax : (first ? first.total : 0);
+    const hasBigSsp = Boolean(first && Number.isFinite(first.sspAmt) && first.total > 0 && first.sspAmt >= first.total * 1.10);
+    const baseSsp = hasBigSsp
+      ? ((first.bd && first.bd.beforeTax > 0) ? (first.sspAmt * (first.bd.beforeTax / first.total)) : first.sspAmt)
+      : 0;
+    const publicTotal = (!isDemoImport && first) ? (baseSsp > 0 ? baseSsp : baseTotal) : 0;
     const publicRounded = Number.isFinite(publicTotal) ? Math.round(publicTotal) : 0;
     const memberRounded = Math.round(publicRounded * 0.5);
     const savingsRounded = publicRounded - memberRounded;

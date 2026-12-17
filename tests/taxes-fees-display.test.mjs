@@ -7,10 +7,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
+import recommendedHandler from '../api/recommended.js';
+
 const ratesCode = readFileSync(new URL('../cg-rates.js', import.meta.url), 'utf8');
+const metaCode = readFileSync(new URL('../cg-meta.js', import.meta.url), 'utf8');
+const indexHtml = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const searchHtml = readFileSync(new URL('../search-results.html', import.meta.url), 'utf8');
 const detailHtml = readFileSync(new URL('../hotel-detail.html', import.meta.url), 'utf8');
 const checkoutHtml = readFileSync(new URL('../checkout.html', import.meta.url), 'utf8');
+const importHtml = readFileSync(new URL('../import.html', import.meta.url), 'utf8');
 
 function makeRatesCtx() {
   const ctx = {
@@ -539,4 +544,151 @@ test('checkout.html falls back to fresh snapshot offerId if live /hotels/rates t
   assert.equal(vals.priceLabel, 'US$265.61');
   assert.equal(vals.grandTotalAmount, 'US$415.46');
 });
+
+test('api/recommended.js extracts pre-tax beforeTax and apples-to-apples sspBeforeTax without fabricating strikes', () => {
+  const extract = recommendedHandler._extractRecommendedRate;
+  assert.equal(typeof extract, 'function');
+
+  // Hotel with included VAT + excluded destination fee + real SSP spread
+  const r1 = extract({
+    hotelId: 'lpa440f',
+    roomTypes: [{
+      rates: [{
+        retailRate: {
+          total: [{ amount: 643.36, currency: 'USD' }],
+          suggestedSellingPrice: [{ amount: 720.00, currency: 'USD' }],
+          taxesAndFees: [
+            { included: true, description: 'City Tax', amount: 94.80, currency: 'USD' },
+            { included: false, description: 'Destination Fee', amount: 105.00, currency: 'USD' }
+          ]
+        }
+      }]
+    }]
+  });
+  assert.equal(r1.total, 643.36);
+  assert.equal(r1.beforeTax, 548.56);
+  assert.equal(r1.ssp, 720);
+  // Pre-tax SSP proportional: 720 * (548.56 / 643.36) = 613.91
+  assert.equal(r1.sspBeforeTax, 613.91);
+  assert.equal(r1.currency, 'USD');
+
+  // Hotel with SSP within 2% of total -> no fake strike from tax gap
+  const r2 = extract({
+    hotelId: 'lp1b9f6',
+    roomTypes: [{
+      rates: [{
+        retailRate: {
+          total: [{ amount: 906.37, currency: 'USD' }],
+          suggestedSellingPrice: [{ amount: 920.87, currency: 'USD' }],
+          taxesAndFees: [{ included: true, description: 'VAT', amount: 159.97, currency: 'USD' }]
+        }
+      }]
+    }]
+  });
+  assert.equal(r2.beforeTax, 746.4);
+  assert.equal(r2.sspBeforeTax, null);
+
+  // Malformed included taxes >= total -> falls back safely to total
+  const r3 = extract({
+    hotelId: 'lpbad',
+    roomTypes: [{
+      rates: [{
+        retailRate: {
+          total: [{ amount: 200, currency: 'USD' }],
+          taxesAndFees: [{ included: true, description: 'Bad', amount: 250, currency: 'USD' }]
+        }
+      }]
+    }]
+  });
+  assert.equal(r3.beforeTax, 200);
+});
+
+test('index.html displays pre-tax nightly rates across all 3 homepage grids and never mentions taxes or fees', () => {
+  const { inst: hp } = makePageComp(indexHtml, '');
+  const e1 = hp.buildHotelEntry(
+    { id: 'lp1b845', name: 'Test Luxury Hotel', city: 'Paris' },
+    '2027-02-10', '2027-02-11',
+    { lp1b845: { total: 773.69, beforeTax: 635.29, ssp: 900.00, sspBeforeTax: 739.00, currency: 'USD' } }
+  );
+  assert.equal(Math.round(e1.perNight), 635);
+  assert.equal(e1.hasStrike, true);
+  assert.equal(Math.round(e1.sspPerNight), 739);
+
+  // 2-night weekend deal: divides beforeTax by 2 nights
+  const e2 = hp.buildHotelEntry(
+    { id: 'lpa440f', name: 'Test Weekend Hotel', city: 'New York' },
+    '2027-02-12', '2027-02-14',
+    { lpa440f: { total: 643.36, beforeTax: 548.56, ssp: 660.00, sspBeforeTax: 562.75, currency: 'USD' } }
+  );
+  assert.equal(Math.round(e2.perNight), 274);
+
+  // Graceful fallback if cached /api/recommended entry only has total
+  const e3 = hp.buildHotelEntry(
+    { id: 'lpold', name: 'Cached Hotel', city: 'Miami' },
+    '2027-02-12', '2027-02-14',
+    { lpold: { total: 400, ssp: 500, currency: 'USD' } }
+  );
+  assert.equal(Math.round(e3.perNight), 200);
+  assert.equal(Math.round(e3.sspPerNight), 250);
+
+  // Zero tax/fee mentions in homepage copy
+  assert.equal(indexHtml.includes('incl. taxes'), false, 'index.html must not say incl. taxes');
+  assert.equal(indexHtml.includes('Zero hidden fees'), false, 'index.html must not mention fees before checkout');
+  assert.ok(indexHtml.includes('1 night, 1 room'));
+});
+
+test('search-results.html club card and syncPageMeta use pre-tax prices and import/meta never mention taxes before checkout', () => {
+  const sampleRow = {
+    hotelId: 'lp1a278',
+    hotelData: { name: 'Horseshoe Las Vegas', address: '3645 S Las Vegas Blvd', city: 'Las Vegas', city_name: 'Las Vegas', rating: 8.6, stars: 4, review_count: 2418 },
+    roomTypes: [{
+      offerId: 'offer-lv-1',
+      rates: [{
+        name: 'Resort Studio Suite King',
+        boardName: 'Room Only',
+        retailRate: {
+          total: [{ amount: 265.61, currency: 'USD' }],
+          suggestedSellingPrice: [{ amount: 380.00, currency: 'USD' }],
+          taxesAndFees: [
+            { included: true, description: 'TAX', amount: 31.34, currency: 'USD' },
+            { included: false, description: 'Resort fee', amount: 149.85, currency: 'USD' }
+          ]
+        },
+        cancellationPolicies: { refundableTag: 'RFN' }
+      }]
+    }]
+  };
+
+  let capturedMeta = null;
+  const { inst: sr } = makePageComp(searchHtml, '?q=Las+Vegas&checkin=2027-02-10&checkout=2027-02-13&adults=2', {
+    cgUpdateStayMeta: (payload) => { capturedMeta = payload; }
+  });
+  sr._P = sr.params();
+  sr.state.loading = false;
+  sr.state.results = [sampleRow];
+  const srVals = sr.renderVals();
+
+  // Card #1 nightly price is pre-tax: 234.27 / 3 = 78.09 -> US$78
+  assert.equal(srVals.cards[0].price, 'US$78');
+  // Club Card uses pre-tax SSP (380 * 234.27 / 265.61 = 335.16 -> US$335), NOT tax-inclusive US$380
+  assert.equal(srVals.clubPublicPrice, 'US$335');
+  assert.equal(srVals.clubMemberPrice, 'US$168');
+
+  // syncPageMeta also receives pre-tax perNight (~78.09, NOT tax-inclusive 88.54)
+  sr.syncPageMeta(sr._P, [sampleRow], { intent: 'place', hotelName: '', cityHint: 'Las Vegas' });
+  assert.ok(capturedMeta);
+  assert.equal(Math.round(capturedMeta.perNight), 78);
+
+  // import.html & cg-meta.js must not mention taxes before checkout
+  assert.equal(importHtml.includes('Taxes &amp; fees included'), false);
+  assert.equal(importHtml.includes('Taxes & fees included'), false);
+  assert.equal(importHtml.includes('Taxes included'), false);
+  assert.equal(metaCode.includes('Taxes included'), false);
+
+  for (const page of ['search-results.html', 'hotel-detail.html', 'import.html', 'checkout.html', 'booking-confirmed.html']) {
+    const content = readFileSync(new URL('../' + page, import.meta.url), 'utf8');
+    assert.ok(content.includes('cg-meta.js?v=3'), page + ' must load cg-meta.js?v=3');
+  }
+});
+
 
