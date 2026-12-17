@@ -76,13 +76,14 @@
     .cg-sr-aside label{min-height:44px!important;}
     .cg-sr-clearfilters{font-size:12px!important;min-height:44px!important;}
     .cg-sr-reviewbox,.cg-sr-off,.cg-sr-per,.cg-sr-staynote{font-size:12px!important;}
-    .cg-club-eyebrow,.cg-club-note,.cg-club-eglabel{font-size:12px!important;}
+    .cg-club-eyebrow,.cg-club-note,.cg-club-eglabel,.cg-club-egsub{font-size:12px!important;}
     .cg-club-fine{font-size:12px!important;line-height:1.45!important;}
     .cg-sr-footlink{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;}
     .cg-club-cta{min-height:44px;display:inline-flex!important;align-items:center;}
   }
   @media (max-width: 480px) {
     .cg-club-card{padding:22px 18px!important;}
+    .cg-club-h2{font-size:21px!important;}
     aside label{padding:10px 0!important;min-height:44px!important;}
     .cg-sr-clearfilters{padding:10px 14px!important;min-height:44px!important;}
     .cg-sr-sort{padding:11px 14px!important;min-height:44px!important;}
@@ -334,17 +335,25 @@
         </div>
       </article>
       <sc-if value="{{ h.showClub }}" hint-placeholder-val="">
-        <article class="cg-club-card" style="background:#0e1556;color:#fff;border-radius:18px;padding:24px 26px;box-shadow:0 2px 8px rgba(14,21,86,0.04);display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:26px;align-items:center;">
-<div><span class="cg-club-eyebrow" style="display:inline-flex;align-items:center;gap:6px;background:rgba(56,182,255,0.18);color:#38b6ff;font-weight:800;font-size:10px;letter-spacing:0.08em;text-transform:uppercase;padding:5px 10px;border-radius:999px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="4" y="10" width="16" height="11" rx="2.5"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg>Why prices are crossed out</span>
-<h2 style="font-size:25px;line-height:1.14;font-weight:900;max-width:450px;margin:12px 0 9px;">{{ clubHeadline }}</h2>
-<p style="font-size:13px;line-height:1.55;font-weight:600;color:rgba(255,255,255,0.85);margin:0;max-width:440px;">Hotels can't publish their lowest rates on public sites — other booking sites would revolt. Members get the same room, same dates, and routinely pay 40–65% less. No coupon hunting.</p>
-<a href="/webinar-optin" class="cg-club-cta" style="background:#FF6B8A;color:#fff;font-size:13px;font-weight:900;padding:10px 20px;border-radius:999px;display:inline-block;margin-top:15px;box-shadow:0 8px 24px rgba(255,107,138,0.28);" style-hover="background:#FF87A1;color:#fff;">See how the club works</a>
-<div class="cg-club-note" style="font-size:10.5px;font-weight:700;color:rgba(255,255,255,0.6);margin-top:8px;">Free walkthrough · 2 minutes · No card needed</div></div>
-<sc-if value="{{ clubHasExample }}" hint-placeholder-val=""><div style="background:#fff;border-radius:16px;padding:16px;color:#0e1556;">
-<div class="cg-club-eglabel" style="font-size:10px;letter-spacing:.05em;font-weight:800;text-transform:uppercase;color:#52586b;margin-bottom:10px;">{{ clubExampleLabel }}</div>
-<div style="background:#f6f7fb;border-radius:10px;padding:8px 11px;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#52586b;font-weight:700;">Public price <strong style="font-size:16px;text-decoration:line-through;color:#5d6478;">{{ clubPublicPrice }}</strong></div>
-<div style="background:rgba(192,76,0,0.08);border:1.5px solid rgba(192,76,0,0.35);border-radius:10px;padding:7px 10px;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#b74800;font-weight:800;margin-top:6px;"><span style="display:flex;align-items:center;gap:5px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="4" y="10" width="16" height="11" rx="2.5"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg>Member price</span><strong style="font-size:19px;font-weight:900;">{{ clubMemberPrice }}</strong></div>
-<div style="background:rgba(56,182,255,0.1);border-radius:10px;padding:8px 11px;display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:800;margin-top:6px;">You keep <strong style="font-size:18px;font-weight:900;">{{ clubSavings }}</strong></div><div class="cg-club-fine" style="color:#52586b;font-size:9px;line-height:1.4;margin-top:8px;">Typical club savings on a stay like this, not a live quote for these hotels.</div></div></sc-if></article>
+        <article class="cg-club-card" style="background:#0e1556;color:#fff;border-radius:18px;padding:24px 26px;box-shadow:0 2px 8px rgba(14,21,86,0.04);display:grid;grid-template-columns:{{ clubGridCols }};gap:26px;align-items:center;">
+          <div style="min-width:0;">
+            <span class="cg-club-eyebrow" style="display:inline-flex;align-items:center;gap:6px;background:rgba(56,182,255,0.18);color:#38b6ff;font-weight:800;font-size:10.5px;letter-spacing:0.08em;text-transform:uppercase;padding:5px 11px;border-radius:999px;max-width:100%;line-height:1.35;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" style="flex-shrink:0;"><rect x="4" y="10" width="16" height="11" rx="2.5"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg>{{ clubEyebrow }}</span>
+            <h2 class="cg-club-h2" style="font-size:24px;line-height:1.18;font-weight:900;max-width:480px;margin:12px 0 10px;text-wrap:balance;overflow-wrap:break-word;">{{ clubHeadlinePre }}<span style="color:#FFD976;">{{ clubHeadlineHighlight }}</span>{{ clubHeadlinePost }}</h2>
+            <p class="cg-club-body" style="font-size:13.5px;line-height:1.58;font-weight:600;color:rgba(255,255,255,0.88);margin:0;max-width:470px;">{{ clubBody }}</p>
+            <a href="{{ clubCtaHref }}" class="cg-club-cta" style="background:#FF6B8A;color:#fff;font-size:13.5px;font-weight:900;padding:11px 22px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;text-align:center;line-height:1.3;margin-top:16px;max-width:100%;box-shadow:0 8px 24px rgba(255,107,138,0.28);" style-hover="background:#FF87A1;color:#fff;">{{ clubCtaText }}</a>
+            <div class="cg-club-note" style="font-size:11px;font-weight:700;color:rgba(255,255,255,0.72);margin-top:9px;">Free live club walkthrough · No card needed · No timeshare pitch</div>
+          </div>
+          <sc-if value="{{ clubHasExample }}" hint-placeholder-val="">
+            <div style="background:#fff;border-radius:16px;padding:16px;color:#0e1556;min-width:0;">
+              <div class="cg-club-eglabel" style="font-size:12px;font-weight:900;color:#0e1556;line-height:1.3;overflow-wrap:break-word;">{{ clubExampleTitle }}</div>
+              <div class="cg-club-egsub" style="font-size:11px;font-weight:700;color:#52586b;margin:2px 0 11px;">{{ clubExampleMeta }}</div>
+              <div style="background:#f6f7fb;border-radius:10px;padding:8px 11px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:#52586b;font-weight:700;"><span>{{ clubPublicLabel }}</span><strong style="font-size:15.5px;text-decoration:line-through;color:#5d6478;white-space:nowrap;">{{ clubPublicPrice }}</strong></div>
+              <div style="background:rgba(192,76,0,0.08);border:1.5px solid rgba(192,76,0,0.35);border-radius:10px;padding:7px 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:#b74800;font-weight:800;margin-top:6px;"><span style="display:flex;align-items:center;gap:5px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" style="flex-shrink:0;"><rect x="4" y="10" width="16" height="11" rx="2.5"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg>Typical club total</span><strong style="font-size:18px;font-weight:900;white-space:nowrap;">{{ clubMemberPrice }}</strong></div>
+              <div style="background:rgba(56,182,255,0.12);border-radius:10px;padding:8px 11px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;font-weight:800;margin-top:6px;"><span>You’d keep</span><strong style="font-size:18px;font-weight:900;color:#0e1556;white-space:nowrap;">{{ clubSavings }}</strong></div>
+              <div class="cg-club-fine" style="color:#52586b;font-size:9.5px;line-height:1.45;margin-top:8px;">{{ clubFinePrint }}</div>
+            </div>
+          </sc-if>
+        </article>
       </sc-if>
     </sc-for>
   </section>
@@ -385,6 +394,7 @@ class Component extends DCLogic {
       // intended hotel is pinned #1 by identity, not by fuzzy name match.
       hotelId: p.get('hotelId') || '',
       hn: p.get('hn') || '', city: p.get('city') || '', cc: p.get('cc') || '',
+      src: p.get('src') || '',
       checkin: p.get('checkin') || iso(ci), checkout: p.get('checkout') || iso(co),
       adults: Number(p.get('adults') || 2)
     };
@@ -775,6 +785,117 @@ class Component extends DCLogic {
     rows.forEach(r => { const v = r[key]; if (v) counts[v] = (counts[v] || 0) + 1; });
     return Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 6);
   }
+  sourceName(src) {
+    const map = {
+      booking: 'Booking.com', expedia: 'Expedia', hotels: 'Hotels.com', kayak: 'Kayak',
+      priceline: 'Priceline', agoda: 'Agoda', tripadvisor: 'Tripadvisor',
+      google: 'Google Hotels', orbitz: 'Orbitz', travelocity: 'Travelocity', cheaptickets: 'CheapTickets'
+    };
+    return map[String(src || '').toLowerCase()] || '';
+  }
+  buildClubCard(P, S, first, nights) {
+    const isDemo = Boolean(S.demo);
+    const hotelCity = first ? (first.hd.city || first.hd.city_name || '') : '';
+    const isImport = Boolean(P.src);
+    const isDemoImport = isDemo && isImport;
+    const isPinnedWrap = Boolean(isImport && (isDemoImport || !P.hotelId || (first && first.hotelId === P.hotelId)));
+    const otaName = isPinnedWrap ? this.sourceName(P.src) : '';
+    const isHotelMatch = Boolean(
+      isDemoImport ||
+      (first && P.hotelId && first.hotelId === P.hotelId) ||
+      S.searchIntent === 'hotel_name' ||
+      isPinnedWrap
+    );
+    const clubHotel = isDemoImport
+      ? String(P.hn || P.q || '').trim()
+      : (isHotelMatch ? String((first && first.name) || P.hn || S.hotelNameQuery || '').trim() : '');
+    // A hotel query is not a city. Use resolved geography, or omit the city.
+    const clubCity = isDemoImport
+      ? String(P.city || '').trim()
+      : String((S.searchIntent === 'hotel_name' || isImport)
+        ? (S.cityHint || P.city || hotelCity)
+        : (S.cityHint || (P.aiQ ? hotelCity : (P.q || '').split(',')[0]))).trim();
+    const datesSpan = [this.fmtDate(P.checkin), this.fmtDate(P.checkout)].filter(Boolean).join(' \u2013 ');
+    const nightsWord = nights + (nights === 1 ? ' night' : ' nights');
+    const nightAdj = nights + '-night';
+    const adults = Number.isFinite(Number(P.adults)) && Number(P.adults) > 0 ? Math.round(Number(P.adults)) : 2;
+    const guestsWord = adults + (adults === 1 ? ' guest' : ' guests');
+
+    // SSP is a suggested public stay total, not a member quote. Ignore tiny
+    // supplier strikes (<10% above retail); retail itself is public-facing.
+    const publicTotal = (!isDemoImport && first) ? (Number.isFinite(first.sspAmt) && first.sspAmt >= first.total * 1.10
+      ? first.sspAmt : first.total) : 0;
+    const publicRounded = Number.isFinite(publicTotal) ? Math.round(publicTotal) : 0;
+    const memberRounded = Math.round(publicRounded * 0.5);
+    const savingsRounded = publicRounded - memberRounded;
+    const hasExample = publicRounded >= 2 && savingsRounded > 0;
+    const currency = (first && first.currency) || 'USD';
+    const publicStr = cgMoney(publicRounded, currency);
+    const memberStr = cgMoney(memberRounded, currency);
+    const savingsStr = cgMoney(savingsRounded, currency);
+
+    let clubEyebrow;
+    if (isPinnedWrap) {
+      clubEyebrow = (otaName ? 'Your ' + otaName + ' trip' : 'Your imported trip') + (datesSpan ? ' \u00b7 ' + datesSpan : '');
+    } else if (clubHotel) {
+      clubEyebrow = 'Your stay' + (datesSpan ? ' \u00b7 ' + datesSpan : '');
+    } else if (clubCity) {
+      clubEyebrow = 'Your ' + clubCity + ' trip' + (datesSpan ? ' \u00b7 ' + datesSpan : '');
+    } else {
+      clubEyebrow = 'Club member pricing' + (datesSpan ? ' \u00b7 ' + datesSpan : '');
+    }
+
+    let stayPhrase;
+    if (clubHotel) stayPhrase = (nights === 1 ? 'Your night at ' : 'Your ' + nights + ' nights at ') + clubHotel;
+    else if (clubCity) stayPhrase = (nights === 1 ? 'Your night in ' : 'Your ' + nights + ' nights in ') + clubCity;
+    else if (hasExample) stayPhrase = 'Your ' + nightAdj + ' stay';
+    else stayPhrase = 'The trips you\u2019re already planning';
+
+    const tripDetails = [datesSpan, guestsWord].filter(Boolean).join(', ');
+    let whoLead = '';
+    if (clubHotel) {
+      whoLead = 'Before you book ' + clubHotel + (otaName ? ' on ' + otaName : '') +
+        (datesSpan ? ' for ' + datesSpan : '') + ' (' + guestsWord + '), ';
+    } else if (clubCity) {
+      whoLead = 'Before you book ' + nightsWord + ' in ' + clubCity + ' (' + tripDetails + '), ';
+    } else {
+      whoLead = 'Before you book your ' + nightAdj + ' stay (' + tripDetails + '), ';
+    }
+
+    const clubBody = hasExample
+      ? whoLead + 'see why members don\u2019t pay ' + publicStr +
+        '. Hotels can\u2019t publish their lowest rates on public sites \u2014 Booking Holdings and Expedia own 95% of them \u2014 so they put those rates inside closed member clubs instead. Same room, same dates, routinely 40\u201365% less: about ' +
+        savingsStr + ' back in your pocket on a stay like this.'
+      : ((clubHotel || clubCity) ? whoLead + 'see how closed-club pricing works. ' : '') +
+        'Hotels can\u2019t publish their lowest rates on public sites \u2014 Booking Holdings and Expedia own 95% of them \u2014 so they release them inside closed member clubs instead. Same rooms, same dates, routinely 40\u201365% less.';
+
+    const ctaQs = new URLSearchParams();
+    if (clubHotel) ctaQs.set('hotel', clubHotel);
+    else if (clubCity) ctaQs.set('city', clubCity);
+    if (P.checkin) ctaQs.set('checkin', P.checkin);
+    if (P.checkout) ctaQs.set('checkout', P.checkout);
+    if (hasExample) ctaQs.set('save', String(savingsRounded));
+    if (P.src) ctaQs.set('src', P.src);
+
+    return {
+      clubGridCols: hasExample ? 'minmax(0,1fr) 280px' : 'minmax(0,1fr)',
+      clubEyebrow,
+      clubHeadlinePre: stayPhrase + ' could cost ',
+      clubHeadlineHighlight: hasExample ? (savingsStr + ' less') : '40\u201365% less',
+      clubHeadlinePost: ' in the club.',
+      clubBody,
+      clubCtaText: hasExample ? ('See how to join & save ~' + savingsStr + ' \u2192') : 'See how to join the club \u2192',
+      clubCtaHref: '/webinar-optin' + (ctaQs.toString() ? '?' + ctaQs.toString() : ''),
+      clubHasExample: hasExample,
+      clubExampleTitle: clubHotel || (clubCity ? clubCity + ' stay' : 'Your stay'),
+      clubExampleMeta: [datesSpan, nightsWord, guestsWord].filter(Boolean).join(' \u00b7 '),
+      clubPublicLabel: nightAdj + ' public total',
+      clubPublicPrice: publicStr,
+      clubMemberPrice: memberStr,
+      clubSavings: savingsStr,
+      clubFinePrint: 'Modeled at 50% off the ' + nightAdj + ' public total (members typically save 40\u201365%). Illustrative estimate, not a live member quote' + (clubHotel ? ' for ' + clubHotel : '') + '.'
+    };
+  }
 
   renderVals() {
     const S = this.state, P = this._P || this.params(), nights = this.nights(P);
@@ -855,27 +976,8 @@ class Component extends DCLogic {
         href: '/hotel-detail?hotelId=' + encodeURIComponent(r.hotelId) + '&checkin=' + P.checkin + '&checkout=' + P.checkout + '&adults=' + P.adults
       };
     });
-    const first = f[0];
-    const hotelCity = first ? (first.hd.city || first.hd.city_name || '') : '';
-    // A hotel query is not a city. Use resolved geography, or omit the city.
-    const clubCity = String(S.searchIntent === 'hotel_name'
-      ? (S.cityHint || hotelCity)
-      : (S.cityHint || (P.aiQ ? hotelCity : (P.q || '').split(',')[0]))).trim();
-    // SSP is a suggested public stay total, not a member quote. Ignore tiny
-    // supplier strikes (<10% above retail); retail itself is public-facing.
-    const publicTotal = first ? (Number.isFinite(first.sspAmt) && first.sspAmt >= first.total * 1.10
-      ? first.sspAmt : first.total) : 0;
-    const hasExample = Number.isFinite(publicTotal) && publicTotal > 0 && Math.round(publicTotal) > 0;
-    const publicRounded = hasExample ? Math.round(publicTotal) : 0;
-    const memberRounded = Math.round(publicRounded * 0.5);
-    const currency = first ? first.currency : 'USD';
     return {
-      clubHeadline: 'The ' + (clubCity ? clubCity + ' ' : '') + "price you see isn't what members pay.",
-      clubHasExample: hasExample,
-      clubExampleLabel: 'Example · ' + (clubCity || 'Your stay') + ', ' + nights + (nights === 1 ? ' night' : ' nights'),
-      clubPublicPrice: cgMoney(publicRounded, currency),
-      clubMemberPrice: cgMoney(memberRounded, currency),
-      clubSavings: cgMoney(publicRounded - memberRounded, currency),
+      ...this.buildClubCard(P, S, f[0], nights),
       loading: S.loading,
       demoBanner: S.demo ? 'Demo results shown — live LiteAPI results load automatically when the API is reachable.' : '',
       queryVal: P.q, navDates: this.fmtDate(S.stayCheckin || P.checkin) + ' – ' + this.fmtDate(S.stayCheckout || P.checkout),
