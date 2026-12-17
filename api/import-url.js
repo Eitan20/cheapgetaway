@@ -1,36 +1,97 @@
 // Vercel serverless function — parse a wrapped hotel URL into
-// CheapGetaway search params (hotel + dates + guests). Code-first parser
-// for major OTAs and boutique/hotel-brand pages; LiteAPI data/hotels
-// resolves the real property name/id (e.g. Loscar → L'oscar London).
-// Never fetches the competitor page (no SSRF).
+// CheapGetaway search params (hotel + dates + guests + competitor price).
+// Code-first parser for 40+ major OTAs, metasearch engines, luxury collections,
+// direct hotel chains, booking engines, and boutique sites; 3-tier LiteAPI
+// resolver (/data/hotels + Google Places bridge /data/places → /data/hotels?placeId).
+// Never fetches the competitor page directly (no SSRF).
 
 import WORLD_CITIES from './_cities.js';
 import { needsScrapeFallback, tryCrwHotelFallback } from './_crw-fallback.js';
+import {
+  SOURCE_LABELS,
+  isNonHotelHost,
+  sourceFromHost,
+  cleanDomain,
+  parseQueryParams,
+  extractDates,
+  extractAdults,
+  parseCompetitorPrice,
+  parseSiteSpecific,
+  safeDecode,
+  computeNights
+} from './_ota-parsers.js';
 
-const LITEAPI_BASE = 'https://api.liteapi.travel/v3.0';
+const DEFAULT_LITEAPI_BASE = 'https://api.liteapi.travel/v3.0';
+
+function getLiteApiBase(override) {
+  return String(override || process.env.LITEAPI_BASE || DEFAULT_LITEAPI_BASE).replace(/\/+$/, '');
+}
 
 const CITY_TO_COUNTRY = {
   london: 'GB', manchester: 'GB', edinburgh: 'GB', birmingham: 'GB', liverpool: 'GB', glasgow: 'GB', bristol: 'GB',
-  paris: 'FR', lyon: 'FR', marseille: 'FR', nice: 'FR',
-  'new york': 'US',  'los angeles': 'US', 'las vegas': 'US', miami: 'US', chicago: 'US',
+  bath: 'GB', york: 'GB', oxford: 'GB', cambridge: 'GB', brighton: 'GB', cardiff: 'GB', belfast: 'GB',
+  paris: 'FR', lyon: 'FR', marseille: 'FR', nice: 'FR', cannes: 'FR', bordeaux: 'FR', strasbourg: 'FR', toulouse: 'FR',
+  'saint jean cap ferrat': 'FR', 'st tropez': 'FR', chamonix: 'FR', biarritz: 'FR',
+  'new york': 'US', 'los angeles': 'US', 'las vegas': 'US', miami: 'US', chicago: 'US',
   'san francisco': 'US', boston: 'US', seattle: 'US', washington: 'US', 'washington dc': 'US', dc: 'US',
   orlando: 'US', dallas: 'US', houston: 'US', atlanta: 'US', denver: 'US', phoenix: 'US', 'san diego': 'US',
-  austin: 'US', nashville: 'US', 'new orleans': 'US', honolulu: 'US',
-  rome: 'IT', milan: 'IT', florence: 'IT', venice: 'IT', naples: 'IT',
-  barcelona: 'ES', madrid: 'ES', seville: 'ES', valencia: 'ES',
-  berlin: 'DE', munich: 'DE', hamburg: 'DE', frankfurt: 'DE',
-  amsterdam: 'NL', rotterdam: 'NL',
+  austin: 'US', nashville: 'US', 'new orleans': 'US', honolulu: 'US', philadelphia: 'US', 'beverly hills': 'US',
+  'santa monica': 'US', 'west hollywood': 'US', 'palm springs': 'US', 'key west': 'US', aspen: 'US',
+  tampa: 'US', 'san antonio': 'US', 'rancho mirage': 'US', 'fort lauderdale': 'US', savannah: 'US',
+  charleston: 'US', 'salt lake city': 'US', 'park city': 'US', portland: 'US', minneapolis: 'US',
+  detroit: 'US', baltimore: 'US', pittsburgh: 'US', charlotte: 'US', indianapolis: 'US', cincinnati: 'US',
+  'st louis': 'US', 'kansas city': 'US', memphis: 'US', louisville: 'US', tucson: 'US', sedona: 'US',
+  'santa fe': 'US', albuquerque: 'US', anaheim: 'US', monterey: 'US', 'santa barbara': 'US',
+  corvallis: 'US', galveston: 'US',
+  rome: 'IT', roma: 'IT', milan: 'IT', milano: 'IT', florence: 'IT', firenze: 'IT', venice: 'IT', venezia: 'IT',
+  naples: 'IT', napoli: 'IT', turin: 'IT', torino: 'IT', bologna: 'IT', verona: 'IT', sorrento: 'IT', amalfi: 'IT',
+  capri: 'IT', palermo: 'IT', catania: 'IT', parma: 'IT', taormina: 'IT',
+  barcelona: 'ES', madrid: 'ES', seville: 'ES', sevilla: 'ES', valencia: 'ES', ibiza: 'ES', palma: 'ES',
+  malaga: 'ES', marbella: 'ES', granada: 'ES', bilbao: 'ES', 'san sebastian': 'ES',
+  berlin: 'DE', munich: 'DE', munchen: 'DE', hamburg: 'DE', frankfurt: 'DE', cologne: 'DE', koln: 'DE',
+  dusseldorf: 'DE', stuttgart: 'DE', dresden: 'DE', leipzig: 'DE', nuremberg: 'DE', regensburg: 'DE',
+  amsterdam: 'NL', rotterdam: 'NL', 'the hague': 'NL', utrecht: 'NL',
   dubai: 'AE', 'abu dhabi': 'AE',
-  tokyo: 'JP', osaka: 'JP', kyoto: 'JP',
-  sydney: 'AU', melbourne: 'AU', brisbane: 'AU',
-  toronto: 'CA', vancouver: 'CA', montreal: 'CA',
-  singapore: 'SG', 'hong kong': 'HK', bangkok: 'TH', istanbul: 'TR',
-  vienna: 'AT', prague: 'CZ', lisbon: 'PT', dublin: 'IE', brussels: 'BE',
-  zurich: 'CH', geneva: 'CH', copenhagen: 'DK', stockholm: 'SE', oslo: 'NO', helsinki: 'FI',
-  athens: 'GR', budapest: 'HU', warsaw: 'PL', 'mexico city': 'MX', cancun: 'MX',
+  tokyo: 'JP', osaka: 'JP', kyoto: 'JP', sapporo: 'JP', fukuoka: 'JP', nagoya: 'JP', hiroshima: 'JP',
+  yokohama: 'JP', kobe: 'JP', nara: 'JP', kanazawa: 'JP', okinawa: 'JP', saitama: 'JP',
+  sydney: 'AU', melbourne: 'AU', brisbane: 'AU', perth: 'AU', adelaide: 'AU', 'gold coast': 'AU', cairns: 'AU',
+  'alice springs': 'AU',
+  toronto: 'CA', vancouver: 'CA', montreal: 'CA', calgary: 'CA', ottawa: 'CA', 'quebec city': 'CA',
+  whistler: 'CA', banff: 'CA', halifax: 'CA',
+  singapore: 'SG', 'hong kong': 'HK', macau: 'MO',
+  bangkok: 'TH', phuket: 'TH', 'chiang mai': 'TH', 'koh samui': 'TH', krabi: 'TH', pattaya: 'TH',
+  istanbul: 'TR', antalya: 'TR', bodrum: 'TR', izmir: 'TR',
+  vienna: 'AT', wien: 'AT', salzburg: 'AT', innsbruck: 'AT',
+  prague: 'CZ', praha: 'CZ',
+  lisbon: 'PT', lisboa: 'PT', porto: 'PT', estoril: 'PT', cascais: 'PT', faro: 'PT', funchal: 'PT',
+  dublin: 'IE', galway: 'IE', cork: 'IE',
+  brussels: 'BE', bruxelles: 'BE', bruges: 'BE', antwerp: 'BE', ghent: 'BE',
+  zurich: 'CH', geneva: 'CH', geneve: 'CH', basel: 'CH', bern: 'CH', lucerne: 'CH', interlaken: 'CH', zermatt: 'CH',
+  copenhagen: 'DK', stockholm: 'SE', gothenburg: 'SE', oslo: 'NO', bergen: 'NO', longyearbyen: 'NO', helsinki: 'FI',
+  athens: 'GR', santorini: 'GR', mykonos: 'GR', thessaloniki: 'GR', rhodes: 'GR', crete: 'GR',
+  budapest: 'HU', warsaw: 'PL', krakow: 'PL', gdansk: 'PL',
+  sofia: 'BG', bucharest: 'RO', zagreb: 'HR', split: 'HR', dubrovnik: 'HR', ljubljana: 'SI', belgrade: 'RS',
+  tallinn: 'EE', riga: 'LV', vilnius: 'LT',
+  'mexico city': 'MX', cancun: 'MX', tulum: 'MX', 'playa del carmen': 'MX', 'cabo san lucas': 'MX',
+  'los cabos': 'MX', 'puerto vallarta': 'MX', guadalajara: 'MX', monterrey: 'MX', oaxaca: 'MX', merida: 'MX',
   'lake buena vista': 'US', 'buena vista': 'US', 'punta sam': 'MX', 'riviera maya': 'MX',
-  marrakech: 'MA', marrakesh: 'MA', stamford: 'US', scottsdale: 'US', gatlinburg: 'US',
-  'miami beach': 'US', 'times square': 'US', 'disney springs': 'US'
+  marrakech: 'MA', marrakesh: 'MA', casablanca: 'MA', fez: 'MA', tangier: 'MA',
+  stamford: 'US', scottsdale: 'US', gatlinburg: 'US', 'miami beach': 'US', 'times square': 'US', 'disney springs': 'US',
+  seoul: 'KR', busan: 'KR', jeju: 'KR', incheon: 'KR', gunsan: 'KR',
+  taipei: 'TW', shanghai: 'CN', beijing: 'CN', shenzhen: 'CN', guangzhou: 'CN', chengdu: 'CN', hangzhou: 'CN', dali: 'CN',
+  mumbai: 'IN', 'new delhi': 'IN', delhi: 'IN', goa: 'IN', jaipur: 'IN', udaipur: 'IN', agra: 'IN',
+  bengaluru: 'IN', bangalore: 'IN', chennai: 'IN', hyderabad: 'IN', kolkata: 'IN',
+  'buenos aires': 'AR', mendoza: 'AR', 'rio de janeiro': 'BR', 'sao paulo': 'BR',
+  lima: 'PE', cusco: 'PE', bogota: 'CO', cartagena: 'CO', medellin: 'CO', santiago: 'CL',
+  'cape town': 'ZA', johannesburg: 'ZA', durban: 'ZA',
+  cairo: 'EG', 'sharm el sheikh': 'EG', hurghada: 'EG', luxor: 'EG',
+  doha: 'QA', muscat: 'OM', riyadh: 'SA', jeddah: 'SA', yanbu: 'SA', amman: 'JO',
+  'tel aviv': 'IL', jerusalem: 'IL', reykjavik: 'IS',
+  'kuala lumpur': 'MY', penang: 'MY', 'kota kinabalu': 'MY', 'batu ferringhi': 'MY', langkawi: 'MY',
+  bali: 'ID', ubud: 'ID', jakarta: 'ID', samarinda: 'ID', manila: 'PH', cebu: 'PH', boracay: 'PH',
+  hanoi: 'VN', 'ho chi minh city': 'VN', saigon: 'VN', 'da nang': 'VN', 'hoi an': 'VN',
+  'siem reap': 'KH', 'phnom penh': 'KH', 'port of spain': 'TT', hammamet: 'TN',
+  auckland: 'NZ', queenstown: 'NZ'
 };
 
 const REGION_TO_COUNTRY = {};
@@ -47,11 +108,25 @@ const COUNTRY_NAME_TO_CODE = {
   france: 'FR', italy: 'IT', spain: 'ES', germany: 'DE', netherlands: 'NL',
   'the netherlands': 'NL', 'united arab emirates': 'AE', uae: 'AE',
   japan: 'JP', australia: 'AU', canada: 'CA', singapore: 'SG',
-  'hong kong': 'HK', thailand: 'TH', turkey: 'TR', austria: 'AT',
+  'hong kong': 'HK', thailand: 'TH', turkey: 'TR', turkiye: 'TR', austria: 'AT',
   'czech republic': 'CZ', czechia: 'CZ', portugal: 'PT', ireland: 'IE',
   belgium: 'BE', switzerland: 'CH', denmark: 'DK', sweden: 'SE',
   norway: 'NO', finland: 'FI', greece: 'GR', hungary: 'HU', poland: 'PL',
-  mexico: 'MX'
+  mexico: 'MX', 'south korea': 'KR', korea: 'KR', taiwan: 'TW', macau: 'MO', macao: 'MO',
+  vietnam: 'VN', 'viet nam': 'VN', russia: 'RU', 'south africa': 'ZA',
+  'new zealand': 'NZ', indonesia: 'ID', malaysia: 'MY', philippines: 'PH', india: 'IN',
+  brazil: 'BR', argentina: 'AR', chile: 'CL', colombia: 'CO', peru: 'PE',
+  morocco: 'MA', egypt: 'EG', israel: 'IL', iceland: 'IS', croatia: 'HR', qatar: 'QA'
+};
+
+const CODE_TO_COUNTRY_NAME = {
+  GB: 'UK', US: 'USA', FR: 'France', IT: 'Italy', ES: 'Spain', DE: 'Germany', NL: 'Netherlands',
+  AE: 'UAE', JP: 'Japan', AU: 'Australia', CA: 'Canada', SG: 'Singapore', HK: 'Hong Kong',
+  TH: 'Thailand', TR: 'Turkey', AT: 'Austria', CZ: 'Czechia', PT: 'Portugal', IE: 'Ireland',
+  BE: 'Belgium', CH: 'Switzerland', DK: 'Denmark', SE: 'Sweden', NO: 'Norway', FI: 'Finland',
+  GR: 'Greece', HU: 'Hungary', PL: 'Poland', MX: 'Mexico', RS: 'Serbia', ID: 'Indonesia',
+  IN: 'India', PH: 'Philippines', KR: 'South Korea', BR: 'Brazil', AR: 'Argentina', MA: 'Morocco',
+  ZA: 'South Africa', NZ: 'New Zealand', MY: 'Malaysia', VN: 'Vietnam', TW: 'Taiwan', CN: 'China'
 };
 
 // Every ISO-3166 region name (Intl) + US states / regions travel sites put in slugs.
@@ -66,6 +141,7 @@ const COUNTRY_NAME_TO_CODE = {
       if (!name || name === code || /unknown/i.test(name)) continue;
       const key = normKey(name);
       if (key && !COUNTRY_NAME_TO_CODE[key]) COUNTRY_NAME_TO_CODE[key] = code;
+      if (!CODE_TO_COUNTRY_NAME[code]) CODE_TO_COUNTRY_NAME[code] = name;
     }
   } catch { /* Intl without region names */ }
   const US_STATES = ['alabama', 'alaska', 'arizona', 'arkansas', 'california', 'colorado', 'connecticut', 'delaware', 'florida', 'hawaii', 'idaho', 'illinois', 'indiana', 'iowa', 'kansas', 'kentucky', 'louisiana', 'maine', 'maryland', 'massachusetts', 'michigan', 'minnesota', 'mississippi', 'missouri', 'montana', 'nebraska', 'nevada', 'new hampshire', 'new jersey', 'new mexico', 'new york', 'north carolina', 'north dakota', 'ohio', 'oklahoma', 'oregon', 'pennsylvania', 'rhode island', 'south carolina', 'south dakota', 'tennessee', 'texas', 'utah', 'vermont', 'virginia', 'washington', 'west virginia', 'wisconsin', 'wyoming', 'district of columbia'];
@@ -76,51 +152,52 @@ const COUNTRY_NAME_TO_CODE = {
     'provence alpes cote d azur': 'FR', 'ile de france': 'FR', lazio: 'IT', tuscany: 'IT', lombardy: 'IT', veneto: 'IT',
     catalonia: 'ES', andalucia: 'ES', bavaria: 'DE', 'new south wales': 'AU', victoria: 'AU', queensland: 'AU',
     bali: 'ID', phuket: 'TH', 'metro manila': 'PH', luzon: 'PH', 'greater london': 'GB', 'england': 'GB', 'scotland': 'GB',
-    'kanto': 'JP', 'kansai': 'JP', 'kyoto prefecture': 'JP', 'tokyo prefecture': 'JP', 'quintana roo': 'MX', 'yucatan': 'MX'
+    kanto: 'JP', kansai: 'JP', 'kyoto prefecture': 'JP', 'tokyo prefecture': 'JP', 'quintana roo': 'MX', yucatan: 'MX'
   });
 })();
-
-const SOURCE_LABELS = {
-  expedia: 'Expedia',
-  hotels: 'Hotels.com',
-  booking: 'Booking.com',
-  kayak: 'Kayak',
-  priceline: 'Priceline',
-  agoda: 'Agoda',
-  tripadvisor: 'Tripadvisor',
-  google: 'Google Hotels',
-  orbitz: 'Orbitz',
-  travelocity: 'Travelocity',
-  cheaptickets: 'CheapTickets',
-  brand: 'the hotel site',
-  boutique: 'the hotel site'
-};
 
 const COUNTRY_SLUGS = [...new Set([
   ...Object.keys(COUNTRY_NAME_TO_CODE).map((k) => k.replace(/\s+/g, '-')),
   'united-states-of-america'
 ])].sort((a, b) => b.length - a.length);
 
+const CITY_STATES = new Set(['singapore', 'hong-kong', 'monaco', 'luxembourg', 'macau', 'macao']);
+
 export function unwrapImportUrl(raw) {
-  let s = String(raw || '').trim();
+  let s = String(raw || '').trim().replace(/^[<"']+|[>"']+$/g, '').trim();
   if (!s) return '';
 
+  // Decode percent-encoded scheme wraps: https%3A%2F%2Fwww.booking.com%2F...
+  if (/^\/?https?%3a/i.test(s)) {
+    s = safeDecode(s.replace(/^\/+/, ''));
+  }
+
   // cheapgetaway.com/hotels.com/... or cheapgetaway.com/https://www.hotels.com/...
+  // or cheapgetaway.com/import?url=https%3A%2F%2F...
   try {
     const u = new URL(s);
-    if (/cheapgetaway\.com$/i.test(u.hostname)) {
+    if (/(^|\.)cheapgetaway\.com$/i.test(u.hostname)) {
+      if (/^\/(?:import(?:\.html)?)?$/i.test(u.pathname)) {
+        const inner = u.searchParams.get('url') || u.searchParams.get('u') || '';
+        if (inner) return unwrapImportUrl(inner);
+      }
       const rest = (u.pathname.replace(/^\/+/, '') + u.search).replace(/^\/+/, '');
-      s = rest || s;
+      if (!rest) return '';
+      s = /^https?%3a/i.test(rest) ? safeDecode(rest) : rest;
     }
   } catch {
     // not an absolute URL — treat as path or host/path
   }
 
   s = s.replace(/^\/+/, '');
-  if (/^https?:\/[^/]/i.test(s)) {
-    s = s.replace(/^(https?:\/)/i, '$1/');
+  if (/^https?%3a/i.test(s)) {
+    s = safeDecode(s);
   }
-  if (!/^https?:\/\//i.test(s) && /^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+([/:?]|$)/i.test(s)) {
+  // Fix collapsed or triple slashes: https:/example.com or https:///example.com
+  if (/^https?:\/+(?=[^/])/i.test(s) && !/^https?:\/\/[^/]/i.test(s)) {
+    s = s.replace(/^(https?):\/+/i, '$1://');
+  }
+  if (!/^https?:\/\//i.test(s) && /^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+([/:?#]|$)/i.test(s)) {
     s = 'https://' + s;
   }
   return s;
@@ -128,44 +205,71 @@ export function unwrapImportUrl(raw) {
 
 export function parseHotelUrl(raw) {
   const unwrapped = unwrapImportUrl(raw);
-  if (!unwrapped) return { ok: false, error: 'missing-url' };
+  if (!unwrapped) {
+    return { ok: false, error: 'missing-url', matchType: 'not_found' };
+  }
 
   let parsed;
   try {
     parsed = new URL(unwrapped);
   } catch {
-    return { ok: false, error: 'invalid-url' };
+    return { ok: false, error: 'invalid-url', matchType: 'not_found' };
+  }
+
+  const domain = cleanDomain(parsed.hostname);
+  if (!domain || !domain.includes('.')) {
+    return { ok: false, error: 'invalid-url', matchType: 'not_found', host: parsed.hostname, sourceDomain: domain };
+  }
+
+  // Fast-reject obvious non-hotel sites without wasting LiteAPI calls.
+  if (isNonHotelHost(parsed.hostname, parsed.pathname, parsed.search)) {
+    return {
+      ok: false,
+      error: 'non-hotel-site',
+      matchType: 'non_hotel',
+      host: parsed.hostname,
+      source: 'non-hotel',
+      sourceLabel: domain,
+      sourceDomain: domain,
+      checkin: '',
+      checkout: '',
+      nights: null,
+      adults: 2,
+      competitorPrice: null,
+      competitorCurrency: 'USD',
+      competitorPriceScope: '',
+      expediaHotelId: '',
+      hotelName: '',
+      cityName: '',
+      countryCode: ''
+    };
   }
 
   const source = sourceFromHost(parsed.hostname);
-  const qs = parsed.searchParams;
-  const dates = datesFromUrl(parsed);
-  const adults = adultsFromQuery(qs) || adultsFromPath(parsed.pathname) || 2;
+  const qs = parseQueryParams(parsed);
+  const dates = extractDates(parsed, qs, source);
+  const adults = extractAdults(qs, parsed.pathname, source);
+  const compPrice = parseCompetitorPrice(qs, source);
 
-  let info;
-  if (source === 'expedia' || source === 'orbitz' || source === 'travelocity' || source === 'cheaptickets') {
-    info = hotelFromExpediaPath(parsed.pathname);
-    const dest = parseDestination(qs.get('destination') || qs.get('dest') || '');
-    info.cityName = dest.cityName || info.cityName;
-    info.countryCode = dest.countryCode || info.countryCode || countryFromCity(info.cityName);
-    info.hotelId = qs.get('selected') || info.hotelId;
-  } else if (source === 'hotels') {
-    info = hotelFromHotelsComPath(parsed.pathname);
-  } else if (source === 'booking') {
-    info = hotelFromBookingPath(parsed.pathname);
-  } else if (source === 'kayak') {
-    info = hotelFromKayakPath(parsed.pathname);
-  } else if (source === 'agoda') {
-    info = hotelFromAgodaPath(parsed.pathname);
-  } else if (source === 'tripadvisor') {
-    info = hotelFromTripadvisorPath(parsed.pathname);
-  } else if (source === 'google') {
-    info = hotelFromGoogle(parsed);
-  } else if (source === 'priceline') {
-    info = hotelFromPricelinePath(parsed.pathname);
-  } else {
-    info = hotelFromGeneric(parsed);
-  }
+  const helpers = {
+    parseLocationSlug,
+    countryFromCity,
+    countryFromName,
+    isKnownCity,
+    titleCase,
+    normKey,
+    segmentWords,
+    parseDestination,
+    emptyHotel,
+    decodeGoogleEntity,
+    splitBookingSlug,
+    isWeakHotelStub,
+    isCoreSegWord: (w) => SEG_WORDS.has(String(w || '').toLowerCase()),
+    cityCc,
+    hotelFromGenericPath
+  };
+
+  const info = parseSiteSpecific(parsed, qs, source, helpers) || emptyHotel();
 
   if (!info.cityName) {
     const dest = parseDestination(qs.get('destination') || qs.get('dest') || qs.get('city') || qs.get('ss') || '');
@@ -174,43 +278,73 @@ export function parseHotelUrl(raw) {
   }
   applyBrandCity(info);
   info.countryCode = info.countryCode || countryFromCity(info.cityName);
-  const CITY_ALIASES = { 'new york city': 'New York', nyc: 'New York', 'washington dc': 'Washington', 'washington d c': 'Washington', roma: 'Rome', wien: 'Vienna', lisboa: 'Lisbon', praha: 'Prague', 'hong kong': 'Hong Kong', 'lake buena vista': 'Lake Buena Vista' };
-  if (info.cityName && CITY_ALIASES[normKey(info.cityName)]) info.cityName = CITY_ALIASES[normKey(info.cityName)];
-  else if (info.cityName && info.cityName === info.cityName.toLowerCase()) info.cityName = titleCase(info.cityName);
 
-  const competitorPrice = parsePrice(qs.get('top_dp') || qs.get('top_price') || qs.get('price'));
-  const competitorCurrency = (qs.get('top_cur') || qs.get('currency') || qs.get('selected_currency') || 'USD').toUpperCase();
+  const CITY_ALIASES = {
+    'new york city': 'New York', nyc: 'New York', 'washington dc': 'Washington',
+    'washington d c': 'Washington', roma: 'Rome', wien: 'Vienna', lisboa: 'Lisbon',
+    praha: 'Prague', 'hong kong': 'Hong Kong', 'lake buena vista': 'Lake Buena Vista',
+    marrakesh: 'Marrakech', venezia: 'Venice', milano: 'Milan', firenze: 'Florence',
+    napoli: 'Naples', torino: 'Turin', munchen: 'Munich', koln: 'Cologne',
+    sevilla: 'Seville', geneve: 'Geneva', bruxelles: 'Brussels'
+  };
+  if (info.cityName && CITY_ALIASES[normKey(info.cityName)]) {
+    info.cityName = CITY_ALIASES[normKey(info.cityName)];
+  } else if (info.cityName && info.cityName === info.cityName.toLowerCase()) {
+    info.cityName = titleCase(info.cityName);
+  }
 
   if (!info.hotelName && !info.cityName) {
     return {
-      ok: false, error: info.googleMid ? 'google-entity' : 'no-hotel-or-destination', host: parsed.hostname,
-      googleMid: info.googleMid || '', source, sourceLabel: SOURCE_LABELS[source] || 'the hotel site',
-      checkin: dates.checkin, checkout: dates.checkout, adults,
-      competitorPrice: null, competitorCurrency: 'USD',
+      ok: false,
+      error: info.googleMid ? 'google-entity' : 'no-hotel-or-destination',
+      matchType: 'not_found',
+      host: parsed.hostname,
+      googleMid: info.googleMid || '',
+      source,
+      sourceLabel: SOURCE_LABELS[source] || domain || 'the hotel site',
+      sourceDomain: domain,
+      checkin: dates.checkin,
+      checkout: dates.checkout,
+      nights: dates.nights,
+      adults,
+      competitorPrice: compPrice.price,
+      competitorCurrency: compPrice.currency,
+      competitorPriceScope: compPrice.scope,
       expediaHotelId: info.hotelId || '',
-      // Kept for miss-only FastCRW fallback (never fetched from this Worker).
+      // Kept for miss-only FastCRW fallback (never fetched directly from this Worker).
       scrapableUrl: parsed.href,
       hotelName: '',
       cityName: '',
-      countryCode: info.countryCode || ''
+      countryCode: info.countryCode || '',
+      isVacationRental: Boolean(info.isVacationRental)
     };
   }
 
+  const isDestination = Boolean(info.isDestination || (!info.hotelName && info.cityName));
+  const strongCountrySources = source === 'booking' || source === 'hotels' || Boolean(info.urlCountryStrong);
+
   return {
     ok: true,
+    matchType: isDestination ? 'destination' : 'name_only',
     source,
-    sourceLabel: SOURCE_LABELS[source] || 'the hotel site',
-    hotelName: info.hotelName,
-    cityName: info.cityName,
-    countryCode: info.countryCode,
+    sourceLabel: SOURCE_LABELS[source] || domain || 'the hotel site',
+    sourceDomain: domain,
+    hotelName: info.hotelName || '',
+    cityName: info.cityName || '',
+    countryCode: info.countryCode || '',
     checkin: dates.checkin,
     checkout: dates.checkout,
+    nights: dates.nights,
     adults,
-    competitorPrice,
-    competitorCurrency,
+    competitorPrice: compPrice.price,
+    competitorCurrency: compPrice.currency,
+    competitorPriceScope: compPrice.scope,
     expediaHotelId: info.hotelId || '',
     urlCity: info.cityName || '',
-    urlCountry: (source === 'booking' || source === 'hotels') ? (info.countryCode || '') : '',
+    urlCountry: strongCountrySources ? (info.countryCode || '') : '',
+    rawDomainLabel: info.rawDomainLabel || '',
+    isVacationRental: Boolean(info.isVacationRental),
+    scrapableUrl: parsed.href,
     queryHint: [info.hotelName, info.cityName].filter(Boolean).join(' ').trim()
   };
 }
@@ -220,66 +354,22 @@ export function parseExpediaUrl(raw) {
   return parseHotelUrl(raw);
 }
 
-function sourceFromHost(hostname) {
-  const h = String(hostname || '').toLowerCase();
-  if (/(^|\.)expedia\./.test(h)) return 'expedia';
-  if (/(^|\.)hotels\.com$/.test(h) || /(^|\.)hoteles\.com$/.test(h) || /(^|\.)hoteis\.com$/.test(h)) return 'hotels';
-  if (/(^|\.)booking\.com$/.test(h)) return 'booking';
-  if (/(^|\.)kayak\./.test(h)) return 'kayak';
-  if (/(^|\.)priceline\.com$/.test(h)) return 'priceline';
-  if (/(^|\.)agoda\./.test(h)) return 'agoda';
-  if (/(^|\.)tripadvisor\./.test(h)) return 'tripadvisor';
-  if (/(^|\.)google\./.test(h)) return 'google';
-  if (/(^|\.)orbitz\./.test(h)) return 'orbitz';
-  if (/(^|\.)travelocity\./.test(h)) return 'travelocity';
-  if (/(^|\.)cheaptickets\./.test(h)) return 'cheaptickets';
-  if (/(^|\.)(marriott|hilton|hiltonhotels|hyatt|ihg|accor|ihgplc)\./.test(h)) return 'brand';
-  return 'boutique';
-}
-
-function hotelFromExpediaPath(pathname) {
-  const decoded = decodeURIComponent(pathname || '');
-  const infoMatch = decoded.match(/\/([^/]+)\.h(\d+)\.Hotel-Information/i);
-  if (!infoMatch) {
-    const idOnly = decoded.match(/\.h(\d+)/i);
-    return { hotelName: '', cityName: '', countryCode: '', hotelId: idOnly ? idOnly[1] : '' };
-  }
-  const slug = infoMatch[1];
-  const hotelId = infoMatch[2];
-  const hotelsSplit = slug.split(/-Hotels-/i);
-  let cityFromSlug = '';
-  let hotelSlug = slug;
-  if (hotelsSplit.length >= 2) {
-    cityFromSlug = hotelsSplit[0].replace(/-/g, ' ').trim();
-    hotelSlug = hotelsSplit.slice(1).join('-Hotels-');
-  }
-  let parts = hotelSlug.split('-').filter(Boolean);
-  if (cityFromSlug) {
-    const cityKey = cityFromSlug.toLowerCase();
-    const last = (parts[parts.length - 1] || '').toLowerCase();
-    if (last === cityKey) parts = parts.slice(0, -1);
-  }
-  const hotelName = parts.join(' ').replace(/\s+/g, ' ').trim();
-  return {
-    hotelName,
-    cityName: cityFromSlug,
-    countryCode: countryFromCity(cityFromSlug),
-    hotelId
-  };
-}
-
-function hotelFromHotelsComPath(pathname) {
-  const decoded = decodeURIComponent(pathname || '');
-  const match = decoded.match(/\/ho(\d+)(?:\/([^/?#]+))?/i);
-  if (!match) return emptyHotel();
-  // Bare /hoNNNN/ has no name in the URL — do not invent one.
-  if (!match[2]) return { hotelName: '', cityName: '', countryCode: '', hotelId: match[1] };
-  const loc = parseLocationSlug(match[2]);
-  return { ...loc, hotelId: match[1] };
-}
-
 const BOOKING_WEAK = new Set(['new', 'old', 'grand', 'the', 'hotel', 'city', 'park', 'central', 'royal', 'bb', 'b b', 'blue', 'best', 'imperial', 'de', 'le', 'la', 'el']);
 const BOOKING_PREFIXES = ['hotel', 'hote', 'pension', 'residence', 'apartments', 'apartment', 'villa', 'hostel', 'the'];
+
+// Bare chain brands that must never be left standalone after peeling a city.
+const BRAND_ONLY_STUBS = new Set([
+  'hilton', 'marriott', 'hyatt', 'sheraton', 'westin', 'courtyard', 'melia', 'novotel',
+  'mercure', 'ibis', 'sofitel', 'pullman', 'fairmont', 'raffles', 'radisson', 'kempinski',
+  'rosewood', 'belmond', 'aman', 'omni', 'loews', 'sonesta', 'citizenm',
+  'crowne plaza', 'holiday inn', 'shangri la', 'mandarin oriental', 'four seasons',
+  'ritz carlton', 'waldorf astoria', 'park hyatt', 'grand hyatt', 'hyatt regency',
+  'best western', 'doubletree', 'hampton', 'embassy suites', 'conrad', 'st regis',
+  'jw marriott', 'w', 'edition', 'le meridien', 'moxy', 'aloft', 'ac', 'nh', 'barcelo',
+  'riu', 'iberostar', 'hard rock', 'peninsula', 'langham', 'fairfield', 'comfort',
+  'quality', 'sleep', 'clarion', 'cambria', 'renaissance', 'kimpton', 'andaz', 'voco',
+  'indigo', 'six senses', 'ace', 'hoxton', 'sonder'
+]);
 
 // Distinctive brand phrases whose home city is unambiguous from the name alone.
 const BRAND_CITY = [
@@ -288,6 +378,10 @@ const BRAND_CITY = [
   [/\bso\/?\s*paris\b/i, 'Paris', 'FR'],
   [/\bdubai edition\b|\bedition\b.*\bdubai\b/i, 'Dubai', 'AE'],
   [/\bmiami beach edition\b|\bedition\b.*\bmiami\b/i, 'Miami Beach', 'US'],
+  [/\bbeverly hills hotel\b/i, 'Beverly Hills', 'US'],
+  [/\bthe plaza\b.*\bnew york\b/i, 'New York', 'US'],
+  [/\b1 hotel south beach\b|\bsouth beach\b.*\b1 hotel\b/i, 'Miami Beach', 'US'],
+  [/\bfontainebleau\b/i, 'Miami Beach', 'US']
 ];
 function applyBrandCity(info) {
   if (!info || !info.hotelName) return info;
@@ -300,10 +394,9 @@ function applyBrandCity(info) {
   return info;
 }
 
-
 // Hyphenless Booking slugs ("hoteartemisamsterdam", "pensionaviano",
-// "rathauspark"): peel a known trailing city and a known leading type word,
-// keep the rest whole instead of splitting it into dictionary fragments.
+// "rathauspark", "hotelrexzurich"): peel a known trailing city and a known
+// leading type word, keep the rest whole instead of splitting into fragments.
 const CITY_ABBREV = { ams: 'amsterdam', nyc: 'new york', lon: 'london', paris: 'paris', bcn: 'barcelona', mil: 'milan', rom: 'rome', vie: 'vienna', dxb: 'dubai', bkk: 'bangkok' };
 const SHORT_CONN = new Set(['de', 'di', 'del', 'da', 'du', 'la', 'le', 'el', 'von', 'van', 'of', 'at', 'by']);
 
@@ -325,7 +418,14 @@ function splitBookingSlug(raw, countryCode) {
     }
   }
   for (const pre of BOOKING_PREFIXES) {
-    if (s.startsWith(pre) && s.length - pre.length >= 4) { out.push(pre === 'hote' ? 'hotel' : pre); s = s.slice(pre.length); break; }
+    // Never match typo prefix `hote` when string actually starts with `hotel` (hotelrex → hotel + rex, NOT hotel + lrex!).
+    if (pre === 'hote' && s.startsWith('hotel')) continue;
+    const minRem = pre === 'hotel' ? 3 : 4;
+    if (s.startsWith(pre) && s.length - pre.length >= minRem) {
+      out.push(pre === 'hote' ? 'hotel' : pre);
+      s = s.slice(pre.length);
+      break;
+    }
   }
   if (s) {
     // Split when pieces are real words; allow short connectors (de/di/la).
@@ -340,238 +440,36 @@ function splitBookingSlug(raw, countryCode) {
   return out.join('-');
 }
 
-function hotelFromBookingPath(pathname) {
-  const decoded = decodeURIComponent(pathname || '');
-  const match = decoded.match(/\/hotel\/([a-z]{2})\/([^/?#]+)/i);
-  if (!match) return hotelFromGenericPath(pathname);
-  const countryCode = match[1].toUpperCase();
-  let slug = match[2].replace(/\.html?$/i, '').replace(/\.[a-z]{2}(-[a-z]{2})?$/i, '')
-    .replace(/-39-s(?=-|$)/g, 's') // &#39;s → 's ("tokio-39-s-…" = Tokio's)
-    .replace(/-amp-/g, '-') // HTML &amp; in slugs ("istanbul-amp-suites")
-    .replace(/(\D)\d+$/g, '$1'); // trailing inventory digit ("the-new-yorker1")
-  // Brand compounds Booking splits with hyphens.
-  slug = slug.replace(/\binter-continental\b/g, 'intercontinental')
-    .replace(/\bac-hotel\b/g, 'ac-hotel')
-    .replace(/\bac-(?=[a-z])/g, 'ac-');
-  if (!/[-_]/.test(slug)) slug = splitBookingSlug(slug, countryCode);
-  const loc = parseLocationSlug(slug, countryCode);
-  // Never leave a 1–3 letter or weak stub ("i", "D", "New" from new-berlin):
-  // keep the city words as part of the name instead.
-  const stub = normKey(loc.hotelName);
-  if (loc.cityName && isWeakHotelStub(loc.hotelName) && !stub.includes(normKey(loc.cityName))) {
-    // "d"+"amsterdam" → "Damsterdam"; "w"+"bangkok" → "W Bangkok"
-    let name;
-    if (stub.length <= 1) {
-      name = /^[dlo]$/i.test(stub)
-        ? titleCase(stub + normKey(loc.cityName).replace(/ /g, ''))
-        : titleCase(stub + ' ' + normKey(loc.cityName));
-    } else {
-      name = titleCase(stub + ' ' + normKey(loc.cityName));
-    }
-    return { hotelName: name, cityName: loc.cityName, countryCode: countryCode, hotelId: '' };
-  }
-  if (!loc.hotelName) return { hotelName: titleCase(slug.replace(/-/g, ' ')) + (slug.length <= 2 ? ' Hotel' : ''), cityName: '', countryCode, hotelId: '' };
-  if (normKey(loc.hotelName).replace(/ /g, '').length <= 2) loc.hotelName += ' Hotel';
-  // Single-token slug that is itself a famous city in another country
-  // ("/hotel/rs/amsterdam"): keep country from the path. Do NOT fire when we
-  // already peeled a path-matching city ("brick-barcelona" → Brick + Barcelona).
-  if (!loc.cityName && !/[ -]/.test(normKey(loc.hotelName)) && cityCc(normKey(loc.hotelName)) && cityCc(normKey(loc.hotelName)) !== countryCode) {
-    return { hotelName: titleCase(loc.hotelName) + ' Hotel', cityName: '', countryCode, hotelId: '' };
-  }
-  return { ...loc, countryCode: countryCode, hotelId: '' };
-}
-
-function hotelFromKayakPath(pathname) {
-  const decoded = decodeURIComponent(pathname || '');
-  // /Tokyo-Hotels-Park-Hyatt-Tokyo.12345.ksp
-  const ksp = decoded.match(/\/([^/]+?)-Hotels-([^/]+?)\.\d+\.ksp/i);
-  if (ksp) {
-    const cityName = ksp[1].replace(/-/g, ' ');
-    return { hotelName: ksp[2].replace(/-/g, ' '), cityName, countryCode: countryFromCity(cityName), hotelId: '' };
-  }
-  const match = decoded.match(/\/hotels\/([^/]+)/i);
-  if (!match) return emptyHotel();
-  const raw = match[1];
-  const idMatch = raw.match(/-h(\d+)/i);
-  const token = raw.replace(/-(?:c|p|h)\d+(?:-.*)?$/i, '');
-  const parts = token.split(',').map((s) => s.replace(/-/g, ' ').trim()).filter(Boolean);
-  let countryCode = '';
-  let cityName = '';
-  let hotelName = '';
-  if (parts.length >= 2) {
-    countryCode = countryFromName(parts[parts.length - 1]);
-    if (countryCode) {
-      cityName = parts[parts.length - 2];
-      hotelName = parts.slice(0, -2).join(' ');
-    } else {
-      cityName = parts[parts.length - 1];
-      hotelName = parts.slice(0, -1).join(' ');
-      countryCode = countryFromCity(cityName);
-    }
-  } else {
-    hotelName = parts[0] || '';
-  }
-  return { hotelName, cityName, countryCode: countryCode || countryFromCity(cityName), hotelId: idMatch ? idMatch[1] : '' };
-}
-
-function hotelFromAgodaPath(pathname) {
-  const decoded = decodeURIComponent(pathname || '');
-  const match = decoded.match(/\/([^/]+)\/hotel\/([^/?#]+)/i);
-  if (!match) return hotelFromGenericPath(pathname);
-  const cityPart = match[2].replace(/\.html?$/i, '');
-  const cityMatch = cityPart.match(/^(.+)-([a-z]{2})$/i);
-  const cityName = (cityMatch ? cityMatch[1] : cityPart).replace(/-/g, ' ');
-  const countryCode = cityMatch ? cityMatch[2].toUpperCase() : countryFromCity(cityName);
-  const loc = parseLocationSlug(match[1].replace(/-h\d+$/i, '').replace(/_\d+$/, ''));
-  return {
-    hotelName: loc.hotelName,
-    cityName: loc.cityName || cityName,
-    countryCode: loc.countryCode || countryCode,
-    hotelId: ''
-  };
-}
-
-function hotelFromTripadvisorPath(pathname) {
-  const decoded = decodeURIComponent(pathname || '');
-  const match = decoded.match(/Hotel_Review-[^-]+-[^-]+-Reviews-(.+?)(?:\.html)?$/i);
-  if (!match) return emptyHotel();
-  // Review pagination (Reviews-or50-Name) is not part of the hotel name.
-  const parts = match[1].replace(/^(?:or\d+-)+/i, '').split('-');
-  if (parts.length >= 2) {
-    const locBits = parts[parts.length - 1].split('_').filter(Boolean);
-    const hotelName = parts.slice(0, -1).join(' ').replace(/_/g, ' ').trim();
-    // Longest leading run of location bits that is a known city; the rest
-    // (state / region / country) only decides the country code.
-    for (let n = Math.min(4, locBits.length); n >= 1; n -= 1) {
-      const city = locBits.slice(0, n).join(' ');
-      if (isKnownCity(city)) {
-        const tail = locBits.slice(n);
-        let cc = '';
-        for (let k = 0; k < tail.length && !cc; k += 1) cc = countryFromName(tail.slice(k).join(' '));
-        for (let k = tail.length; k > 0 && !cc; k -= 1) cc = countryFromName(tail.slice(0, k).join(' '));
-        return { hotelName, cityName: city, countryCode: cc || countryFromCity(city), hotelId: '' };
-      }
-    }
-  }
-  let cityName = '';
-  let countryCode = '';
-  let hotelParts = parts;
-  if (parts.length >= 2) {
-    const locBits = parts[parts.length - 1].split('_').filter(Boolean);
-    const last = (locBits[locBits.length - 1] || '').replace(/-/g, ' ');
-    countryCode = countryFromName(last);
-    if (countryCode) {
-      cityName = locBits.slice(0, -1).join(' ');
-      hotelParts = parts.slice(0, -1);
-    } else {
-      cityName = locBits.join(' ');
-      hotelParts = parts.slice(0, -1);
-      countryCode = countryFromCity(cityName);
-    }
-  }
-  return {
-    hotelName: hotelParts.join(' ').replace(/_/g, ' ').trim(),
-    cityName,
-    countryCode,
-    hotelId: ''
-  };
-}
-
-function hotelFromGoogle(parsed) {
-  const q = parsed.searchParams.get('q') || parsed.searchParams.get('qs') || '';
-  let hotelName = q.trim();
-  let cityName = '';
-  const path = decodeURIComponent(parsed.pathname || '');
-  const match = path.match(/\/travel\/hotels\/([^/]+)/i);
-  if (match && !/^entity$/i.test(match[1])) {
-    cityName = match[1].replace(/[-+]/g, ' ');
-    if (!hotelName) hotelName = cityName;
-  }
-  const place = path.match(/\/maps\/place\/([^/@]+)/i);
-  if (!hotelName && place) {
-    const bits = place[1].replace(/\+/g, ' ').split(',').map((x) => x.trim()).filter(Boolean);
-    hotelName = bits[0] || '';
-    if (!cityName && bits.length > 1) cityName = bits.slice(1).map((b) => b.replace(/\b[A-Z]{2}\s*\d{4,}.*$/, '').replace(/\d+/g, '').trim()).find((b) => isKnownCity(b)) || '';
-  }
-  // ?q=Hotel Name, City → split on comma
-  if (hotelName.includes(',') && !cityName) {
-    const bits = hotelName.split(',').map((x) => x.trim());
-    hotelName = bits[0];
-    cityName = bits.slice(1).find((b) => isKnownCity(b)) || '';
-  }
-  const ent = path.match(/\/entity\/([A-Za-z0-9_-]{8,})/);
-  const googleMid = (!hotelName && ent) ? decodeGoogleEntity(ent[1]).mid : '';
-  return { hotelName, cityName, countryCode: countryFromCity(cityName), hotelId: '', googleMid };
-}
-
-// Priceline city ids (the P… segment) seen on public hotels-in-{city}.ssp pages.
-const PRICELINE_CITY = {"3000007436": "Topeka", "3000007174": "Kansas City", "3000007194": "Lawrence", "3000004819": "Sioux City", "3000014119": "Omaha", "3000001349": "Phoenix", "3000005381": "Chicago", "3000005929": "North Chicago", "3000002573": "Denver", "3000018569": "Denver", "3000002795": "Westminster", "3000023414": "Seattle", "3000008602": "Boston", "3000008568": "Allston", "3000003349": "Orlando", "3000096129": "Celebration", "3000015123": "Las Vegas", "3000015284": "Las Vegas", "3000096159": "Paradise", "3000003496": "Atlanta", "3000020854": "Atlanta", "3000097481": "East Point", "3000016152": "New York", "3000015470": "Brooklyn", "3000003311": "Miami", "3000017745": "Miami", "3000090052": "Miami Beach", "3000001331": "Miami", "3000090293": "North Miami Beach", "3000090615": "Miami Gardens", "3000002244": "San Francisco", "3000002333": "South San Francisco", "3000035825": "London", "3000033081": "London", "5000437895": "London", "5000436232": "London", "3000020633": "Nashville", "3000006672": "Nashville", "3000020364": "Brentwood"};
-
-function hotelFromPricelinePath(pathname) {
-  const decoded = decodeURIComponent(pathname || '');
-  const pc = decoded.match(/\/P(\d{6,})\//);
-  const pcity = pc ? (PRICELINE_CITY[pc[1]] || '') : '';
-  // /hotel-deals/en-us/P5000463463/H30001603/hotel-relax-marrakech.ssp
-  const deals = decoded.match(/\/hotel-deals\/(?:[a-z]{2}-[a-z]{2}\/)?(?:[^/]+\/)*?([a-z0-9-]+)\.ssp/i);
-  if (deals) {
-    const loc = parseLocationSlug(deals[1]);
-    if (pcity && !loc.cityName) { loc.cityName = pcity; loc.countryCode = loc.countryCode || countryFromCity(pcity); }
-    return { ...loc, hotelId: '' };
-  }
-  const named = decoded.match(/\/(?:hotel|hotels|hw)\/([^/]+)/i);
-  if (named && !/^\d+$/.test(named[1])) {
-    return { ...parseLocationSlug(named[1]), hotelId: '' };
-  }
-  return emptyHotel();
-}
-
-function hotelFromGeneric(parsed) {
-  const pathInfo = hotelFromGenericPath(parsed.pathname);
-  const hostInfo = hotelFromHost(parsed.hostname);
-  const pathIsCityOnly = pathInfo.hotelName && !pathInfo.cityName && CITY_TO_COUNTRY[pathInfo.hotelName.toLowerCase()];
-  if (pathIsCityOnly && hostInfo.hotelName) {
-    return {
-      hotelName: hostInfo.hotelName,
-      cityName: pathInfo.hotelName,
-      countryCode: CITY_TO_COUNTRY[pathInfo.hotelName.toLowerCase()],
-      hotelId: ''
-    };
-  }
-  return {
-    hotelName: pathInfo.hotelName || hostInfo.hotelName,
-    cityName: pathInfo.cityName || hostInfo.cityName,
-    countryCode: pathInfo.countryCode || hostInfo.countryCode || countryFromCity(pathInfo.cityName || pathInfo.hotelName),
-    hotelId: ''
-  };
-}
-
-function hotelFromHost(hostname) {
-  let host = String(hostname || '').toLowerCase().replace(/^www\./, '');
-  host = host.replace(/^(book|booking|reservations|reserve|stay|rooms|hotel|go|secure|be)\./, '');
-  const labels = host.split('.').filter(Boolean);
-  if (labels.length >= 3 && labels[labels.length - 2] === 'co') labels.splice(-2, 2);
-  else labels.pop();
-  const name = labels.join(' ').replace(/[-_]+/g, ' ').trim();
-  return { hotelName: titleCase(name), cityName: '', countryCode: '' };
-}
-
 function hotelFromGenericPath(pathname) {
   const skip = new Set([
     'en', 'us', 'uk', 'gb', 'fr', 'de', 'es', 'it', 'nl', 'pt', 'jp', 'en-us', 'en-gb',
     'hotel', 'hotels', 'book', 'booking', 'rooms', 'room', 'reservations', 'reservation',
     'stay', 'offers', 'specials', 'availability', 'search', 'travel', 'shop', 'properties',
-    'property', 'accommodation', 'index', 'home', 'www', 'html', 'pages', 'page'
+    'property', 'accommodation', 'index', 'home', 'welcome', 'www', 'html', 'pages', 'page',
+    'overview', 'hoteldetail', 'dining', 'spa', 'gallery', 'contact', 'location', 'about',
+    'suites', 'amenities', 'bed-and-breakfasts', 'hostels'
   ]);
-  const segs = decodeURIComponent(pathname || '')
+  const segs = safeDecode(pathname || '')
     .split('/')
-    .map((s) => s.replace(/\.html?$/i, ''))
+    .map((s) => s.replace(/\.(?:html?|php|aspx?|cfm|jsp)$/i, ''))
     .filter((s) => s && !skip.has(s.toLowerCase()) && !/^\d+$/.test(s) && s.length > 2);
   if (!segs.length) return emptyHotel();
   const best = segs.slice().sort((a, b) => b.length - a.length)[0];
   return { ...parseLocationSlug(best), hotelId: '' };
 }
 
-const NOT_A_CITY = new Set(['airport', 'beach', 'downtown', 'center', 'centre', 'central', 'park', 'resort', 'spa', 'hotel', 'suites', 'inn', 'plaza', 'tower', 'station', 'harbour', 'harbor', 'marina', 'garden', 'gardens', 'bay', 'village', 'city', 'square', 'opera', 'palace', 'vista', 'best', 'dome', 'mitte', 'old town', 'dong jing', 'olympia', 'adult', 'adults', 'only', 'inclusive', 'opening', 'summer', 'winter', 'spring']);
+const NOT_A_CITY = new Set([
+  'airport', 'beach', 'downtown', 'center', 'centre', 'central', 'park', 'resort', 'spa', 'hotel',
+  'suites', 'inn', 'plaza', 'tower', 'station', 'harbour', 'harbor', 'marina', 'garden', 'gardens',
+  'bay', 'village', 'city', 'square', 'opera', 'palace', 'vista', 'best', 'dome', 'mitte',
+  'old town', 'dong jing', 'olympia', 'adult', 'adults', 'only', 'inclusive', 'opening', 'summer',
+  'winter', 'spring', 'hills', 'ritz', 'university', 'fairfield', 'retreat', 'palacio', 'margherita',
+  'stella', 'americana', 'medina', 'reforma', 'polanco', 'riverside', 'dorchester', 'fontaine', 'mansion',
+  'del rio', 'sagrada familia', 'santa lucia', 'santa clara', 'santa rosa', 'santa catarina', 'catarina',
+  'londra', 'heritage', 'belvedere', 'aurora', 'mirage', 'corona', 'regina', 'acropolis',
+  'paragon', 'meridian', 'horizon', 'summit', 'oasis', 'sanctuary', 'haven', 'chateau',
+  'palazzo', 'hacienda', 'pousada', 'riad', 'kasbah', 'port of'
+]);
 
 function cityCc(candidate) {
   return CITY_TO_COUNTRY[candidate] || WORLD_CITIES[candidate] || '';
@@ -579,7 +477,7 @@ function cityCc(candidate) {
 
 // Trailing city peel: prefer the hard-coded travel cities. WORLD_CITIES has
 // 55k entries including neighborhoods / false friends (olympia, brick, vista,
-// best, la) that steal the real city and send LiteAPI to the wrong country.
+// best, la, university, fairfield, retreat) that steal the real city.
 function peelCityCc(candidate, preferCc) {
   if (!candidate || candidate.length <= 2) return '';
   if (NOT_A_CITY.has(candidate)) return '';
@@ -597,17 +495,12 @@ function peelCityCc(candidate, preferCc) {
   return '';
 }
 
-function cityMatchesCountry(candidate, wantCc) {
-  if (!wantCc) return true;
-  const cc = cityCc(candidate);
-  return !!cc && cc === wantCc;
-}
-
 function isWeakHotelStub(name) {
   const stub = normKey(name);
   if (!stub) return true;
   if (stub.replace(/ /g, '').length <= 3) return true;
   if (BOOKING_WEAK.has(stub)) return true;
+  if (BRAND_ONLY_STUBS.has(stub) || BRAND_ONLY_STUBS.has(stub.replace(/^the\s+/, ''))) return true;
   const toks = stub.split(' ').filter(Boolean);
   if (toks.length === 1 && (toks[0].length < 5 || BOOKING_WEAK.has(toks[0]) || NOT_A_CITY.has(toks[0]))) return true;
   if (toks.every((t) => BOOKING_WEAK.has(t) || NOT_A_CITY.has(t) || NAME_STOP.has(t))) return true;
@@ -624,68 +517,90 @@ function parseLocationSlug(slug, preferCc) {
   let rest = String(slug).trim().replace(/\.html?$/i, '').replace(/_+/g, '-').toLowerCase();
   rest = rest.replace(SLUG_NOISE, '').replace(/-+/g, '-').replace(/^-|-$/g, '');
   let countryCode = '';
+  let cityStatePeeled = '';
   for (const suffix of COUNTRY_SLUGS) {
     if (rest === suffix || rest.endsWith('-' + suffix)) {
+      // Protect geographic names like `port-of-spain`, `isle-of-man`, `new-york-queens-jamaica`!
+      if (rest.endsWith('-of-' + suffix)) continue;
+      if (suffix === 'jamaica' && /(?:new-york|queens|jfk|brooklyn)/.test(rest)) continue;
+      if (suffix === 'georgia' && /(?:atlanta|savannah|augusta|macon|marietta)/.test(rest)) continue;
       rest = rest.slice(0, Math.max(0, rest.length - suffix.length)).replace(/-+$/, '');
       countryCode = COUNTRY_NAME_TO_CODE[suffix.replace(/-/g, ' ')] || '';
+      if (CITY_STATES.has(suffix)) cityStatePeeled = suffix.replace(/-/g, ' ');
       break;
     }
   }
   if (preferCc) countryCode = countryCode || preferCc;
   let parts = rest.split(/[-]+/).filter(Boolean);
-  let cityName = '';
+  let cityName = cityStatePeeled;
   // Prefer longer trailing city phrases. Use peelCityCc so obscure WORLD_CITIES
   // hits cannot override a real city earlier in the slug (sydney vs olympia).
-  for (let n = 4; n >= 1; n -= 1) {
-    if (parts.length <= n) continue;
-    const candidate = parts.slice(-n).join(' ');
-    const cc = peelCityCc(candidate, preferCc || countryCode || '');
-    if (!cc) continue;
-    // If an earlier major city sits in the left side, don't steal the name's
-    // trailing words as the city ("…sydney-the-olympia").
-    const left = parts.slice(0, -n);
-    let earlierMajor = false;
-    for (let k = 3; k >= 1 && !earlierMajor; k -= 1) {
-      for (let i = 0; i + k <= left.length; i += 1) {
-        if (CITY_TO_COUNTRY[left.slice(i, i + k).join(' ')]) { earlierMajor = true; break; }
-      }
-    }
-    if (earlierMajor && !CITY_TO_COUNTRY[candidate]) continue;
-    const leftName = left.join(' ');
-    if (isWeakHotelStub(leftName) && n === 1 && candidate.split(' ').length === 1) {
-      if (normKey(leftName).replace(/ /g, '').length > 1) continue;
-    }
-    cityName = candidate;
-    if (!countryCode) countryCode = cc;
-    parts = left;
-    while (parts.length >= n && parts.slice(-n).join(' ') === candidate) {
-      parts = parts.slice(0, -n);
-    }
-    break;
-  }
-  // If we never peeled but a known city sits inside the slug (and matches
-  // preferCc), surface it as cityName without stripping it from the hotel name.
-  let hotelName = titleCase(parts.join(' '));
   if (!cityName) {
-    for (let n = 3; n >= 1; n -= 1) {
-      for (let i = 0; i + n <= parts.length; i += 1) {
-        const candidate = parts.slice(i, i + n).join(' ');
-        const cc = peelCityCc(candidate, preferCc || countryCode || '');
+    for (let n = 4; n >= 1; n -= 1) {
+      if (parts.length <= n) continue;
+      const candidate = parts.slice(-n).join(' ');
+      const cc = peelCityCc(candidate, preferCc || countryCode || '');
+      if (!cc) continue;
+      // If an earlier major city sits in the left side, don't steal the name's
+      // trailing words as the city ("…sydney-the-olympia").
+      const left = parts.slice(0, -n);
+      let earlierMajor = false;
+      for (let k = 3; k >= 1 && !earlierMajor; k -= 1) {
+        for (let i = 0; i + k <= left.length; i += 1) {
+          if (CITY_TO_COUNTRY[left.slice(i, i + k).join(' ')]) { earlierMajor = true; break; }
+        }
+      }
+      if (earlierMajor && !CITY_TO_COUNTRY[candidate]) continue;
+      const leftName = left.join(' ');
+      if (isWeakHotelStub(leftName) && n === 1 && candidate.split(' ').length === 1) {
+        if (normKey(leftName).replace(/ /g, '').length > 1) continue;
+      }
+      cityName = candidate;
+      if (!countryCode) countryCode = cc;
+      parts = left;
+      while (parts.length >= n && parts.slice(-n).join(' ') === candidate) {
+        parts = parts.slice(0, -n);
+      }
+      break;
+    }
+  }
+  // Interior city scan (without stripping it from hotelName):
+  // Pass 1: Scan CITY_TO_COUNTRY by rightmost end position first (so "Anantara New York Palace Budapest"
+  // picks Budapest instead of New York, while still preferring "New York" over "York" at the same end).
+  let hotelName = titleCase(parts.join(' '));
+  const wantCc = preferCc || countryCode || '';
+  if (!cityName) {
+    for (let end = parts.length; end >= 1 && !cityName; end -= 1) {
+      for (let n = Math.min(3, end); n >= 1; n -= 1) {
+        const candidate = parts.slice(end - n, end).join(' ');
+        if (NOT_A_CITY.has(candidate)) continue;
+        const cc = CITY_TO_COUNTRY[candidate];
         if (!cc) continue;
+        if (wantCc && cc !== wantCc) continue;
         cityName = candidate;
         if (!countryCode) countryCode = cc;
         break;
       }
-      if (cityName) break;
     }
   }
-  // Weak stub after peel: put the city back into the searchable hotel name.
-  // Single-letter stubs concatenate ("d"+"amsterdam" → "Damsterdam") so the
-  // apostrophe variant path still fires.
+  // Pass 2: Only scan WORLD_CITIES inside the slug when country is already explicitly known
+  // (prevents random words like "americana"->BR, "palacio"->ES, "stella"->IT from inventing a wrong country).
+  if (!cityName && wantCc) {
+    for (let end = parts.length; end >= 1 && !cityName; end -= 1) {
+      for (let n = Math.min(3, end); n >= 1; n -= 1) {
+        const candidate = parts.slice(end - n, end).join(' ');
+        const cc = peelCityCc(candidate, wantCc);
+        if (!cc) continue;
+        cityName = candidate;
+        break;
+      }
+    }
+  }
+  // Weak / bare-brand stub after peel: put the city back into the searchable hotel name
+  // ("Hilton" + "Singapore" → "Hilton Singapore", "Melia" + "Berlin" → "Melia Berlin").
   if (cityName && isWeakHotelStub(hotelName) && !normKey(hotelName).includes(normKey(cityName))) {
     const stub = normKey(hotelName);
     if (stub.length <= 1) {
-      // d/l/o → Damsterdam / Loscar apostrophe path; W/A → "W Bangkok"
       hotelName = /^[dlo]$/i.test(stub)
         ? titleCase(stub + normKey(cityName).replace(/ /g, ''))
         : titleCase(stub + ' ' + cityName);
@@ -741,80 +656,6 @@ function countryFromName(name) {
   return COUNTRY_NAME_TO_CODE[key] || REGION_TO_COUNTRY[key] || '';
 }
 
-function datesFromUrl(parsed) {
-  const qs = parsed.searchParams;
-  const inKeys = ['chkin', 'checkin', 'check-in', 'checkIn', 'check_in', 'q-check-in', 'startDate', 'start_date', 'arrival', 'arrivalDate', 'date_from', 'fromDate', 'd1', 'ci'];
-  const outKeys = ['chkout', 'checkout', 'check-out', 'checkOut', 'check_out', 'q-check-out', 'endDate', 'end_date', 'departure', 'departureDate', 'date_to', 'toDate', 'd2', 'co'];
-  let checkin = '';
-  let checkout = '';
-  for (const key of inKeys) {
-    checkin = normalizeDate(qs.get(key) || '');
-    if (checkin) break;
-  }
-  for (const key of outKeys) {
-    checkout = normalizeDate(qs.get(key) || '');
-    if (checkout) break;
-  }
-
-  const path = decodeURIComponent(parsed.pathname || '');
-  if (!checkin || !checkout) {
-    const pathDates = path.match(/(\d{4}-\d{2}-\d{2})/g);
-    if (pathDates && pathDates.length >= 2) {
-      if (!checkin) checkin = pathDates[0];
-      if (!checkout) checkout = pathDates[1];
-    }
-    const compact = path.match(/\/from\/(\d{8})\/to\/(\d{8})/i);
-    if (compact) {
-      if (!checkin) checkin = normalizeDate(compact[1]);
-      if (!checkout) checkout = normalizeDate(compact[2]);
-    }
-  }
-  return { checkin, checkout };
-}
-
-function adultsFromQuery(qs) {
-  let total = 0;
-  for (const [key, value] of qs.entries()) {
-    if (/^rm\d+$/i.test(key)) {
-      const match = String(value).match(/a(\d+)/i);
-      if (match) total += parseInt(match[1], 10);
-    }
-  }
-  if (total > 0) return total;
-  for (const key of ['adults', 'adult', 'group_adults', 'q-room-0-adults', 'num_adults', 'adultCount', 'adults_count']) {
-    const n = parseInt(qs.get(key) || '', 10);
-    if (Number.isFinite(n) && n > 0) return n;
-  }
-  return 0;
-}
-
-function adultsFromPath(pathname) {
-  const match = String(pathname || '').match(/\/(\d+)\s*adults?/i);
-  return match ? parseInt(match[1], 10) : 0;
-}
-
-function normalizeDate(value) {
-  if (!value) return '';
-  const s = String(value).trim();
-  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
-  if (/^\d{8}$/.test(s)) return s.slice(0, 4) + '-' + s.slice(4, 6) + '-' + s.slice(6, 8);
-  const isoish = s.match(/^(\d{4})[\/.](\d{1,2})[\/.](\d{1,2})$/);
-  if (isoish) {
-    return isoish[1] + '-' + isoish[2].padStart(2, '0') + '-' + isoish[3].padStart(2, '0');
-  }
-  const mdY = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/);
-  if (mdY) {
-    return mdY[3] + '-' + mdY[1].padStart(2, '0') + '-' + mdY[2].padStart(2, '0');
-  }
-  return '';
-}
-
-function parsePrice(value) {
-  if (value == null || value === '') return null;
-  const n = Number(String(value).replace(/[^0-9.]/g, ''));
-  return Number.isFinite(n) ? n : null;
-}
-
 function buildSearchPath(fields) {
   const q = fields.query || fields.hotelName || fields.cityName || '';
   const qs = new URLSearchParams();
@@ -834,6 +675,37 @@ function buildSearchPath(fields) {
   return '/search-results?' + qs.toString();
 }
 
+function buildHotelDetailPath(fields) {
+  if (!fields.liteHotelId) return '';
+  const qs = new URLSearchParams();
+  qs.set('hotelId', fields.liteHotelId);
+  if (fields.checkin) qs.set('checkin', fields.checkin);
+  if (fields.checkout) qs.set('checkout', fields.checkout);
+  if (fields.adults) qs.set('adults', String(fields.adults));
+  if (fields.source) qs.set('src', fields.source);
+  if (fields.competitorPrice != null) qs.set('srcPrice', String(fields.competitorPrice));
+  if (fields.competitorCurrency) qs.set('srcCur', fields.competitorCurrency);
+  return '/hotel-detail?' + qs.toString();
+}
+
+function buildFallbackSearchPath(fields) {
+  if (!fields.cityName) return '';
+  const qs = new URLSearchParams();
+  qs.set('q', fields.cityName);
+  if (fields.adults) qs.set('adults', String(fields.adults));
+  if (fields.checkin) qs.set('checkin', fields.checkin);
+  if (fields.checkout) qs.set('checkout', fields.checkout);
+  if (fields.source) qs.set('src', fields.source);
+  return '/search-results?' + qs.toString();
+}
+
+function isOpaqueOrBoutique(parsed) {
+  if (!parsed || !parsed.ok || parsed.matchType === 'destination') return false;
+  if (parsed.source === 'boutique' || parsed.source === 'booking-engine') return true;
+  if (isWeakHotelStub(parsed.hotelName)) return true;
+  return false;
+}
+
 export default async function handler(req, res) {
   const method = (req.method || 'GET').toUpperCase();
   if (method !== 'GET' && method !== 'POST') {
@@ -846,7 +718,7 @@ export default async function handler(req, res) {
     try {
       body = await readJsonBody(req);
     } catch {
-      res.status(200).json({ ok: false, error: 'invalid-json' });
+      res.status(200).json({ ok: false, error: 'invalid-json', matchType: 'not_found' });
       return;
     }
   }
@@ -855,18 +727,29 @@ export default async function handler(req, res) {
   let parsed = parseHotelUrl(raw);
   if (!parsed.ok && parsed.googleMid) {
     const wd = await wikidataFromMid(parsed.googleMid);
-    if (wd) parsed = { ...parsed, ok: true, hotelName: wd.hotelName, cityName: wd.cityName, countryCode: wd.countryCode, error: undefined };
+    if (wd) {
+      parsed = {
+        ...parsed,
+        ok: true,
+        matchType: 'name_only',
+        hotelName: wd.hotelName,
+        cityName: wd.cityName || parsed.cityName || '',
+        countryCode: wd.countryCode || parsed.countryCode || countryFromCity(wd.cityName || parsed.cityName),
+        error: undefined
+      };
+    }
   }
+
+  const sessionId = String(
+    (body && (body.sessionId || body.sid)) ||
+    (req.headers && (req.headers['x-cg-session'] || req.headers['x-session-id'])) ||
+    ''
+  ).slice(0, 80);
+
   // Miss-only FastCRW fallback (Hostinger VPS). Never runs when URL parse
-  // already extracted a hotel name. Short timeout + queue/session caps;
-  // on slow/busy/error keep the URL-parser result (fast-fail).
+  // already extracted a hotel name (or on non-hotel / destination URLs).
   let crwMeta = null;
   if (needsScrapeFallback(parsed)) {
-    const sessionId = String(
-      (body && (body.sessionId || body.sid)) ||
-      (req.headers && (req.headers['x-cg-session'] || req.headers['x-session-id'])) ||
-      ''
-    ).slice(0, 80);
     const pageUrl = parsed.scrapableUrl || unwrapImportUrl(raw);
     const scraped = await tryCrwHotelFallback(pageUrl, {
       sessionId,
@@ -877,6 +760,7 @@ export default async function handler(req, res) {
       parsed = {
         ...parsed,
         ok: true,
+        matchType: 'name_only',
         hotelName: scraped.hotelName,
         cityName: scraped.cityName || parsed.cityName || '',
         countryCode: parsed.countryCode || countryFromCity(scraped.cityName || ''),
@@ -884,12 +768,82 @@ export default async function handler(req, res) {
       };
     }
   }
+
   if (!parsed.ok) {
-    res.status(200).json(parsed);
+    res.status(200).json({
+      ...parsed,
+      matchType: parsed.matchType || (parsed.error === 'non-hotel-site' ? 'non_hotel' : 'not_found'),
+      hotelDetailPath: '',
+      fallbackSearchPath: ''
+    });
     return;
   }
 
-  const resolved = await resolveLiteHotel(parsed);
+  // Destination search URLs (e.g. booking.com/searchresults.html?ss=Paris)
+  // go straight to city search without falsely pinning one hotel.
+  if (parsed.matchType === 'destination') {
+    const query = parsed.cityName || '';
+    const payload = {
+      ok: true,
+      matchType: 'destination',
+      source: parsed.source,
+      sourceLabel: parsed.sourceLabel,
+      sourceDomain: parsed.sourceDomain || '',
+      hotelName: '',
+      cityName: parsed.cityName,
+      countryCode: parsed.countryCode,
+      checkin: parsed.checkin,
+      checkout: parsed.checkout,
+      nights: parsed.nights != null ? parsed.nights : computeNights(parsed.checkin, parsed.checkout),
+      adults: parsed.adults,
+      competitorPrice: parsed.competitorPrice,
+      competitorCurrency: parsed.competitorCurrency,
+      competitorPriceScope: parsed.competitorPriceScope || '',
+      expediaHotelId: parsed.expediaHotelId || '',
+      liteHotelId: '',
+      hotelPhoto: '',
+      hotelStars: null,
+      hotelRating: null,
+      query,
+      searchResultsPath: '',
+      hotelDetailPath: '',
+      fallbackSearchPath: '',
+      scrapeUsed: Boolean(crwMeta),
+      scrapeMs: crwMeta && crwMeta.ms != null ? crwMeta.ms : undefined
+    };
+    payload.searchResultsPath = buildSearchPath(payload);
+    res.status(200).json(payload);
+    return;
+  }
+
+  let resolved = await resolveLiteHotel(parsed);
+
+  // Secondary CRW fallback only when boutique/opaque URL failed LiteAPI match
+  // (fast-fails in <1ms if CRW_API_KEY is unset or queue/session capped).
+  if (!resolved && !crwMeta && isOpaqueOrBoutique(parsed)) {
+    const pageUrl = parsed.scrapableUrl || unwrapImportUrl(raw);
+    const scraped = await tryCrwHotelFallback(pageUrl, {
+      sessionId,
+      source: parsed.source || ''
+    });
+    if (scraped && scraped.hotelName && normKey(scraped.hotelName) !== normKey(parsed.hotelName)) {
+      crwMeta = scraped.meta || { provider: 'crw' };
+      const enriched = {
+        ...parsed,
+        hotelName: scraped.hotelName,
+        cityName: scraped.cityName || parsed.cityName || '',
+        countryCode: parsed.countryCode || countryFromCity(scraped.cityName || '')
+      };
+      const secondTry = await resolveLiteHotel(enriched);
+      if (secondTry) {
+        parsed = enriched;
+        resolved = secondTry;
+      } else {
+        parsed = enriched;
+      }
+    }
+  }
+
   const hotelName = (resolved && resolved.name) || parsed.hotelName;
   const cityName = (resolved && resolved.city) || parsed.cityName;
   const countryCode = (resolved && resolved.country) || parsed.countryCode;
@@ -899,33 +853,47 @@ export default async function handler(req, res) {
   // No LiteAPI pin + weak/generic name: append the country so free-text search
   // does not jump to the famous namesake city ("Kensington" FR, "Amsterdam" RS).
   if (!resolved && parsed.urlCountry && isWeakHotelStub(hotelName || parsed.hotelName)) {
-    const pretty = ({ GB: 'UK', US: 'USA', AE: 'UAE', CZ: 'Czechia', NL: 'Netherlands', RS: 'Serbia', TR: 'Turkey', AT: 'Austria', DE: 'Germany', FR: 'France', IT: 'Italy', PT: 'Portugal', JP: 'Japan', TH: 'Thailand' })[parsed.urlCountry]
-      || parsed.urlCountry;
+    const pretty = CODE_TO_COUNTRY_NAME[parsed.urlCountry] || parsed.urlCountry;
     if (query && !new RegExp('\\b' + pretty.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i').test(query)) {
       query = (query + ' ' + pretty).trim();
     }
   }
 
+  const liteHotelId = (resolved && resolved.id) || '';
+  const matchType = liteHotelId ? 'exact' : 'name_only';
+  const nights = parsed.nights != null ? parsed.nights : computeNights(parsed.checkin, parsed.checkout);
+
   const payload = {
     ok: true,
+    matchType,
     source: parsed.source,
     sourceLabel: parsed.sourceLabel,
+    sourceDomain: parsed.sourceDomain || '',
     hotelName,
     cityName,
     countryCode,
     checkin: parsed.checkin,
     checkout: parsed.checkout,
+    nights,
     adults: parsed.adults,
     competitorPrice: parsed.competitorPrice,
     competitorCurrency: parsed.competitorCurrency,
+    competitorPriceScope: parsed.competitorPriceScope || '',
     expediaHotelId: parsed.expediaHotelId,
-    liteHotelId: (resolved && resolved.id) || '',
+    liteHotelId,
+    hotelPhoto: (resolved && resolved.photo) || '',
+    hotelStars: (resolved && resolved.stars != null) ? resolved.stars : null,
+    hotelRating: (resolved && resolved.rating != null) ? resolved.rating : null,
     query,
     searchResultsPath: '',
+    hotelDetailPath: '',
+    fallbackSearchPath: '',
     scrapeUsed: Boolean(crwMeta),
     scrapeMs: crwMeta && crwMeta.ms != null ? crwMeta.ms : undefined
   };
   payload.searchResultsPath = buildSearchPath(payload);
+  payload.hotelDetailPath = buildHotelDetailPath(payload);
+  payload.fallbackSearchPath = matchType === 'name_only' ? buildFallbackSearchPath(payload) : '';
   res.status(200).json(payload);
 }
 
@@ -959,25 +927,34 @@ function readJsonBody(req) {
 }
 
 // ---------------------------------------------------------------------------
-// Hyphenless slug segmentation (booking.com/hotel/gb/novotellondontower) —
+// Hyphenless slug & boutique domain segmentation —
 // dictionary DP over hotel vocabulary + brand names + world city words.
 const SEG_WORDS = new Set(`
 the a an and of at by on in de la le les du des del di da el los las san santa st saint
 hotel hotels hostel inn inns suites suite resort resorts spa lodge motel house residence residences apartments apartment
 apartamentos aparthotel boutique grand royal palace park plaza tower towers bridge city central centre center
-downtown airport beach bay harbour harbor marina river view garden gardens court square street road gate hill
+downtown airport beach bay harbour harbor marina river view garden gardens court square street road gate hill hills
 north south east west new old castle manor hall villa villas place point station collection signature
 luxury premier deluxe executive international continental imperial regency regent crown king kings queen queens
 london paris rome york bay island lake mountain valley sea ocean shore club golf country west end
 novotel ibis mercure sofitel pullman accor hilton doubletree hampton embassy conrad waldorf astoria marriott
 courtyard residence sheraton westin renaissance ritz carlton four seasons hyatt andaz holiday express crowne
-intercontinental radisson blu best western premier travelodge premier jurys thistle park inn citizenm yotel
+intercontinental radisson blu best western premier travelodge jurys thistle citizenm yotel
 omni fairmont kempinski shangri mandarin oriental peninsula langham rosewood aman belmond melia nh barcelo
-hard rock wyndham ramada days super la quinta comfort quality clarion sleep motel one moxy aloft element
+hard rock wyndham ramada days super quinta comfort quality clarion sleep moxy aloft element
 w edition ace standard hoxton generator selina pod zoku canopy curio tapestry tribute autograph kimpton
-staybridge candlewood vienna ibis budget easy hotel the belgrave shoreditch soho mayfair kensington chelsea
-covent garden westminster victoria paddington piccadilly bloomsbury camden greenwich canary wharf tower hill
+staybridge candlewood vienna budget easy belgrave shoreditch soho mayfair kensington chelsea
+covent westminster victoria paddington piccadilly bloomsbury camden greenwich canary wharf
+savoy claridges dorchester connaught berkeley crillon meurice costes negresco carlyle mercer bowery crosby
+beverly sunset chateau marmont shutters bellagio venetian wynn encore aria cosmopolitan caesars mgm mandalay luxor
+sacher adlon hassler danieli gritti cipriani excelsior principe savoia majestic palais monceau lutetia bristol
+tokyo kyoto osaka dubai singapore sydney melbourne barcelona madrid lisbon amsterdam prague zurich geneva
+milan florence venice naples athens istanbul bangkok hong kong marrakech cancun cabo maui waikiki honolulu
+miami vegas chicago boston seattle orlando nashville austin neworleans scottsdale aspen vail malibu montauk
+midtown tribeca knightsbridge belgravia marylebone marais montmartre opera champs elysees vendome germain
+seaport waterfront oceanfront lakefront boardwalk riverside lakeside bayside hillside seaside georgetown penang
 `.split(/\s+/).filter(Boolean));
+
 let SEG_DICT = null;
 function segDict() {
   if (SEG_DICT) return SEG_DICT;
@@ -985,6 +962,7 @@ function segDict() {
   for (const k of Object.keys(WORLD_CITIES)) for (const w of k.split(' ')) if (w.length >= 4) SEG_DICT.add(w);
   return SEG_DICT;
 }
+
 export function segmentWords(raw) {
   const s = String(raw || '').toLowerCase().replace(/[^a-z0-9]/g, '');
   if (!s) return [];
@@ -996,7 +974,15 @@ export function segmentWords(raw) {
   for (let i = 1; i <= n; i += 1) {
     for (let j = Math.max(0, i - 20); j < i; j += 1) {
       const w = s.slice(j, i);
-      const c = dict.has(w) ? (SEG_WORDS.has(w) ? 1 : 1.6) : (w.length === 1 ? 6 : 4 + w.length * 2);
+      let c;
+      if (dict.has(w)) {
+        // Penalize 1-2 char connectors so they bridge known words (`marques-de-pombal`)
+        // without shredding proper nouns (`marienlyst` ↛ `marie-nly-st`, `seelbach` ↛ `se-el-bach`).
+        if (w.length <= 2) c = 5.5;
+        else c = SEG_WORDS.has(w) ? 1 : 2.2;
+      } else {
+        c = w.length === 1 ? 7 : 2.5 + w.length * 1.1;
+      }
       if (cost[j] + c < cost[i]) { cost[i] = cost[j] + c; back[i] = j; }
     }
   }
@@ -1029,14 +1015,14 @@ async function wikidataFromMid(mid) {
   if (!/^\/[mg]\/[0-9a-z_]{4,14}$/i.test(mid)) return null;
   const prop = mid.startsWith('/m/') ? 'P646' : 'P2671';
   const sparql = `SELECT ?itemLabel ?cityLabel ?cc WHERE { ?item wdt:${prop} "${mid}" . OPTIONAL { ?item wdt:P131 ?city . } OPTIONAL { ?item wdt:P17 ?c . ?c wdt:P297 ?cc . } SERVICE wikibase:label { bd:serviceParam wikibase:language "en". } } LIMIT 1`;
+  let timer = null;
   try {
     const ctl = new AbortController();
-    const t = setTimeout(() => ctl.abort(), 3500);
+    timer = setTimeout(() => ctl.abort(), 3500);
     const res = await fetch('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(sparql), {
       headers: { accept: 'application/sparql-results+json', 'user-agent': 'CheapGetaway-import/1.0 (https://www.cheapgetaway.com)' },
       signal: ctl.signal
     });
-    clearTimeout(t);
     if (!res.ok) return null;
     const j = await res.json();
     const row = j && j.results && j.results.bindings && j.results.bindings[0];
@@ -1044,15 +1030,30 @@ async function wikidataFromMid(mid) {
     return { hotelName: row.itemLabel.value, cityName: row.cityLabel ? row.cityLabel.value : '', countryCode: row.cc ? row.cc.value : '' };
   } catch {
     return null;
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }
 
 // ---------------------------------------------------------------------------
-// Hotel identity scoring + LiteAPI resolution.
-const NAME_STOP = new Set(['the', 'a', 'an', 'and', 'of', 'at', 'by', 'hotel', 'hotels', 'by', 'de', 'la', 'le', 'il', 'el', 'a', 'member', 'collection', 'luxury', 'ihg', 'marriott', 'hilton']);
+// Hotel identity scoring + 3-tier LiteAPI resolution.
+const NAME_STOP = new Set(['the', 'a', 'an', 'and', 'of', 'at', 'by', 'hotel', 'hotels', 'de', 'la', 'le', 'il', 'el', 'member', 'collection', 'luxury', 'ihg', 'marriott', 'hilton']);
+
+// Stay-type / chain-wrapper qualifiers that LiteAPI often appends/prepends around an exact property name
+// ("Mandarin Oriental Lutetia, Paris" for "Hôtel Lutetia"; "Cap Juluca, A Belmond Hotel, Anguilla";
+// "Hyatt Vivid Cancun - Adults Only All Inclusive"; "LUX* Grand Baie Resort & Residences").
+const WRAPPER_QUALIFIERS = new Set([
+  'adults', 'adult', 'only', 'all', 'inclusive', 'autograph', 'curio', 'tapestry', 'tribute',
+  'portfolio', 'design', 'leading', 'dorchester', 'fairmont', 'mandarin', 'oriental', 'mgallery',
+  'vignette', 'unbound', 'bw', 'small', 'world', 'four', 'seasons', 'accor', 'signature',
+  'belmond', 'affiliated', 'melia', 'residences', 'residence', 'resort', 'resorts', 'spa',
+  'park', 'lodge', 'aqua', 'hrs', '24'
+]);
+
 function nameTokens(s) {
   return normKey(s).split(' ').filter((t) => t && !NAME_STOP.has(t));
 }
+
 export function identityScore(candidate, wanted, cityName) {
   const c = normKey(candidate);
   const w = normKey(wanted);
@@ -1062,22 +1063,39 @@ export function identityScore(candidate, wanted, cityName) {
   if (cz === wz) return 1;
   const ct = new Set(nameTokens(candidate));
   const cityT = new Set(nameTokens(cityName || ''));
-  // Drop a trailing full city phrase ("Hotel Sacher Wien Vienna"), never a
-  // lone city-ish word inside the name ("1 Hotel South Beach" in Miami Beach).
+  // Drop a trailing full city phrase ("Hotel Sacher Wien Vienna"), NEVER if
+  // what remains is a bare chain brand ("Four Seasons Hotel Nicolosi" ↛ "Four Seasons").
   let wt = nameTokens(wanted);
   const cityList = nameTokens(cityName || '');
   if (cityList.length && wt.length > cityList.length && wt.slice(-cityList.length).join(' ') === cityList.join(' ')
-      && !cityList.every((t) => ct.has(t))) wt = wt.slice(0, -cityList.length);
+      && !cityList.every((t) => ct.has(t))) {
+    const trimmed = wt.slice(0, -cityList.length);
+    if (!BRAND_ONLY_STUBS.has(trimmed.join(' '))) wt = trimmed;
+  }
   if (!wt.length) return cz.includes(wz) ? 0.8 : 0;
   let hit = 0;
+  let distinctiveHit = false;
   for (const t of wt) {
-    if (ct.has(t)) hit += 1;
-    else if ([...ct].some((x) => (x.length >= 4 && t.length >= 4) && (x.startsWith(t) || t.startsWith(x)))) hit += 0.7;
+    if (ct.has(t)) {
+      hit += 1;
+      if (t.length >= 4 && !GENERIC_TOKENS.has(t) && !cityT.has(t)) distinctiveHit = true;
+    } else if ([...ct].some((x) => !cityT.has(x) && (x.length >= 4 && t.length >= 4) && (x.startsWith(t) || t.startsWith(x)))) {
+      hit += 0.7;
+      if (t.length >= 5 && !GENERIC_TOKENS.has(t) && !cityT.has(t)) distinctiveHit = true;
+    }
   }
   const recall = hit / wt.length;
   if (recall < 0.5) return recall * 0.5;
   const wset = new Set(wt);
-  const ctl = [...ct].filter((t) => !cityT.has(t) || wset.has(t));
+  let ctl = [...ct].filter((t) => !cityT.has(t) || wset.has(t));
+  // If every wanted token matched (including a distinctive property token), ignore
+  // chain/collection/stay-type wrappers and trailing country words on the candidate side so
+  // "Mandarin Oriental Lutetia", "Cap Juluca, A Belmond Hotel, Anguilla", and
+  // "Hyatt Vivid Cancun - Adults Only All Inclusive" score cleanly!
+  if (recall >= 0.99 && distinctiveHit) {
+    const strippedCtl = ctl.filter((t) => wset.has(t) || (!WRAPPER_QUALIFIERS.has(t) && !COUNTRY_NAME_TO_CODE[t]));
+    if (strippedCtl.length) ctl = strippedCtl;
+  }
   const precision = ctl.length ? Math.min(1, hit / ctl.length) : 1;
   let score = recall * 0.55 + precision * 0.45;
   if (precision < 0.5) score *= 0.7;
@@ -1088,12 +1106,38 @@ export function identityScore(candidate, wanted, cityName) {
 
 const GENERIC_TOKENS = new Set(['resort', 'resorts', 'suites', 'hotels', 'apartments', 'residence', 'residences', 'collection', 'downtown', 'airport', 'international', 'boutique', 'luxury', 'grand', 'plaza', 'palace', 'beach', 'tower', 'center', 'centre', 'central', 'express', 'garden', 'gardens', 'royal', 'house', 'hostel', 'signature', 'member', 'design', 'curio', 'autograph', 'tribute', 'holiday', 'hampton', 'marriott', 'hilton', 'sheraton', 'westin', 'courtyard', 'novotel', 'mercure', 'radisson', 'hyatt', 'regency', 'doubletree', 'embassy', 'crowne', 'premier', 'comfort', 'quality', 'ramada', 'wyndham', 'best', 'western', 'square', 'street', 'station', 'bridge', 'river', 'harbour', 'harbor', 'marina', 'village', 'island']);
 
+const NO_APOSTROPHE_WORDS = new Set(`
+lodge london lounge luxury lutetia lagoon lake lakes lakeside landmark lantern laurel legacy leisure lemon leopard
+levant liberty lido light lighthouse lilac lily lima lime lincoln linden line lion lisbon little live liverpool living
+loews loft lofts loma lombard long lookout loop lord loren loreto lorraine lotus louis louise louvre love lowell lower
+loyal lucas lucerne lucia lucky lugano luisa luma lumina luna lunar lure luxe luxor lyon
+dallas dana danube darling dauphin david dawn days dean deauville deccan deck deep deer delaware delft delhi delight
+deluxe denali denim denmark denver depot derby desert design desire destin destination detroit devon dhaka dharma
+diamond diana diego digital dinar diplomat direct discovery disney district diva divani dive divine dixie dobson dock
+docklands doha dolce dolder dolomite dolomites dolphin domaine dome domina dominican dominion domus dona donegal
+dorado dorchester doric dormy dorset dorsett dortmund double doubletree douglas douro dove dover down downtown dubai
+dublin dubrovnik ducale duchess duke dukes dulles duluth duna duncan dundee dune dunes dunedin dupont durango durban
+durham dusseldorf dutch duval
+oak oaks oakland oakwood oasis oaxaca oberoi ocean oceana oceanfront oceanic oceanside octavia odessa odyssey okada
+okinawa oklahoma okura olde olive oliver olivia olympia olympic olympus omaha oman omega omni ontario onyx opal opera
+ophelia orange orangerie orchard orchid oregon orient oriental origin original orion orlando orleans ormond orpheus
+osaka oslo ostend osteria ostia otani ottawa otter outrigger over overland overlook oviedo owen oxford oxnard oyster ozark
+`.split(/\s+/).filter(Boolean));
+
 function apostropheVariants(name) {
   const out = [];
   const tokens = String(name || '').split(' ');
   tokens.forEach((tok, i) => {
-    // DInghilterra → d'Inghilterra, OHare → O'Hare, Loscar → L'oscar
-    if (/^[DLOdlo][A-Z][a-z]/.test(tok) || /^[DLOdlo][aeiouhAEIOUH][a-z]{2,}/.test(tok)) {
+    // CamelCase elisions are always intentional (DInghilterra → d'Inghilterra, OHare → O'Hare).
+    if (/^[DLO][A-Z][a-z]/.test(tok)) {
+      const t2 = tokens.slice();
+      t2[i] = tok[0] + "'" + tok.slice(1);
+      out.push(t2.join(' '));
+      return;
+    }
+    // Lowercase elisions (Loscar → L'oscar, Damsterdam → D'amsterdam), never common words (Lodge, Lutetia, London, Ocean).
+    const low = tok.toLowerCase().replace(/[^a-z]/g, '');
+    if (/^[DLOdlo][aeiouhAEIOUH][a-z]{2,}$/.test(tok) && !NO_APOSTROPHE_WORDS.has(low)) {
       const t2 = tokens.slice();
       t2[i] = tok[0] + "'" + tok.slice(1);
       out.push(t2.join(' '));
@@ -1102,20 +1146,54 @@ function apostropheVariants(name) {
   return out;
 }
 
+const DIACRITIC_RESTORES = [
+  [/\bmunchen\b/gi, 'München'],
+  [/\bkoln\b/gi, 'Köln'],
+  [/\bdusseldorf\b/gi, 'Düsseldorf'],
+  [/\bzurich\b/gi, 'Zürich'],
+  [/\bcancun\b/gi, 'Cancún'],
+  [/\bgeneve\b/gi, 'Genève'],
+  [/\bmalaga\b/gi, 'Málaga'],
+  [/\bcordoba\b/gi, 'Córdoba'],
+  [/\bbogota\b/gi, 'Bogotá'],
+  [/\bsao paulo\b/gi, 'São Paulo'],
+  [/\bbarcelo\b/gi, 'Barceló'],
+  [/\bmelia\b/gi, 'Meliá']
+];
+
 export function nameQueryVariants(parsed) {
   const name = String(parsed.hotelName || '').replace(/\s+/g, ' ').trim();
   const out = [];
   const add = (n) => { const v = String(n || '').replace(/\s+/g, ' ').trim(); if (v.length >= 2 && !out.includes(v)) out.push(v); };
   add(name);
-  for (const v of apostropheVariants(name)) { add(v); add(v.replace(/'/g, '\u2019')); }
+  // ASCII / accent-stripped version first when name contains accents (Hôtel Lutetia → Hotel Lutetia)
+  const ascii = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if (ascii !== name) add(ascii);
+  // Common European/LatAm diacritic restorations (Munchen → München, Melia → Meliá, Barcelo → Barceló)
+  for (const [re, rep] of DIACRITIC_RESTORES) {
+    if (re.test(name)) add(name.replace(re, rep));
+  }
   // LiteAPI hotelName is substring-matched: a bare distinctive token survives
-  // apostrophe/brand/punctuation differences (DInghilterra → "Inghilterra").
+  // apostrophe/brand/punctuation differences (DInghilterra → "Inghilterra", Hôtel Lutetia → "Lutetia").
   const cityTok = new Set(nameTokens(parsed.cityName || ''));
   const distinct = String(name).split(' ')
     .map((t) => (/^[DLO][A-Z][a-z]/.test(t) ? t.slice(1) : t).replace(/[^\p{L}\p{N}]/gu, ''))
     .filter((t) => t.length >= 5 && !NAME_STOP.has(t.toLowerCase()) && !cityTok.has(normKey(t)) && !GENERIC_TOKENS.has(t.toLowerCase()))
     .sort((a, b) => b.length - a.length);
-  add(name.replace(/\b(hotel|the)\b/gi, ' '));
+  add(name.replace(/\b(hotel|h[oô]tel|the)\b/gi, ' '));
+  if (distinct[0]) add(distinct[0]);
+  for (const v of apostropheVariants(name)) { add(v); add(v.replace(/'/g, '\u2019')); }
+  // Possessive-dropped names (Claridges -> Claridge's; Marriotts Grand Chateau -> Marriott's Grand Chateau)
+  if (/^[A-Za-z]{5,}s$/i.test(name)) {
+    add(name.slice(0, -1) + "'s");
+  } else if (/^[A-Za-z]{5,}s\s+/i.test(name)) {
+    add(name.replace(/^([A-Za-z]{5,})s(\s+)/i, "$1's$2"));
+  }
+  // Ampersand restoration for URL slugs that stripped `&` ("Resort Spa" -> "Resort & Spa", "Inn Suites" -> "Inn & Suites")
+  if (/\b(resort|hotel|inn)\s+(spa|suites)\b/i.test(name)) {
+    add(name.replace(/\b(resort|hotel|inn)\s+(spa|suites)\b/gi, '$1 & $2'));
+    add(name.replace(/\s+(spa|suites)$/i, ''));
+  }
   // Brand-y suffixes ("…, a Luxury Collection Hotel", "- Starhotels Collezione")
   add(name.replace(/\s*[,(-].*$/, ''));
   // Drop apostrophe-broken tokens entirely: "Hyatt Regency OHare" → "Hyatt Regency"
@@ -1123,15 +1201,17 @@ export function nameQueryVariants(parsed) {
   if (toks.length >= 3) add(toks.filter((t) => !/^[DLO][A-Z][a-z]/.test(t)).join(' '));
   if (parsed.cityName && !normKey(name).includes(normKey(parsed.cityName))) add(name + ' ' + parsed.cityName);
   // Leading article / "Hotel" prefix differences
-  add(name.replace(/^(the|hotel)\s+/i, ''));
+  add(name.replace(/^(the|hotel|h[oô]tel)\s+/i, ''));
   if (toks.length >= 3) add(toks.slice(0, 3).join(' '));
   if (toks.length >= 2) add(toks.slice(0, 2).join(' '));
-  if (distinct[0]) add(distinct[0]);
   // German/Nordic slug transliteration: moevenpick → Mövenpick / Movenpick
   if (/(oe|ue|ae)/i.test(name)) {
     add(name.replace(/oe/g, 'ö').replace(/ue/g, 'ü').replace(/ae/g, 'ä'));
     add(name.replace(/oe/g, 'o').replace(/ue/g, 'u').replace(/ae/g, 'a'));
   }
+  // Hyphenated brand spellings (LiteAPI substring filter is hyphen-sensitive)
+  if (/\britz\s+carlton\b/i.test(name)) add(name.replace(/\britz\s+carlton\b/ig, 'Ritz-Carlton'));
+  if (/\bshangri\s+la\b/i.test(name)) add(name.replace(/\bshangri\s+la\b/ig, 'Shangri-La'));
   // Inter Continental → InterContinental (LiteAPI / brand spelling)
   if (/inter\s*continental/i.test(name)) {
     add(name.replace(/inter\s*continental/ig, 'InterContinental'));
@@ -1165,29 +1245,215 @@ export function nameQueryVariants(parsed) {
   return out;
 }
 
-const FALLBACK_COUNTRIES = ['US', 'GB', 'FR', 'IT', 'ES', 'DE', 'MX', 'CA', 'AU', 'JP', 'TH', 'AE', 'AT', 'CH', 'NL', 'PT', 'GR', 'TR', 'IN', 'ID', 'PH', 'SG', 'CN', 'HK', 'BR', 'IE'];
+const FALLBACK_COUNTRIES = ['US', 'GB', 'FR', 'IT', 'ES', 'DE', 'JP', 'MX', 'CA', 'AU', 'TH', 'AE'];
 
-async function lookupLite(apiKey, hotelName, countryCode, cityName) {
+async function liteApiGet(url, apiKey, fetchImpl) {
+  try {
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      let timer = null;
+      const ctl = new AbortController();
+      let res = null;
+      try {
+        timer = setTimeout(() => ctl.abort(), 5000);
+        res = await fetchImpl(url, {
+          headers: { 'X-API-Key': apiKey, accept: 'application/json' },
+          signal: ctl.signal
+        });
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+      if (!res) return [];
+      const isRateOrServer = res.status === 429 || res.status >= 500;
+      if (!isRateOrServer) {
+        if (!res.ok) return [];
+        const json = await res.json().catch(() => null);
+        // LiteAPI proxy may wrap rate-limit error 4290 cleanly in JSON.
+        if (json && json.error && Number(json.error.code) === 4290 && attempt < 2) {
+          await new Promise((r) => setTimeout(r, 600 * (attempt + 1)));
+          continue;
+        }
+        return Array.isArray(json && json.data) ? json.data : [];
+      }
+      if (attempt < 2) {
+        const waitMs = res.status === 429 ? 650 * (attempt + 1) : 350 * (attempt + 1);
+        await new Promise((r) => setTimeout(r, waitMs));
+      }
+    }
+    return [];
+  } catch {
+    return [];
+  }
+}
+
+async function lookupLite(apiKey, hotelName, countryCode, cityName, baseUrl, fetchImpl) {
   const qs = new URLSearchParams();
   qs.set('hotelName', hotelName);
   if (countryCode) qs.set('countryCode', countryCode);
   if (cityName) qs.set('cityName', cityName);
   qs.set('limit', '10');
-  try {
-    let res = null;
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      res = await fetch(LITEAPI_BASE + '/data/hotels?' + qs.toString(), {
-        headers: { 'X-API-Key': apiKey, accept: 'application/json' }
-      });
-      if (res.status !== 429 && res.status < 500) break;
-      await new Promise((r) => setTimeout(r, 350 * (attempt + 1)));
+  return liteApiGet(baseUrl + '/data/hotels?' + qs.toString(), apiKey, fetchImpl);
+}
+
+async function lookupLitePlaces(apiKey, textQuery, baseUrl, fetchImpl) {
+  if (!textQuery || !String(textQuery).trim()) return [];
+  const qs = new URLSearchParams();
+  qs.set('textQuery', String(textQuery).trim());
+  return liteApiGet(baseUrl + '/data/places?' + qs.toString(), apiKey, fetchImpl);
+}
+
+async function lookupLiteByPlaceId(apiKey, placeId, baseUrl, fetchImpl) {
+  if (!placeId) return [];
+  const qs = new URLSearchParams();
+  qs.set('placeId', placeId);
+  qs.set('limit', '10');
+  return liteApiGet(baseUrl + '/data/hotels?' + qs.toString(), apiKey, fetchImpl);
+}
+
+const LODGING_TYPES = new Set([
+  'hotel', 'lodging', 'resort_hotel', 'motel', 'bed_and_breakfast',
+  'extended_stay_hotel', 'guest_house', 'hostel', 'inn', 'campground',
+  'cottage', 'private_guest_room', 'farmstay', 'cabin', 'rv_park'
+]);
+
+const NON_LODGING_TYPES = new Set([
+  'shopping_mall', 'airport', 'train_station', 'subway_station', 'transit_station',
+  'school', 'university', 'hospital', 'bank', 'supermarket', 'grocery_or_supermarket',
+  'gas_station', 'car_dealer', 'gym', 'locality', 'political', 'administrative_area_level_1',
+  'administrative_area_level_2', 'country', 'postal_code', 'geocode', 'premise', 'route',
+  'street_address', 'neighborhood', 'sublocality', 'bar', 'night_club', 'restaurant', 'cafe'
+]);
+
+const US_STATE_ABBR = new Set([
+  'AL', 'AK', 'AZ', 'AR', 'CA', 'CO', 'CT', 'DE', 'FL', 'GA', 'HI', 'ID', 'IL', 'IN', 'IA', 'KS',
+  'KY', 'LA', 'ME', 'MD', 'MA', 'MI', 'MN', 'MS', 'MO', 'MT', 'NE', 'NV', 'NH', 'NJ', 'NM', 'NY',
+  'NC', 'ND', 'OH', 'OK', 'OR', 'PA', 'RI', 'SC', 'SD', 'TN', 'TX', 'UT', 'VT', 'VA', 'WA', 'WV', 'WI', 'WY', 'DC'
+]);
+const CA_PROV_ABBR = new Set(['AB', 'BC', 'MB', 'NB', 'NL', 'NS', 'ON', 'PE', 'QC', 'SK', 'NT', 'NU', 'YT']);
+const AU_STATE_ABBR = new Set(['NSW', 'VIC', 'QLD', 'WA', 'SA', 'TAS', 'ACT', 'NT']);
+
+export function parsePlaceAddress(formattedAddress) {
+  const parts = String(formattedAddress || '').split(',').map((p) => p.trim()).filter(Boolean);
+  if (!parts.length) return { cityName: '', countryCode: '' };
+  let countryCode = '';
+  for (let i = parts.length - 1; i >= 0; i -= 1) {
+    const cleaned = parts[i].replace(/\b\d{4,}\b/g, '').trim();
+    const cc = countryFromName(cleaned);
+    if (cc) {
+      countryCode = cc;
+      break;
     }
-    if (!res || !res.ok) return [];
-    const json = await res.json();
-    return Array.isArray(json && json.data) ? json.data : [];
-  } catch {
-    return [];
   }
+  let cityName = '';
+  // Pattern: "..., New York, NY 10018, USA", "..., Jasper, AB T0E 1E0, Canada", "..., Sydney, NSW 2000, Australia"
+  if (parts.length >= 3) {
+    const penultCode = parts[parts.length - 2].replace(/[^A-Za-z ]/g, ' ').trim().split(/\s+/)[0]?.toUpperCase() || '';
+    if (US_STATE_ABBR.has(penultCode) && (!countryCode || countryCode === 'US')) {
+      cityName = parts[parts.length - 3].replace(/\b\d{4,}\b/g, '').trim();
+      if (!countryCode) countryCode = 'US';
+    } else if (CA_PROV_ABBR.has(penultCode) && countryCode === 'CA') {
+      cityName = parts[parts.length - 3].replace(/\b[A-Z]\d[A-Z]\s*\d[A-Z]\d\b/gi, '').trim();
+    } else if (AU_STATE_ABBR.has(penultCode) && countryCode === 'AU') {
+      cityName = parts[parts.length - 3].replace(/\b\d{4}\b/g, '').trim();
+    }
+  }
+  if (!cityName) {
+    for (let i = parts.length - 2; i >= 0; i -= 1) {
+      const cleaned = parts[i].replace(/\b[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}\b/gi, '').replace(/\b\d{4,}\b/g, '').trim();
+      if (!cleaned) continue;
+      if (isKnownCity(cleaned)) {
+        cityName = cleaned;
+        break;
+      }
+    }
+  }
+  if (!cityName && parts.length >= 2) {
+    cityName = parts[parts.length - 2].replace(/\b\d{4,}\b/g, '').trim();
+  }
+  return { cityName, countryCode: countryCode || countryFromCity(cityName) };
+}
+
+function isLodgingPlace(place, parsed) {
+  if (!place || !place.placeId || !place.displayName) return false;
+  const types = Array.isArray(place.types) ? place.types.map((t) => String(t).toLowerCase()) : [];
+  if (types.some((t) => LODGING_TYPES.has(t))) return true;
+  if (types.some((t) => NON_LODGING_TYPES.has(t))) return false;
+  return identityScore(place.displayName, parsed.hotelName, parsed.cityName) >= 0.85;
+}
+
+const BRAND_PAIR_WORDS = new Set(['four', 'seasons', 'holiday', 'crowne', 'plaza', 'embassy', 'best', 'western', 'days', 'mandarin', 'oriental', 'shangri', 'ritz', 'carlton', 'waldorf', 'astoria', 'park', 'grand', 'regency', 'six', 'senses', 'the']);
+
+function hasMissingBrandLocation(wantedName, candName, candCity) {
+  const wToks = nameTokens(wantedName);
+  const wBrands = wToks.filter((t) => CHAIN_BRAND_TOKENS.has(t) || t === 'four' || t === 'seasons');
+  if (!wBrands.length) return false;
+  const nonBrand = wToks.filter((t) => t.length >= 4 && !CHAIN_BRAND_TOKENS.has(t) && !BRAND_PAIR_WORDS.has(t) && !GENERIC_TOKENS.has(t));
+  if (!nonBrand.length) return false;
+  const candPool = new Set([...nameTokens(candName), ...nameTokens(candCity || '')]);
+  // If EVERY non-brand location/property token (e.g. "nicolosi", "bolingbrook") is completely absent
+  // from both candidate name AND candidate city, the match is brand-only (e.g. Four Seasons Toronto for Nicolosi)!
+  const anyHit = nonBrand.some((t) => candPool.has(t) || [...candPool].some((x) => x.length >= 4 && (x.startsWith(t) || t.startsWith(x))));
+  return !anyHit;
+}
+
+function scorePlaceMatch(place, parsed, placeAddr, fromDomainQuery) {
+  const dn = place.displayName || '';
+  const city = parsed.cityName || placeAddr.cityName || '';
+  let score = identityScore(dn, parsed.hotelName, city);
+  if (parsed.rawDomainLabel) {
+    const sDom = identityScore(dn, parsed.rawDomainLabel.replace(/-/g, ' '), city);
+    if (sDom > score) score = sDom;
+    // Compact hyphenless equality / strong containment (theritzlondon ↔ The Ritz London, claridges ↔ Claridge's)
+    const cDn = normKey(dn).replace(/ /g, '');
+    const cDom = normKey(parsed.rawDomainLabel).replace(/ /g, '');
+    const cCity = normKey(placeAddr.cityName || '').replace(/ /g, '');
+    if (cDn && cDom) {
+      if (cDn === cDom || cDn + cCity === cDom || cDom === cDn.replace(/^the/, '') || cDn === cDom.replace(/^the/, '')) {
+        score = Math.max(score, 0.96);
+      } else if (fromDomainQuery && cDom.length >= 5 && (cDn.includes(cDom.slice(0, 5)) || cDom.includes(cDn.slice(0, 5)))) {
+        score = Math.max(score, 0.85);
+      }
+    }
+  }
+  const cWanted = normKey(parsed.hotelName).replace(/ /g, '');
+  const cDn = normKey(dn).replace(/ /g, '');
+  if (cWanted && cDn) {
+    if (cDn === cWanted) {
+      // Exact full-string match (e.g. "The Connaught" beats "The Connaught Hotel")
+      score = Math.max(score, 0.98) + 0.03;
+    } else if (cDn === 'the' + cWanted || cWanted === 'the' + cDn) {
+      score = Math.max(score, 0.96);
+    }
+  }
+  if (parsed.cityName && placeAddr.cityName) {
+    if (cityCompatible(placeAddr.cityName, parsed.cityName) || sameMetro(placeAddr.cityName, parsed.cityName)) {
+      score += 0.04;
+    } else if (parsed.urlCity) {
+      // Different city AND different country on an explicit URL city is a hard mismatch
+      score -= (parsed.countryCode && placeAddr.countryCode && parsed.countryCode !== placeAddr.countryCode) ? 0.50 : 0.35;
+    } else {
+      score -= 0.18;
+    }
+  } else if (!parsed.cityName && placeAddr.cityName && CITY_TO_COUNTRY[normKey(placeAddr.cityName)]) {
+    // Disambiguate city-less luxury names ("The Connaught" London vs Wolverhampton)
+    score += 0.02;
+  }
+  if (parsed.countryCode && placeAddr.countryCode && parsed.countryCode === placeAddr.countryCode) {
+    score += 0.02;
+  }
+  // Brand + missing-location guard ("Four Seasons Hotel Nicolosi" ↛ "Four Seasons Hotel" in Toronto!)
+  if (hasMissingBrandLocation(parsed.hotelName, dn, placeAddr.cityName || place.formattedAddress || '')) {
+    score -= 0.40;
+  }
+  // Missing-chain-brand guard: don't let "Loews Romantic Retreats" match "Romantic Rural Retreats"
+  // or "Mandarin Oriental Residences" match "Hilton West Palm Beach" in Google Places!
+  const wToks = nameTokens(parsed.hotelName);
+  const pTokSet = new Set(nameTokens(dn));
+  const wBrands = wToks.filter((t) => CHAIN_BRAND_TOKENS.has(t));
+  if (wBrands.length && !wBrands.some((b) => pTokSet.has(b))) {
+    const pHasOtherBrand = [...pTokSet].some((t) => CHAIN_BRAND_TOKENS.has(t));
+    if (pHasOtherBrand || !parsed.cityName) score -= 0.35;
+  }
+  return score;
 }
 
 const METROS = [
@@ -1198,11 +1464,29 @@ const METROS = [
   ['london', 'city of london', 'westminster', 'camden', 'kensington', 'southwark', 'greater london'],
   ['paris', 'ile de france'],
   ['cancun', 'puerto morelos', 'playa del carmen', 'riviera maya', 'punta sam', 'zona hotelera'],
+  ['mexico city', 'polanco', 'reforma', 'roma', 'condesa'],
   ['los angeles', 'hollywood', 'west hollywood', 'beverly hills', 'santa monica'],
   ['honolulu', 'waikiki'],
   ['tokyo', 'minato', 'shinjuku', 'chuo', 'chiyoda', 'shibuya'],
-  ['chicago', 'rosemont'],
-  ['seattle', 'seatac', 'tukwila']
+  ['chicago', 'rosemont', 'bolingbrook', 'schaumburg', 'oak brook', 'skokie', 'evanston', 'naperville', 'lombard'],
+  ['dallas', 'irving', 'las colinas', 'plano', 'frisco', 'grapevine', 'arlington', 'addison'],
+  ['baltimore', 'linthicum', 'linthicum heights', 'hanover', 'towson'],
+  ['washington', 'arlington', 'alexandria', 'bethesda', 'silver spring', 'national harbor'],
+  ['boston', 'cambridge', 'somerville', 'brookline', 'revere', 'quincy', 'waltham'],
+  ['san francisco', 'south san francisco', 'burlingame', 'millbrae', 'oakland', 'sausalito'],
+  ['phoenix', 'scottsdale', 'tempe', 'mesa', 'chandler', 'glendale', 'paradise valley'],
+  ['atlanta', 'college park', 'east point', 'decatur', 'sandy springs', 'marietta', 'alpharetta'],
+  ['houston', 'the woodlands', 'sugar land', 'katy', 'humble'],
+  ['denver', 'aurora', 'englewood', 'lakewood', 'westminster', 'lone tree'],
+  ['seattle', 'seatac', 'tukwila'],
+  ['florence', 'fiesole', 'bagno a ripoli', 'scandicci'],
+  ['amalfi', 'amalfi coast', 'ravello', 'positano', 'praiano', 'maiori', 'minori', 'sorrento'],
+  ['phuket', 'panwa beach', 'kamala', 'patong', 'kata', 'karon', 'bang tao', 'mai khao', 'surin', 'rawai', 'cherngtalay', 'wichit'],
+  ['krabi', 'ao nang', 'koh lanta', 'railay', 'klong muang', 'tubkaek'],
+  ['koh samui', 'bophut', 'chaweng', 'lamai', 'choeng mon', 'maenam'],
+  ['bali', 'legian', 'kuta', 'seminyak', 'ubud', 'nusa dua', 'jimbaran', 'sanur', 'canggu', 'uluwatu'],
+  ['penang', 'batu ferringhi', 'george town', 'georgetown'],
+  ['sharm el sheikh', 'nabq bay', 'naama bay', 'sharks bay', 'hadaba']
 ];
 function sameMetro(a, b) {
   const x = normKey(a); const y = normKey(b);
@@ -1220,8 +1504,28 @@ function cityCompatible(a, b) {
   return xt.some((t) => t.length >= 4 && !weak.has(t) && yt.includes(t));
 }
 
+const CHAIN_BRAND_TOKENS = new Set([
+  'delta', 'marriott', 'hilton', 'hyatt', 'sheraton', 'westin', 'courtyard', 'doubletree',
+  'hampton', 'holiday', 'crowne', 'intercontinental', 'radisson', 'novotel', 'mercure', 'ibis',
+  'sofitel', 'fairmont', 'ritz', 'waldorf', 'conrad', 'kempinski', 'accor', 'wyndham',
+  'comfort', 'quality', 'ramada', 'omni', 'loews', 'kimpton', 'andaz', 'moxy', 'aloft',
+  'scandic', 'nh', 'melia', 'barcelo', 'riu', 'iberostar', 'pullman', 'shangri', 'peninsula',
+  'langham', 'rosewood', 'belmond', 'aman', 'sonesta', 'citizenm', 'yotel', 'hoxton',
+  'fairfield', 'days', 'baymont', 'hawthorn', 'wingate', 'microtel', 'travelodge', 'econo',
+  'rodeway', 'sleep', 'clarion', 'cambria', 'home2', 'homewood', 'springhill', 'towneplace',
+  'candlewood', 'staybridge', 'indigo', 'voco', 'mgallery', 'swissotel', 'movenpick', 'mandarin'
+]);
+
+const PRIVATE_RENTAL_WANTED_RE = /\b(\d+\s*-?\s*bed|bedroom|flat|condo|studio|penthouse|loft|\d+br\b|bdr|apartment|apt|home|house|villa|next\s+to)\b/i;
+const PRIVATE_RENTAL_CAND_RE = /\b(\d+\s*-?\s*bed(?:room)?s?\s+(?:flat|apt|apartment|condo|home|house|villa|suite)|\d+br\b|flat\s+in\b|apartment\s+(?:in|at|near|next\s+to)\b|condo\s+(?:in|at)\b|private\s+room\s+in\b|studio\s+(?:in|at|near)\b|next\s+to\b)/i;
+
 export function pickBest(rows, parsed) {
   let best = null;
+  const wantedNorm = normKey(parsed.hotelName);
+  const wantedToks = nameTokens(parsed.hotelName);
+  const wantedTokSet = new Set(wantedToks);
+  const wantedBrands = wantedToks.filter((t) => CHAIN_BRAND_TOKENS.has(t));
+  const wantedIsRental = PRIVATE_RENTAL_WANTED_RE.test(parsed.hotelName || '');
   for (const row of rows || []) {
     if (!row || !row.name) continue;
     // The URL's own country/city is a hard filter when we have it.
@@ -1229,39 +1533,65 @@ export function pickBest(rows, parsed) {
     if (parsed.urlCountry && rowCc && rowCc !== parsed.urlCountry) continue;
     // Single-token / weak wanted names must not accept a same-token hotel in
     // another city ("The Best" TR ↛ "Eindhovenseweg Best" NL; "Kensington" FR ↛ London).
+    const cityInRowName = Boolean(parsed.urlCity && normKey(row.name).includes(normKey(parsed.urlCity)));
     if (parsed.urlCountry && isWeakHotelStub(parsed.hotelName) && row.city && parsed.urlCity
-        && !cityCompatible(row.city, parsed.urlCity) && !sameMetro(row.city, parsed.urlCity)) continue;
+        && !cityInRowName && !cityCompatible(row.city, parsed.urlCity) && !sameMetro(row.city, parsed.urlCity)) continue;
     if (parsed.urlCountry && isWeakHotelStub(parsed.hotelName) && !parsed.urlCity && rowCc && rowCc !== parsed.urlCountry) continue;
-    const cityOff = parsed.urlCity && row.city && !cityCompatible(row.city, parsed.urlCity) && !sameMetro(row.city, parsed.urlCity)
+    // Suburb/airport/resort municipalities ("Irving" for "The Ritz-Carlton Dallas", "Linthicum Heights"
+    // for "Embassy Suites Baltimore", "Fiesole" for "Villa San Michele Florence", "Panwa Beach" for "Pullman Phuket")
+    // are NOT cityOff when the hotel's own name explicitly contains the URL city!
+    const cityOff = parsed.urlCity && row.city && !cityInRowName
+      && !cityCompatible(row.city, parsed.urlCity) && !sameMetro(row.city, parsed.urlCity)
       && normKey(row.city).slice(0, 4) !== normKey(parsed.urlCity).slice(0, 4);
     let score = identityScore(row.name, parsed.hotelName, parsed.cityName);
     // "Hotel Renew" for "Hotel Renew Waikiki Beach": every candidate word is in
     // the wanted name, one of them distinctive, and the city agrees.
-    if (score < 0.75 && row.city && parsed.cityName && cityCompatible(row.city, parsed.cityName)) {
+    if (score < 0.75 && row.city && parsed.cityName && (cityInRowName || cityCompatible(row.city, parsed.cityName) || sameMetro(row.city, parsed.cityName))) {
       const cw = nameTokens(row.name);
       const ww = new Set(nameTokens(parsed.hotelName));
       const weak = new Set(['south', 'north', 'east', 'west', 'city', 'new', 'old', 'park', 'inn', 'suites', 'resort', 'beach']);
       if (cw.length && cw.every((t) => ww.has(t)) && cw.some((t) => t.length >= 5 && !GENERIC_TOKENS.has(t) && !weak.has(t))) score = 0.75;
       // Long noisy slugs: candidate matches the leading wanted words
-      // ("The Strat Hotel Casino Skypod Bw Premier…" → "The STRAT Hotel, Casino & Tower").
       const wl = nameTokens(parsed.hotelName);
       let lead = 0;
       while (lead < wl.length && cw.includes(wl[lead])) lead += 1;
       const leadDistinct = wl.slice(0, lead).some((t) => t.length >= 4 && !GENERIC_TOKENS.has(t) && !weak.has(t));
       if (score < 0.75 && lead >= 2 && leadDistinct && lead / cw.length >= 0.6) score = 0.75;
     }
+    // Reject private flat/apartment listings when a hotel is requested
+    // ("2-Bed Flat in Four Seasons hotel Sharm El Sheikh" ↛ "Four Seasons Hotel Sharm El Sheikh").
+    if (!wantedIsRental && PRIVATE_RENTAL_CAND_RE.test(row.name)) {
+      score -= 0.40;
+    }
+    // Brand + missing-location guard ("Four Seasons Hotel Nicolosi" ↛ "Four Seasons Hotel Toronto",
+    // "Home2 Suites Bolingbrook Chicago" ↛ "Home2 Suites Chicago McCormick Place").
+    if (score >= 0.50 && hasMissingBrandLocation(parsed.hotelName, row.name, row.city)) {
+      score -= 0.35;
+    }
+    // Conflicting chain brand guard:
+    //  1) Candidate introduces a different chain brand while missing a distinctive wanted token
+    //     ("LUMA Hotel Times Square" ↛ "Delta Hotels New York Times Square")
+    //  2) Wanted explicitly names a chain brand ("Days Inn Dayton North") that is MISSING from
+    //     candidate while candidate has a DIFFERENT chain brand ("Fairfield Inn Dayton North").
+    if (score >= 0.55 && wantedToks.length >= 2) {
+      const candToks = nameTokens(row.name);
+      const candSet = new Set(candToks);
+      const missingDistinct = wantedToks.some((t) => t.length >= 4 && !GENERIC_TOKENS.has(t) && !candSet.has(t)
+        && !candToks.some((x) => x.length >= 4 && (x.startsWith(t) || t.startsWith(x))));
+      const missingWantedBrand = wantedBrands.length > 0 && !wantedBrands.some((b) => candSet.has(b));
+      const extraChainBrand = candToks.some((t) => CHAIN_BRAND_TOKENS.has(t) && !wantedTokSet.has(t) && !wantedBrands.includes(t));
+      if ((missingDistinct || missingWantedBrand) && extraChainBrand) {
+        score -= 0.30;
+      }
+    }
     // Exact match on the original slug text ("Hilton Chicago") beats a looser
     // brand match once the city was split off the name.
     if (parsed.queryHint && normKey(row.name).replace(/ /g, '') === normKey(parsed.queryHint).replace(/ /g, '')) score += 0.05;
     if (parsed.cityName && row.city && normKey(row.city) === normKey(parsed.cityName)) score += 0.03;
-    else if (parsed.cityName && row.city && !cityCompatible(row.city, parsed.cityName)) {
-      // The city is spelled out in the hotel's own name ("Margaritaville Resort
-      // Orlando"): a same-brand property in another city is not it.
-      // Also when the candidate's own name ends in that other city
-      // ("Margaritaville Resort Gatlinburg" for an Orlando link).
+    else if (parsed.cityName && row.city && !cityInRowName && !cityCompatible(row.city, parsed.cityName) && !sameMetro(row.city, parsed.cityName)) {
       const ct = normKey(row.name).split(' ');
       const tail = [ct.slice(-2).join(' '), ct[ct.length - 1]].find((x) => x && x.length >= 4 && isKnownCity(x));
-      const named = normKey(parsed.hotelName).includes(normKey(parsed.cityName)) || (tail && !cityCompatible(tail, parsed.cityName))
+      const named = wantedNorm.includes(normKey(parsed.cityName)) || (tail && !cityCompatible(tail, parsed.cityName))
         || (normKey(row.city).length >= 4 && normKey(row.name).includes(normKey(row.city)));
       score -= named ? 0.25 : (score >= 0.95 ? 0.1 : 0.2);
     }
@@ -1272,20 +1602,24 @@ export function pickBest(rows, parsed) {
   return best;
 }
 
-async function resolveLiteHotel(parsed) {
-  const apiKey = process.env.LITEAPI_KEY;
-  if (!apiKey || !parsed.hotelName) return null;
-  const names = nameQueryVariants(parsed).slice(0, 14);
+export async function resolveLiteHotel(parsed, opts = {}) {
+  const apiKey = opts.apiKey || process.env.LITEAPI_KEY;
+  if (!apiKey || !parsed || !parsed.hotelName || parsed.matchType === 'destination') return null;
+
+  const baseUrl = getLiteApiBase(opts.baseUrl);
+  const fetchImpl = opts.fetchImpl || globalThis.fetch;
+
+  const names = nameQueryVariants(parsed).slice(0, 10);
   let cc = parsed.countryCode;
   // No country: look for a known city phrase anywhere in the name
   // (priceline …/holiday-inn-new-york-city-times-square.ssp).
   if (!cc || !parsed.cityName) {
     const toks = normKey(parsed.hotelName).split(' ');
     outer: for (let n = 3; n >= 1; n -= 1) {
-      for (let i = 0; i + n <= toks.length; i += 1) {
+      for (let i = toks.length - n; i >= 0; i -= 1) {
         const phrase = toks.slice(i, i + n).join(' ');
-        if (phrase.length >= 4 && (CITY_TO_COUNTRY[phrase] || WORLD_CITIES[phrase])) {
-          const pc = CITY_TO_COUNTRY[phrase] || WORLD_CITIES[phrase];
+        if (phrase.length >= 4 && !NOT_A_CITY.has(phrase) && CITY_TO_COUNTRY[phrase]) {
+          const pc = CITY_TO_COUNTRY[phrase];
           if (cc && pc !== cc) continue;
           cc = pc;
           if (!parsed.cityName) parsed = { ...parsed, cityName: titleCase(phrase) };
@@ -1294,38 +1628,177 @@ async function resolveLiteHotel(parsed) {
       }
     }
   }
+
   let best = null;
-  const consider = (rows) => {
-    const b = pickBest(rows, parsed);
-    if (b && (!best || b.score > best.score)) best = b;
+  const consider = (rows, matchTarget = parsed, viaPlace = false, fromSweep = false) => {
+    const b = pickBest(rows, matchTarget);
+    if (b && (!best || b.score > best.score)) {
+      best = {
+        ...b,
+        viaPlace: viaPlace || Boolean(best && best.viaPlace && b.row === best.row),
+        fromSweep
+      };
+    }
   };
-  const plans = [];
+
+  // --- TIER 1: Fast exact /data/hotels (max 4 high-signal calls) ---
+  // Resolves ~85% of OTA URLs in 1 round-trip without triggering rate limits.
+  const fastPlans = [];
   if (cc) {
-    for (const n of names) {
-      plans.push([n, cc, '']);
-      if (parsed.cityName) plans.push([n, cc, parsed.cityName]);
+    if (parsed.cityName) fastPlans.push([names[0], cc, parsed.cityName]);
+    fastPlans.push([names[0], cc, '']);
+    if (names[1] && names[1] !== names[0]) fastPlans.push([names[1], cc, '']);
+    if (names[2] && names[2] !== names[0] && fastPlans.length < 4) fastPlans.push([names[2], cc, '']);
+  }
+  if (fastPlans.length) {
+    const results = await Promise.all(
+      fastPlans.map(([n, c, city]) => lookupLite(apiKey, n, c, city, baseUrl, fetchImpl))
+    );
+    results.forEach((rows) => consider(rows, parsed, false, false));
+  }
+
+  // --- TIER 2: Google Places bridge (/data/places → /data/hotels?placeId=...) ---
+  // Only 2 API calls — resolves boutique domains, accents, brand nicknames, and unknown countries!
+  if (!best || best.score < 0.85 || !cc) {
+    // Only append countryWord when URL had a strong explicit country (never bias Google Places
+    // with a soft city-table guess like "Naples Italy" for "Best Western Naples Inn & Suites" in FL!).
+    const countryWord = (parsed.urlCountry && CODE_TO_COUNTRY_NAME[parsed.urlCountry]) || '';
+    const qParts = [parsed.hotelName];
+    if (parsed.cityName && !normKey(parsed.hotelName).includes(normKey(parsed.cityName))) {
+      qParts.push(parsed.cityName);
+    }
+    if (countryWord && !normKey(qParts.join(' ')).includes(normKey(countryWord))) {
+      qParts.push(countryWord);
+    }
+    const primaryQuery = qParts.join(' ').trim();
+    const placeJobs = [{ q: primaryQuery, fromDomain: false }];
+    if (parsed.source === 'boutique' && parsed.sourceDomain && normKey(parsed.sourceDomain) !== normKey(primaryQuery)) {
+      placeJobs.push({ q: parsed.sourceDomain, fromDomain: true });
+    }
+
+    const placeLists = await Promise.all(
+      placeJobs.map((j) => lookupLitePlaces(apiKey, j.q, baseUrl, fetchImpl).then((list) => ({ list, fromDomain: j.fromDomain })))
+    );
+
+    const scoredPlaces = [];
+    const seenPlaceIds = new Set();
+    const collectPlaces = (list, fromDomain) => {
+      for (const place of list || []) {
+        if (!place || !place.placeId || seenPlaceIds.has(place.placeId)) continue;
+        if (!isLodgingPlace(place, parsed)) continue;
+        const addr = parsePlaceAddress(place.formattedAddress);
+        // Hard country guard against URL country
+        if (parsed.urlCountry && addr.countryCode && addr.countryCode !== parsed.urlCountry) continue;
+        const pScore = scorePlaceMatch(place, parsed, addr, fromDomain);
+        const minPlaceScore = fromDomain ? 0.5 : 0.55;
+        if (pScore < minPlaceScore) continue;
+        seenPlaceIds.add(place.placeId);
+        scoredPlaces.push({ place, addr, score: pScore });
+      }
+    };
+    for (const r of placeLists) collectPlaces(r.list, r.fromDomain);
+
+    if (!scoredPlaces.length && !/\b(?:hotel|resort|inn|suites|hostel|motel|lodge|palace)\b/i.test(parsed.hotelName)) {
+      const hotelList = await lookupLitePlaces(apiKey, primaryQuery + ' hotel', baseUrl, fetchImpl);
+      collectPlaces(hotelList, false);
+    }
+    if (!scoredPlaces.length && parsed.source === 'boutique' && parsed.rawDomainLabel && normKey(parsed.rawDomainLabel) !== normKey(parsed.hotelName)) {
+      const domHotelList = await lookupLitePlaces(apiKey, parsed.rawDomainLabel + ' hotel', baseUrl, fetchImpl);
+      collectPlaces(domHotelList, true);
+    }
+
+    scoredPlaces.sort((a, b) => b.score - a.score);
+
+    for (const candidate of scoredPlaces.slice(0, 2)) {
+      if (best && best.score >= 0.92) break;
+      const { place, addr, score: pScore } = candidate;
+      const resolvedCity = parsed.cityName || addr.cityName || '';
+      const resolvedCc = parsed.countryCode || addr.countryCode || '';
+      const placeParsed = {
+        ...parsed,
+        hotelName: place.displayName,
+        cityName: addr.cityName || parsed.cityName || '',
+        countryCode: addr.countryCode || parsed.countryCode || '',
+        urlCountry: parsed.urlCountry || '',
+        urlCity: parsed.urlCity || '',
+        queryHint: place.displayName
+      };
+
+      const rows = await lookupLiteByPlaceId(apiKey, place.placeId, baseUrl, fetchImpl);
+      if (rows.length) {
+        consider(rows, { ...parsed, cityName: resolvedCity, countryCode: resolvedCc }, true, false);
+        if (pScore >= 0.65) {
+          const pBest = pickBest(rows, placeParsed);
+          if (pBest && pBest.score >= 0.72) {
+            const bonus = pBest.row === rows[0] ? 0.04 : 0;
+            const boosted = Math.min(1.05, pBest.score + bonus);
+            if (!best || boosted > best.score) {
+              best = { row: pBest.row, score: boosted, viaPlace: true, fromSweep: false };
+            }
+          }
+        }
+      }
+
+      // Fallback inside Tier 2: if placeId index missed, look up canonical Google displayName
+      if ((!best || best.score < 0.82) && pScore >= 0.65) {
+        const canonicalCc = addr.countryCode || cc || '';
+        if (canonicalCc) {
+          const byNameRows = await lookupLite(apiKey, place.displayName, canonicalCc, addr.cityName || '', baseUrl, fetchImpl);
+          if (byNameRows.length) {
+            const pBest = pickBest(byNameRows, placeParsed);
+            if (pBest && pBest.score >= 0.75 && (!best || pBest.score > best.score)) {
+              best = { row: pBest.row, score: pBest.score, viaPlace: true, fromSweep: false };
+            }
+          }
+        }
+      }
     }
   }
-  // Round 1: country-scoped variants in parallel.
-  if (plans.length) {
-    for (let i = 0; i < plans.length && (!best || best.score < 0.95); i += 8) {
-      const results = await Promise.all(plans.slice(i, i + 8).map(([n, c, city]) => lookupLite(apiKey, n, c, city)));
-      results.forEach(consider);
+
+  // --- TIER 2.5: Extended nameQueryVariants (small batch, only if Tier 1 + 2 missed) ---
+  if (cc && (!best || best.score < 0.82) && names.length > 3) {
+    const extraNames = names.slice(3, 9);
+    const results = await Promise.all(
+      extraNames.map((n) => lookupLite(apiKey, n, cc, '', baseUrl, fetchImpl))
+    );
+    results.forEach((rows) => consider(rows, parsed, false, false));
+  }
+
+  // --- TIER 3: Compact unknown-country sweep (only when country unknown & Places missed) ---
+  if ((!best || best.score < 0.85) && !cc && !parsed.urlCountry) {
+    const results = await Promise.all(
+      FALLBACK_COUNTRIES.map((c) => lookupLite(apiKey, names[0], c, '', baseUrl, fetchImpl))
+    );
+    results.forEach((rows) => consider(rows, parsed, false, true));
+    // If a long 4+ word slug missed due to punctuation/hyphenation (e.g. "Ritz Carlton" vs "Ritz-Carlton"),
+    // try the leading 3-word prefix or hyphenated brand variant once across FALLBACK_COUNTRIES.
+    if (!best && names[0].split(' ').length >= 4) {
+      const alt = names.find((n) => n !== names[0] && (n.includes('-') || n.split(' ').length === 3));
+      if (alt) {
+        const altResults = await Promise.all(
+          FALLBACK_COUNTRIES.map((c) => lookupLite(apiKey, alt, c, '', baseUrl, fetchImpl))
+        );
+        altResults.forEach((rows) => consider(rows, parsed, false, true));
+      }
     }
   }
-  // Round 2: unknown/wrong country — sweep common countries in parallel.
-  if (!best || best.score < 0.8) {
-    const sweep = FALLBACK_COUNTRIES.filter((c) => c !== cc);
-    const sweepNames = names.slice(0, 1).concat(names.filter((n) => n !== names[0] && !/\s/.test(n)).slice(-1));
-    const jobs = [];
-    for (const c of sweep) for (const n of sweepNames) jobs.push([n, c]);
-    for (let i = 0; i < jobs.length && (!best || best.score < 0.8); i += 8) {
-      const results = await Promise.all(jobs.slice(i, i + 8).map(([n, c]) => lookupLite(apiKey, n, c, '')));
-      results.forEach(consider);
-    }
+
+  // Blind unknown-country sweeps (Tier 3 without a city or Google Place) require a near-exact match
+  // so generic 2-word names ("Des Bains") never match unrelated hotels in random countries.
+  let acceptThreshold = (parsed.cityName || (best && best.viaPlace)) ? 0.7 : 0.85;
+  if (best && best.fromSweep && !parsed.cityName && !best.viaPlace) {
+    acceptThreshold = nameTokens(parsed.hotelName).length <= 2 ? 0.96 : 0.9;
   }
-  // Without any known city, a same-name hotel elsewhere is too easy to pick.
-  if (!best || best.score < (parsed.cityName ? 0.7 : 0.85)) return null;
+  if (!best || best.score < acceptThreshold) return null;
   const row = best.row;
-  return { id: row.id || '', name: row.name, city: row.city || parsed.cityName, country: (row.country || parsed.countryCode || '').toUpperCase(), score: best.score };
+  return {
+    id: row.id || '',
+    name: row.name,
+    city: row.city || parsed.cityName,
+    country: (row.country || parsed.countryCode || '').toUpperCase(),
+    score: best.score,
+    photo: row.main_photo || row.thumbnail || '',
+    stars: row.stars != null && Number.isFinite(Number(row.stars)) ? Number(row.stars) : null,
+    rating: row.rating != null && Number.isFinite(Number(row.rating)) ? Number(row.rating) : null
+  };
 }

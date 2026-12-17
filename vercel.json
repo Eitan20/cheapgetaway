@@ -62,6 +62,46 @@
       "destination": "/import.html"
     },
     {
+      "source": "/https%3A:wrapped(.*)",
+      "destination": "/import.html"
+    },
+    {
+      "source": "/https%3a:wrapped(.*)",
+      "destination": "/import.html"
+    },
+    {
+      "source": "/http%3A:wrapped(.*)",
+      "destination": "/import.html"
+    },
+    {
+      "source": "/http%3a:wrapped(.*)",
+      "destination": "/import.html"
+    },
+    {
+      "source": "/HTTPS\\://:wrapped(.*)",
+      "destination": "/import.html"
+    },
+    {
+      "source": "/HTTPS\\:/:wrapped(.*)",
+      "destination": "/import.html"
+    },
+    {
+      "source": "/HTTP\\://:wrapped(.*)",
+      "destination": "/import.html"
+    },
+    {
+      "source": "/HTTP\\:/:wrapped(.*)",
+      "destination": "/import.html"
+    },
+    {
+      "source": "/HTTPS%3A:wrapped(.*)",
+      "destination": "/import.html"
+    },
+    {
+      "source": "/HTTP%3A:wrapped(.*)",
+      "destination": "/import.html"
+    },
+    {
       "source": "/expedia.com/:path*",
       "destination": "/import.html"
     },
@@ -142,43 +182,191 @@
       "destination": "/import.html"
     },
     {
-      "source": "/:sub([a-z0-9-]+).expedia.:tld([a-z.]+)/:path*",
+      "source": "/((?:[a-zA-Z0-9-]+\\.)*expedia\\.[a-zA-Z]{2,}(?:\\.[a-zA-Z]{2,})*)(/.*)?",
       "destination": "/import.html"
     },
     {
-      "source": "/:sub([a-z0-9-]+).hotels.:tld([a-z.]+)/:path*",
+      "source": "/((?:[a-zA-Z0-9-]+\\.)*hotels\\.[a-zA-Z]{2,}(?:\\.[a-zA-Z]{2,})*)(/.*)?",
       "destination": "/import.html"
     },
     {
-      "source": "/:sub([a-z0-9-]+).booking.:tld([a-z.]+)/:path*",
+      "source": "/((?:[a-zA-Z0-9-]+\\.)*hoteles\\.[a-zA-Z]{2,}(?:\\.[a-zA-Z]{2,})*)(/.*)?",
       "destination": "/import.html"
     },
     {
-      "source": "/:sub([a-z0-9-]+).kayak.:tld([a-z.]+)/:path*",
+      "source": "/((?:[a-zA-Z0-9-]+\\.)*booking\\.[a-zA-Z]{2,}(?:\\.[a-zA-Z]{2,})*)(/.*)?",
       "destination": "/import.html"
     },
     {
-      "source": "/:sub([a-z0-9-]+).priceline.:tld([a-z.]+)/:path*",
+      "source": "/((?:[a-zA-Z0-9-]+\\.)*kayak\\.[a-zA-Z]{2,}(?:\\.[a-zA-Z]{2,})*)(/.*)?",
       "destination": "/import.html"
     },
     {
-      "source": "/:sub([a-z0-9-]+).agoda.:tld([a-z.]+)/:path*",
+      "source": "/((?:[a-zA-Z0-9-]+\\.)*priceline\\.[a-zA-Z]{2,}(?:\\.[a-zA-Z]{2,})*)(/.*)?",
       "destination": "/import.html"
     },
     {
-      "source": "/:sub([a-z0-9-]+).tripadvisor.:tld([a-z.]+)/:path*",
+      "source": "/((?:[a-zA-Z0-9-]+\\.)*agoda\\.[a-zA-Z]{2,}(?:\\.[a-zA-Z]{2,})*)(/.*)?",
       "destination": "/import.html"
     },
     {
-      "source": "/:sub([a-z0-9-]+).orbitz.:tld([a-z.]+)/:path*",
+      "source": "/((?:[a-zA-Z0-9-]+\\.)*tripadvisor\\.[a-zA-Z]{2,}(?:\\.[a-zA-Z]{2,})*)(/.*)?",
       "destination": "/import.html"
     },
     {
-      "source": "/:sub([a-z0-9-]+).travelocity.:tld([a-z.]+)/:path*",
+      "source": "/((?:[a-zA-Z0-9-]+\\.)*orbitz\\.[a-zA-Z]{2,}(?:\\.[a-zA-Z]{2,})*)(/.*)?",
       "destination": "/import.html"
     },
     {
-      "source": "/:sub([a-z0-9-]+).google.:tld([a-z.]+)/:path*",
+      "source": "/((?:[a-zA-Z0-9-]+\\.)*travelocity\\.[a-zA-Z]{2,}(?:\\.[a-zA-Z]{2,})*)(/.*)?",
+      "destination": "/import.html"
+    },
+    {
+      "source": "/((?:[a-zA-Z0-9-]+\\.)*cheaptickets\\.[a-zA-Z]{2,}(?:\\.[a-zA-Z]{2,})*)(/.*)?",
+      "destination": "/import.html"
+    },
+    {
+      "source": "/((?:[a-zA-Z0-9-]+\\.)*google\\.[a-zA-Z]{2,}(?:\\.[a-zA-Z]{2,})*)(/.*)?",
+      "destination": "/import.html"
+    },
+    {
+      "source": "/((?:[a-zA-Z0-9-]+\\.)*trip\\.[a-zA-Z]{2,}(?:\\.[a-zA-Z]{2,})*)(/.*)?",
+      "destination": "/import.html"
+    },
+    {
+      "source": "/((?:[a-zA-Z0-9-]+\\.)*trivago\\.[a-zA-Z]{2,}(?:\\.[a-zA-Z]{2,})*)(/.*)?",
+      "destination": "/import.html"
+    },
+    {
+      "source": "/((?:[a-zA-Z0-9-]+\\.)*skyscanner\\.[a-zA-Z]{2,}(?:\\.[a-zA-Z]{2,})*)(/.*)?",
+      "destination": "/import.html"
+    },
+    {
+      "source": "/((?:[a-zA-Z0-9-]+\\.)*momondo\\.[a-zA-Z]{2,}(?:\\.[a-zA-Z]{2,})*)(/.*)?",
+      "destination": "/import.html"
+    },
+    {
+      "source": "/((?:[a-zA-Z0-9-]+\\.)*hotwire\\.[a-zA-Z]{2,}(?:\\.[a-zA-Z]{2,})*)(/.*)?",
+      "destination": "/import.html"
+    },
+    {
+      "source": "/((?:[a-zA-Z0-9-]+\\.)*hotelscombined\\.[a-zA-Z]{2,}(?:\\.[a-zA-Z]{2,})*)(/.*)?",
+      "destination": "/import.html"
+    },
+    {
+      "source": "/((?:[a-zA-Z0-9-]+\\.)*hostelworld\\.[a-zA-Z]{2,}(?:\\.[a-zA-Z]{2,})*)(/.*)?",
+      "destination": "/import.html"
+    },
+    {
+      "source": "/((?:[a-zA-Z0-9-]+\\.)*vio\\.[a-zA-Z]{2,}(?:\\.[a-zA-Z]{2,})*)(/.*)?",
+      "destination": "/import.html"
+    },
+    {
+      "source": "/((?:[a-zA-Z0-9-]+\\.)*super\\.[a-zA-Z]{2,}(?:\\.[a-zA-Z]{2,})*)(/.*)?",
+      "destination": "/import.html"
+    },
+    {
+      "source": "/((?:[a-zA-Z0-9-]+\\.)*lastminute\\.[a-zA-Z]{2,}(?:\\.[a-zA-Z]{2,})*)(/.*)?",
+      "destination": "/import.html"
+    },
+    {
+      "source": "/((?:[a-zA-Z0-9-]+\\.)*ebookers\\.[a-zA-Z]{2,}(?:\\.[a-zA-Z]{2,})*)(/.*)?",
+      "destination": "/import.html"
+    },
+    {
+      "source": "/((?:[a-zA-Z0-9-]+\\.)*wotif\\.[a-zA-Z]{2,}(?:\\.[a-zA-Z]{2,})*)(/.*)?",
+      "destination": "/import.html"
+    },
+    {
+      "source": "/((?:[a-zA-Z0-9-]+\\.)*marriott\\.[a-zA-Z]{2,}(?:\\.[a-zA-Z]{2,})*)(/.*)?",
+      "destination": "/import.html"
+    },
+    {
+      "source": "/((?:[a-zA-Z0-9-]+\\.)*hilton\\.[a-zA-Z]{2,}(?:\\.[a-zA-Z]{2,})*)(/.*)?",
+      "destination": "/import.html"
+    },
+    {
+      "source": "/((?:[a-zA-Z0-9-]+\\.)*hyatt\\.[a-zA-Z]{2,}(?:\\.[a-zA-Z]{2,})*)(/.*)?",
+      "destination": "/import.html"
+    },
+    {
+      "source": "/((?:[a-zA-Z0-9-]+\\.)*ihg\\.[a-zA-Z]{2,}(?:\\.[a-zA-Z]{2,})*)(/.*)?",
+      "destination": "/import.html"
+    },
+    {
+      "source": "/((?:[a-zA-Z0-9-]+\\.)*accor\\.[a-zA-Z]{2,}(?:\\.[a-zA-Z]{2,})*)(/.*)?",
+      "destination": "/import.html"
+    },
+    {
+      "source": "/((?:[a-zA-Z0-9-]+\\.)*fourseasons\\.[a-zA-Z]{2,}(?:\\.[a-zA-Z]{2,})*)(/.*)?",
+      "destination": "/import.html"
+    },
+    {
+      "source": "/((?:[a-zA-Z0-9-]+\\.)*ritzcarlton\\.[a-zA-Z]{2,}(?:\\.[a-zA-Z]{2,})*)(/.*)?",
+      "destination": "/import.html"
+    },
+    {
+      "source": "/((?:[a-zA-Z0-9-]+\\.)*wyndhamhotels\\.[a-zA-Z]{2,}(?:\\.[a-zA-Z]{2,})*)(/.*)?",
+      "destination": "/import.html"
+    },
+    {
+      "source": "/((?:[a-zA-Z0-9-]+\\.)*choicehotels\\.[a-zA-Z]{2,}(?:\\.[a-zA-Z]{2,})*)(/.*)?",
+      "destination": "/import.html"
+    },
+    {
+      "source": "/((?:[a-zA-Z0-9-]+\\.)*bestwestern\\.[a-zA-Z]{2,}(?:\\.[a-zA-Z]{2,})*)(/.*)?",
+      "destination": "/import.html"
+    },
+    {
+      "source": "/((?:[a-zA-Z0-9-]+\\.)*radissonhotels\\.[a-zA-Z]{2,}(?:\\.[a-zA-Z]{2,})*)(/.*)?",
+      "destination": "/import.html"
+    },
+    {
+      "source": "/((?:[a-zA-Z0-9-]+\\.)*melia\\.[a-zA-Z]{2,}(?:\\.[a-zA-Z]{2,})*)(/.*)?",
+      "destination": "/import.html"
+    },
+    {
+      "source": "/((?:[a-zA-Z0-9-]+\\.)*nh-hotels\\.[a-zA-Z]{2,}(?:\\.[a-zA-Z]{2,})*)(/.*)?",
+      "destination": "/import.html"
+    },
+    {
+      "source": "/((?:[a-zA-Z0-9-]+\\.)*tablethotels\\.[a-zA-Z]{2,}(?:\\.[a-zA-Z]{2,})*)(/.*)?",
+      "destination": "/import.html"
+    },
+    {
+      "source": "/((?:[a-zA-Z0-9-]+\\.)*mrandmrssmith\\.[a-zA-Z]{2,}(?:\\.[a-zA-Z]{2,})*)(/.*)?",
+      "destination": "/import.html"
+    },
+    {
+      "source": "/((?:[a-zA-Z0-9-]+\\.)*airbnb\\.[a-zA-Z]{2,}(?:\\.[a-zA-Z]{2,})*)(/.*)?",
+      "destination": "/import.html"
+    },
+    {
+      "source": "/((?:[a-zA-Z0-9-]+\\.)*vrbo\\.[a-zA-Z]{2,}(?:\\.[a-zA-Z]{2,})*)(/.*)?",
+      "destination": "/import.html"
+    },
+    {
+      "source": "/((?:[a-zA-Z0-9-]+\\.)*hrs\\.[a-zA-Z]{2,}(?:\\.[a-zA-Z]{2,})*)(/.*)?",
+      "destination": "/import.html"
+    },
+    {
+      "source": "/((?:[a-zA-Z0-9-]+\\.)*klook\\.[a-zA-Z]{2,}(?:\\.[a-zA-Z]{2,})*)(/.*)?",
+      "destination": "/import.html"
+    },
+    {
+      "source": "/((?:[a-zA-Z0-9-]+\\.)*makemytrip\\.[a-zA-Z]{2,}(?:\\.[a-zA-Z]{2,})*)(/.*)?",
+      "destination": "/import.html"
+    },
+    {
+      "source": "/((?:[a-zA-Z0-9-]+\\.)*despegar\\.[a-zA-Z]{2,}(?:\\.[a-zA-Z]{2,})*)(/.*)?",
+      "destination": "/import.html"
+    },
+    {
+      "source": "/((?:[a-zA-Z0-9-]+\\.)*zenhotels\\.[a-zA-Z]{2,}(?:\\.[a-zA-Z]{2,})*)(/.*)?",
+      "destination": "/import.html"
+    },
+    {
+      "source": "/((?!(?:api|assets|_vercel|\\.well-known)(?:/|$)|(?:favicon\\.ico|robots\\.txt|sitemap\\.xml|support\\.js|cg-[a-z0-9-]+\\.js)$|(?:index|search-results|hotel-detail|checkout|booking-confirmed|my-trips|sign-in|import|about|contact|help|privacy|terms|join-the-club|webinar-optin|webinar-optin-creator|registration-confirmed|travorium-landing|404)(?:\\.html)?$).+)",
       "destination": "/import.html"
     }
   ],

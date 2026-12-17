@@ -23,15 +23,15 @@ function sweepSessions(now) {
 
 export function needsScrapeFallback(parsed) {
   if (!parsed) return false;
-  // Success with a usable hotel name → never scrape.
-  if (parsed.ok && String(parsed.hotelName || '').trim()) return false;
-  // Wrong LiteAPI pin after a good name is NOT a miss.
+  // Destination searches and non-hotel domains never need scraping.
+  if (parsed.matchType === 'destination' || parsed.matchType === 'non_hotel') return false;
+  // Success with a usable hotel name → never scrape on initial parse.
   if (parsed.ok && String(parsed.hotelName || '').trim()) return false;
   // Nameless ID / google-entity / no-hotel: scrape may recover the name.
   if (!parsed.ok) {
     const err = parsed.error || '';
     if (err === 'no-hotel-or-destination' || err === 'google-entity') return true;
-    // Keep other hard failures (invalid-url, missing-url) off the scraper.
+    // Keep other hard failures (invalid-url, missing-url, non-hotel-site) off the scraper.
     return false;
   }
   // ok:true but empty hotelName (city-only) — do not scrape; city search is enough.
@@ -45,17 +45,19 @@ export function extractHotelFromCrw(title, markdown, source) {
     if (h1) t = h1[1].trim();
   }
   if (!t) return null;
-  // Bot / challenge pages
-  if (/bot or not|just a moment|attention required|access denied|captcha|verify you are human/i.test(t)) {
+  // Bot / challenge / error pages
+  if (/bot or not|just a moment|attention required|access denied|captcha|verify you are human|404 not found|page not found|forbidden/i.test(t)) {
     return null;
   }
 
   let name = t;
   // Booking.com: "Eteoro Suites, Imerovigli (updated prices 2027)"
   name = name.replace(/\s*\((?:updated\s+)?prices?\s*[^)]*\)\s*$/i, '');
-  name = name.replace(/\s*[-–|]\s*(?:Booking\.com|Hotels\.com|Expedia|Official Site).*$/i, '');
-  name = name.replace(/:\s*Hotel Reviews.*$/i, '');
-  name = name.replace(/\s+-\s+Hotel Reviews.*$/i, '');
+  // Strip common OTA / chain suffixes separated by -, –, —, or |
+  name = name.replace(/\s*[-–—|]\s*(?:Booking\.com|Hotels\.com|Expedia(?:\.[a-z.]+)?|Agoda(?:\.com)?|Trip\.com|Kayak|Priceline|Tripadvisor|Trivago|Skyscanner|Orbitz|Travelocity|CheapTickets|Hotwire|Hostelworld|Vio\.com|Marriott|Hilton|Hyatt|IHG|Accor|Official\s+(?:Site|Website)|Book\s+Direct|Book\s+Now|Best\s+Price\s+Guarantee).*$/i, '');
+  name = name.replace(/:\s*(?:Hotel\s+)?Reviews.*$/i, '');
+  name = name.replace(/\s+-\s+(?:Hotel\s+)?Reviews.*$/i, '');
+  name = name.replace(/\s*[-–—|]\s*(?:Updated\s+20\d{2}\s+)?Prices?\s*&.*$/i, '');
 
   let cityName = '';
   // "Name, City" or "Name, City, Region"
@@ -122,15 +124,15 @@ export async function tryCrwHotelFallback(pageUrl, opts = {}) {
   }
 
   const ctl = new AbortController();
-  const budget = Math.max(200, timeoutMs);
+  const parsedTimeout = Number(timeoutMs);
+  const budget = Number.isFinite(parsedTimeout) && parsedTimeout > 0 ? Math.max(10, parsedTimeout) : CRW_TIMEOUT_MS;
   const started = Date.now();
+  let timer = null;
   const timeoutPromise = new Promise((_, reject) => {
-    const timer = setTimeout(() => {
+    timer = setTimeout(() => {
       ctl.abort();
       reject(new Error('crw-timeout'));
     }, budget);
-    // Attach clearer for callers that race; unref so tests can exit.
-    if (timer && typeof timer.unref === 'function') timer.unref();
   });
   try {
     const fetchPromise = fetchImpl(`${base}/v1/scrape`, {
@@ -143,10 +145,12 @@ export async function tryCrwHotelFallback(pageUrl, opts = {}) {
         url: target,
         formats: ['markdown'],
         // Bound server work to our client budget; CRW may still pick HTTP tier.
-        deadlineMs: Math.max(200, timeoutMs - 50)
+        deadlineMs: Math.max(50, budget - 50)
       }),
       signal: ctl.signal
     });
+    // Prevent unhandled rejection if timeout settles before fetch aborts/rejects.
+    Promise.resolve(fetchPromise).catch(() => {});
     const res = await Promise.race([fetchPromise, timeoutPromise]);
     const json = await res.json().catch(() => ({}));
     if (!res.ok || json.success === false) return null;
@@ -163,6 +167,7 @@ export async function tryCrwHotelFallback(pageUrl, opts = {}) {
   } catch {
     return null; // timeout / network → fast-fail
   } finally {
+    if (timer) clearTimeout(timer);
     inflight = Math.max(0, inflight - 1);
   }
 }

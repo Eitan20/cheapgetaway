@@ -114,3 +114,52 @@ test('tryCrwHotelFallback aborts on timeout without throwing', async () => {
   assert.equal(out, null);
   assert.ok(Date.now() - t0 < 500);
 });
+
+test('needsScrapeFallback skips non-hotel domains and destination searches', () => {
+  const yt = parseHotelUrl('https://www.youtube.com/watch?v=abc123');
+  assert.equal(yt.ok, false);
+  assert.equal(yt.error, 'non-hotel-site');
+  assert.equal(needsScrapeFallback(yt), false);
+
+  const dest = parseHotelUrl('https://www.booking.com/searchresults.html?ss=Paris&checkin=2026-07-01&checkout=2026-07-04');
+  assert.equal(dest.ok, true);
+  assert.equal(dest.matchType, 'destination');
+  assert.equal(needsScrapeFallback(dest), false);
+});
+
+test('extractHotelFromCrw cleans expanded OTA/chain suffixes and rejects 404 pages', () => {
+  const a = extractHotelFromCrw('Park Hyatt Tokyo - Trip.com', '');
+  assert.equal(a.hotelName, 'Park Hyatt Tokyo');
+  const b = extractHotelFromCrw('The Ritz London | Official Website', '');
+  assert.equal(b.hotelName, 'The Ritz London');
+  const c = extractHotelFromCrw('Hotel Adlon Kempinski Berlin - Agoda.com', '');
+  assert.equal(c.hotelName, 'Hotel Adlon Kempinski Berlin');
+  assert.equal(extractHotelFromCrw('404 Not Found', ''), null);
+  assert.equal(extractHotelFromCrw('Access Denied', ''), null);
+});
+
+test('tryCrwHotelFallback releases inflight slot after timeout', async () => {
+  _resetCrwFallbackState();
+  const never = () => new Promise(() => {});
+  const t1 = await tryCrwHotelFallback('https://www.hotels.com/ho10/', {
+    env: { CRW_API_URL: 'https://crw.example', CRW_API_KEY: 'k' },
+    fetchImpl: never,
+    timeoutMs: 40,
+    sessionId: 's-recover-1'
+  });
+  assert.equal(t1, null);
+  const okFetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ success: true, data: { metadata: { title: 'Recovered Hotel, Paris' } } })
+  });
+  const t2 = await tryCrwHotelFallback('https://www.hotels.com/ho11/', {
+    env: { CRW_API_URL: 'https://crw.example', CRW_API_KEY: 'k' },
+    fetchImpl: okFetch,
+    timeoutMs: 200,
+    sessionId: 's-recover-2'
+  });
+  assert.equal(t2.hotelName, 'Recovered Hotel');
+  assert.equal(t2.cityName, 'Paris');
+});
+
