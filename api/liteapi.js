@@ -18,9 +18,248 @@ const LITEAPI_BASE = 'https://api.liteapi.travel/v3.0';
 const LITEAPI_BOOK_BASE = 'https://book.liteapi.travel/v3.0';
 const ALLOWED_METHODS = ['GET', 'POST', 'PUT'];
 
+const RATES_CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
+const RATES_CACHE_MAX_ENTRIES = 400;
+const DEFAULT_RATES_TIMEOUT_SEC = 8;
+const RETRY_RATES_TIMEOUT_SEC = 10;
+const RETRY_BACKOFF_MS = 250;
+
+// In-memory LRU rate cache & in-flight deduplication strictly for POST hotels/rates.
+// NEVER used for prebook, book, bookings, or any other endpoint.
+const ratesCache = new Map();
+const inFlightRates = new Map();
+
+export function _resetRatesCache() {
+  ratesCache.clear();
+  inFlightRates.clear();
+}
+
+export function _getRatesCacheSize() {
+  return ratesCache.size;
+}
+
 // Paths (relative to /v3.0/) that must be sent to the booking host.
 function isBookingPath(path) {
   return /^(rates\/prebook|rates\/book|bookings)/.test(path);
+}
+
+function canonicalizeValue(val) {
+  if (val === null || val === undefined) return undefined;
+  if (Array.isArray(val)) {
+    return val.map(canonicalizeValue);
+  }
+  if (typeof val === 'object') {
+    const out = {};
+    for (const k of Object.keys(val).sort()) {
+      const v = canonicalizeValue(val[k]);
+      if (v !== undefined) out[k] = v;
+    }
+    return out;
+  }
+  return val;
+}
+
+export function _canonicalRatesKey(body, queryString = '') {
+  const src = body && typeof body === 'object' ? body : {};
+  const norm = {};
+
+  if (Array.isArray(src.hotelIds)) {
+    norm.hotelIds = src.hotelIds.map((id) => String(id).trim()).filter(Boolean).sort();
+  }
+  if (src.checkin != null) norm.checkin = String(src.checkin).trim();
+  if (src.checkout != null) norm.checkout = String(src.checkout).trim();
+  if (Array.isArray(src.occupancies)) {
+    norm.occupancies = src.occupancies.map((occ) => {
+      if (!occ || typeof occ !== 'object') return canonicalizeValue(occ);
+      const o = {};
+      for (const k of Object.keys(occ).sort()) {
+        if (k === 'adults') {
+          o.adults = Number(occ.adults) || 0;
+        } else if (k === 'children' && Array.isArray(occ.children)) {
+          if (occ.children.length) o.children = [...occ.children].map(Number).sort((a, b) => a - b);
+        } else {
+          const v = canonicalizeValue(occ[k]);
+          if (v !== undefined) o[k] = v;
+        }
+      }
+      return o;
+    });
+  }
+  if (typeof src.currency === 'string' && src.currency.trim()) {
+    norm.currency = src.currency.trim().toUpperCase();
+  }
+  if (typeof src.guestNationality === 'string' && src.guestNationality.trim()) {
+    norm.guestNationality = src.guestNationality.trim().toUpperCase();
+  }
+  norm.roomMapping = Boolean(src.roomMapping);
+  norm.includeHotelData = Boolean(src.includeHotelData);
+  if (typeof src.aiSearch === 'string' && src.aiSearch.trim()) {
+    norm.aiSearch = src.aiSearch.trim();
+  }
+  if (src.placeId != null && String(src.placeId).trim()) {
+    norm.placeId = String(src.placeId).trim();
+  }
+  if (typeof src.cityName === 'string' && src.cityName.trim()) {
+    norm.cityName = src.cityName.trim();
+  }
+  if (typeof src.countryCode === 'string' && src.countryCode.trim()) {
+    norm.countryCode = src.countryCode.trim().toUpperCase();
+  }
+  if (typeof src.hotelName === 'string' && src.hotelName.trim()) {
+    norm.hotelName = src.hotelName.trim();
+  }
+  if (src.boardType != null && String(src.boardType).trim()) {
+    norm.boardType = String(src.boardType).trim();
+  }
+  if (Array.isArray(src.facilities) && src.facilities.length) {
+    norm.facilities = src.facilities.map(String).sort();
+  }
+  if (Array.isArray(src.hotelTypeIds) && src.hotelTypeIds.length) {
+    norm.hotelTypeIds = src.hotelTypeIds.map(String).sort();
+  }
+  if (src.limit != null) norm.limit = Number(src.limit);
+  if (src.maxRatesPerHotel != null) norm.maxRatesPerHotel = Number(src.maxRatesPerHotel);
+
+  // Preserve any other filter fields except timeout & skipCache so unrelated
+  // requests never collide in cache.
+  const handled = new Set([
+    'hotelIds', 'checkin', 'checkout', 'occupancies', 'currency', 'guestNationality',
+    'roomMapping', 'includeHotelData', 'aiSearch', 'placeId', 'cityName', 'countryCode',
+    'hotelName', 'boardType', 'facilities', 'hotelTypeIds', 'limit', 'maxRatesPerHotel',
+    'timeout', 'skipCache'
+  ]);
+  for (const k of Object.keys(src).sort()) {
+    if (handled.has(k)) continue;
+    const v = canonicalizeValue(src[k]);
+    if (v !== undefined) norm[k] = v;
+  }
+
+  if (queryString) norm._qs = queryString;
+  return JSON.stringify(norm);
+}
+
+function getCachedRates(key, now = Date.now()) {
+  const entry = ratesCache.get(key);
+  if (!entry) return null;
+  if (now - entry.ts >= RATES_CACHE_TTL_MS) {
+    ratesCache.delete(key);
+    return null;
+  }
+  // Refresh LRU order
+  ratesCache.delete(key);
+  ratesCache.set(key, entry);
+  return entry;
+}
+
+function setCachedRates(key, status, text, now = Date.now()) {
+  if (ratesCache.has(key)) ratesCache.delete(key);
+  ratesCache.set(key, { ts: now, status, text });
+  while (ratesCache.size > RATES_CACHE_MAX_ENTRIES) {
+    const oldestKey = ratesCache.keys().next().value;
+    ratesCache.delete(oldestKey);
+  }
+}
+
+function hasValidRates(status, json) {
+  return (
+    status === 200 &&
+    json !== null &&
+    typeof json === 'object' &&
+    Array.isArray(json.data) &&
+    json.data.length > 0 &&
+    json.data.some((h) => h && Array.isArray(h.roomTypes) && h.roomTypes.length > 0)
+  );
+}
+
+function is2001Error(json) {
+  return Boolean(json && json.error && Number(json.error.code) === 2001);
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function tryFetchRatesOnce(upstreamUrl, upstreamHeaders, payloadObj) {
+  try {
+    const upstreamRes = await fetch(upstreamUrl, {
+      method: 'POST',
+      headers: { ...upstreamHeaders, 'content-type': 'application/json' },
+      body: JSON.stringify(payloadObj)
+    });
+    const text = await upstreamRes.text();
+    let json = null;
+    try { json = text ? JSON.parse(text) : null; } catch { json = null; }
+    return { status: upstreamRes.status, text, json, networkError: null };
+  } catch (err) {
+    return { status: 502, text: '', json: null, networkError: err };
+  }
+}
+
+async function executeRatesWithStabilization(upstreamUrl, upstreamHeaders, outgoingBody) {
+  const hasHotelIds = Array.isArray(outgoingBody.hotelIds) && outgoingBody.hotelIds.length > 0;
+  let attempt = await tryFetchRatesOnce(upstreamUrl, upstreamHeaders, outgoingBody);
+
+  if (hasValidRates(attempt.status, attempt.json)) {
+    return { status: attempt.status, text: attempt.text, cacheable: true, cacheHeader: 'MISS', fallbackBody: null };
+  }
+
+  if (hasHotelIds) {
+    const isTransient = Boolean(attempt.networkError) || attempt.status === 429 || (attempt.status >= 500 && attempt.status <= 599);
+
+    if (isTransient) {
+      await sleep(RETRY_BACKOFF_MS);
+      const retryBody = {
+        ...outgoingBody,
+        timeout: Math.max(RETRY_RATES_TIMEOUT_SEC, Number(outgoingBody.timeout) || 0)
+      };
+      const retried = await tryFetchRatesOnce(upstreamUrl, upstreamHeaders, retryBody);
+      if (hasValidRates(retried.status, retried.json)) {
+        return { status: retried.status, text: retried.text, cacheable: true, cacheHeader: 'MISS', fallbackBody: null };
+      }
+      if (!retried.networkError || attempt.networkError) {
+        attempt = retried;
+      }
+    }
+
+    const got2001 = is2001Error(attempt.json);
+    const gotEmptyOk = attempt.status === 200 && !hasValidRates(attempt.status, attempt.json);
+
+    if (outgoingBody.roomMapping === true && (got2001 || gotEmptyOk)) {
+      const fallbackBody = {
+        ...outgoingBody,
+        timeout: Math.max(RETRY_RATES_TIMEOUT_SEC, Number(outgoingBody.timeout) || 0)
+      };
+      delete fallbackBody.roomMapping;
+      const fb = await tryFetchRatesOnce(upstreamUrl, upstreamHeaders, fallbackBody);
+      if (hasValidRates(fb.status, fb.json)) {
+        return { status: fb.status, text: fb.text, cacheable: true, cacheHeader: 'FALLBACK', fallbackBody };
+      }
+      if (!fb.networkError) {
+        attempt = fb;
+      }
+    } else if (!outgoingBody.roomMapping && (got2001 || gotEmptyOk) && Number(outgoingBody.timeout) < RETRY_RATES_TIMEOUT_SEC) {
+      const retryBody = { ...outgoingBody, timeout: RETRY_RATES_TIMEOUT_SEC };
+      const retried = await tryFetchRatesOnce(upstreamUrl, upstreamHeaders, retryBody);
+      if (hasValidRates(retried.status, retried.json)) {
+        return { status: retried.status, text: retried.text, cacheable: true, cacheHeader: 'MISS', fallbackBody: null };
+      }
+      if (!retried.networkError) {
+        attempt = retried;
+      }
+    }
+  }
+
+  if (attempt.networkError) {
+    return {
+      status: 502,
+      text: JSON.stringify({ error: 'Upstream fetch failed', detail: String(attempt.networkError) }),
+      cacheable: false,
+      cacheHeader: 'MISS',
+      fallbackBody: null
+    };
+  }
+
+  return { status: attempt.status, text: attempt.text, cacheable: false, cacheHeader: 'MISS', fallbackBody: null };
 }
 
 export default async function handler(req, res) {
@@ -91,24 +330,93 @@ export default async function handler(req, res) {
     'accept': 'application/json'
   };
 
+  let bodyText = '';
+  if (method === 'POST' || method === 'PUT') {
+    if (typeof req.body === 'string') {
+      bodyText = req.body;
+    } else if (req.body && typeof req.body === 'object' && Object.keys(req.body).length) {
+      bodyText = JSON.stringify(req.body);
+    } else if (typeof req.on === 'function') {
+      bodyText = await readRawBody(req);
+    }
+  }
+
+  // Stabilize POST /hotels/rates ONLY (never prebook/book/bookings or other endpoints).
+  if (method === 'POST' && upstreamPath === 'hotels/rates' && bodyText) {
+    let parsedBody = null;
+    try {
+      const candidate = JSON.parse(bodyText);
+      if (candidate && typeof candidate === 'object' && !Array.isArray(candidate)) {
+        parsedBody = candidate;
+      }
+    } catch {
+      parsedBody = null;
+    }
+
+    if (parsedBody) {
+      const skipCache = parsedBody.skipCache === true;
+      const outgoingBody = { ...parsedBody };
+      delete outgoingBody.skipCache;
+      if (outgoingBody.timeout == null) {
+        outgoingBody.timeout = DEFAULT_RATES_TIMEOUT_SEC;
+      }
+
+      const cacheKey = _canonicalRatesKey(outgoingBody, queryString);
+
+      if (!skipCache) {
+        const cached = getCachedRates(cacheKey);
+        if (cached) {
+          res.status(cached.status);
+          res.setHeader('content-type', 'application/json');
+          res.setHeader('x-cg-rates-cache', 'HIT');
+          res.send(cached.text);
+          return;
+        }
+      }
+
+      let isLeader = false;
+      let flight = !skipCache ? inFlightRates.get(cacheKey) : null;
+      if (!flight) {
+        isLeader = true;
+        flight = executeRatesWithStabilization(upstreamUrl, upstreamHeaders, outgoingBody);
+        if (!skipCache) {
+          inFlightRates.set(cacheKey, flight);
+          flight.finally(() => {
+            if (inFlightRates.get(cacheKey) === flight) {
+              inFlightRates.delete(cacheKey);
+            }
+          });
+        }
+      }
+
+      const result = await flight;
+      if (isLeader && !skipCache && result.cacheable) {
+        setCachedRates(cacheKey, result.status, result.text);
+        if (result.fallbackBody) {
+          const fbKey = _canonicalRatesKey(result.fallbackBody, queryString);
+          if (fbKey !== cacheKey && !getCachedRates(fbKey)) {
+            setCachedRates(fbKey, result.status, result.text);
+          }
+        }
+      }
+
+      const headerVal = (!isLeader && result.cacheable) ? 'HIT' : result.cacheHeader;
+      res.status(result.status);
+      res.setHeader('content-type', 'application/json');
+      res.setHeader('x-cg-rates-cache', headerVal);
+      res.send(result.text);
+      return;
+    }
+  }
+
   const init = {
     method,
     headers: upstreamHeaders
   };
 
-  if (method === 'POST' || method === 'PUT') {
-    let bodyText = '';
-    if (typeof req.body === 'string') {
-      bodyText = req.body;
-    } else if (req.body && Object.keys(req.body).length) {
-      bodyText = JSON.stringify(req.body);
-    } else {
-      bodyText = await readRawBody(req);
-    }
-    if (bodyText) {
-      init.body = bodyText;
-      upstreamHeaders['content-type'] = 'application/json';
-    }
+  if ((method === 'POST' || method === 'PUT') && bodyText) {
+    init.body = bodyText;
+    upstreamHeaders['content-type'] = 'application/json';
   }
 
   let upstreamRes;

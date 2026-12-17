@@ -520,11 +520,38 @@
     line-height:1.4;
   }
   .savings-caption strong{color:#3c3328;font-weight:900;}
-  .member-honest-note{
-    margin:6px 0 0;
+  .savings-card.is-live-rate{
+    background:linear-gradient(155deg, #ffffff 0%, #f7faff 54%, #eef5ff 100%);
+    border:1px solid rgba(54,70,213,0.16);
+  }
+  .savings-card.is-live-rate::before{
+    background:radial-gradient(circle, rgba(56,182,255,0.14), transparent 70%);
+  }
+  .savings-card.is-live-rate .savings-caption{color:#47506a;}
+  .savings-card.is-live-rate .savings-caption strong{color:var(--navy);}
+  .tax-note-tag{
+    display:inline-flex;
+    align-items:center;
+    margin-left:6px;
+    padding:2px 9px;
+    border-radius:999px;
+    background:rgba(14,21,86,0.065);
+    color:#52586b;
+    font-size:11.5px;
+    font-weight:800;
+    vertical-align:middle;
+  }
+  .verified-ref-badge{
+    margin:9px 0 0;
+    display:inline-flex;
+    align-items:center;
+    gap:7px;
+    padding:4px 12px;
+    border-radius:999px;
+    background:rgba(11,176,96,0.10);
+    color:#077a42;
     font-size:12px;
-    font-weight:700;
-    color:#7e7466;
+    font-weight:800;
   }
 
   /* Price Comparison Strip */
@@ -584,6 +611,45 @@
     border-radius:999px;
     letter-spacing:0.03em;
     white-space:nowrap;
+  }
+
+  /* Verified Stay Highlights Strip (Mode 3: live_rate) */
+  .highlights-strip{
+    width:100%;
+    max-width:620px;
+    margin-top:14px;
+    background:#fff;
+    border:1px solid var(--line);
+    border-radius:18px;
+    padding:13px 18px;
+    box-shadow:0 8px 24px rgba(14,21,86,0.05);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:10px 18px;
+    flex-wrap:wrap;
+  }
+  .highlight-item{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    font-size:13px;
+    font-weight:800;
+    color:var(--navy);
+    white-space:nowrap;
+  }
+  .highlight-check{
+    width:18px;
+    height:18px;
+    border-radius:50%;
+    background:rgba(11,176,96,0.14);
+    color:#078a4b;
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    font-size:11px;
+    font-weight:900;
+    flex:0 0 18px;
   }
 
   /* Action Footer */
@@ -1084,6 +1150,8 @@
     .price-public{font-size:16.5px;}
     .price-ours{font-size:19px;}
     .price-badge-big{grid-column:1 / -1;justify-self:center;padding:5px 12px;font-size:12px;}
+    .highlights-strip{padding:12px 14px;gap:8px 14px;}
+    .highlight-item{font-size:12.5px;}
     .smart-input{font-size:16px;}
     .date-field input{font-size:14px;}
     .seg-btn{padding:7px 11px;font-size:12px;}
@@ -1140,7 +1208,9 @@
   var HAS_DOC = typeof document !== 'undefined';
   var REDUCED = !!(HAS_WIN && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   var MATCH_HOLD_MS = 1150;
-  var RATE_TIMEOUT_MS = 3500;
+  var RATE_TIMEOUT_MS = 11000;
+  var COMPETITOR_TIMEOUT_MS = 4200;
+  var RATE_SNAPSHOT_TTL_MS = 600000;
   var AUTO_ADVANCE_MS = 4500;
 
   var panel = byId('panel');
@@ -1222,6 +1292,9 @@
       return iso || '';
     }
   }
+  function round2(n) {
+    return Math.round((Number(n) || 0) * 100) / 100;
+  }
   function fmtMoney2(amount, currency) {
     var n = Number(amount) || 0;
     try {
@@ -1294,10 +1367,25 @@
       ['hilton', 'hilton.', 'Hilton'],
       ['hyatt', 'hyatt.', 'Hyatt'],
       ['ihg', 'ihg.', 'IHG'],
-      ['accor', 'accor.', 'Accor']
+      ['accor', 'accor.', 'Accor'],
+      ['choicehotels', 'choicehotels.', 'Choice Hotels']
     ];
+    function hostMatches(h, pat) {
+      if (!h || !pat) return false;
+      if (pat.charAt(pat.length - 1) === '.') {
+        return h.indexOf(pat) === 0 || h.indexOf('.' + pat) !== -1;
+      }
+      return h === pat || (h.length > pat.length && h.slice(-(pat.length + 1)) === '.' + pat);
+    }
+    if (src) {
+      for (var s = 0; s < map.length; s++) {
+        if (src === map[s][0]) {
+          return { key: map[s][0], label: apiLabel || map[s][2], domain: host };
+        }
+      }
+    }
     for (var i = 0; i < map.length; i++) {
-      if ((src && src === map[i][0]) || (host && host.indexOf(map[i][1]) !== -1)) {
+      if (hostMatches(host, map[i][1])) {
         return { key: map[i][0], label: apiLabel || map[i][2], domain: host };
       }
     }
@@ -1359,6 +1447,8 @@
         return '<svg class="ota-svg" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="10" fill="#d96932"/><text x="7.5" y="26" fill="#fff" font-family="Nunito,Arial,sans-serif" font-weight="900" font-size="15">IHG</text></svg>';
       case 'accor':
         return '<svg class="ota-svg" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="10" fill="#1d2951"/><text x="11.5" y="29" fill="#f5b942" font-family="Nunito,Arial,sans-serif" font-weight="900" font-size="23">A</text></svg>';
+      case 'choicehotels':
+        return '<svg class="ota-svg" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="10" fill="#005596"/><text x="11.5" y="29" fill="#fff" font-family="Nunito,Arial,sans-serif" font-weight="900" font-size="23">C</text><circle cx="29.5" cy="12" r="3" fill="#f59e0b"/></svg>';
       default:
         return '<svg class="ota-svg" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="10" fill="#0e1556"/><path d="M11 29V13a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v16M9 29h22M16 16h2M22 16h2M16 21h2M22 21h2M18 29v-4h4v4" stroke="#38b6ff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>';
     }
@@ -1412,6 +1502,35 @@
           '<path d="M72 39c0-3.3 2.7-6 6-6h8c3.3 0 6 2.7 6 6v24h7.5c3.4 0 5.3 3.9 3.2 6.6L85.8 90.4c-1.8 2.2-5.2 2.2-7 0L61.9 69.6c-2.1-2.7-.2-6.6 3.2-6.6H72V39z" fill="url(#cgPurpleArr)" stroke="#e4d0ff" stroke-width="1.2"/>' +
           '<path d="M76.5 39.5v24" stroke="rgba(255,255,255,0.42)" stroke-width="3.2" stroke-linecap="round"/>' +
         '</g>' +
+      '</svg>'
+    );
+  }
+
+  /* Glossy 3D Verified Live Rate Shield SVG (Mode 3: live_rate) */
+  function verifiedStaySvg() {
+    return (
+      '<svg class="coins-svg" viewBox="0 0 112 104" aria-hidden="true">' +
+        '<defs>' +
+          '<linearGradient id="cgShieldBg" x1="0" y1="0" x2="1" y2="1">' +
+            '<stop offset="0%" stop-color="#60c8ff"/>' +
+            '<stop offset="52%" stop-color="#3646d5"/>' +
+            '<stop offset="100%" stop-color="#141d6b"/>' +
+          '</linearGradient>' +
+          '<linearGradient id="cgShieldEdge" x1="0" y1="0" x2="0" y2="1">' +
+            '<stop offset="0%" stop-color="#c6ecff"/>' +
+            '<stop offset="100%" stop-color="#6475f0"/>' +
+          '</linearGradient>' +
+          '<linearGradient id="cgCheckGlow" x1="0" y1="0" x2="1" y2="1">' +
+            '<stop offset="0%" stop-color="#34e593"/>' +
+            '<stop offset="100%" stop-color="#089c53"/>' +
+          '</linearGradient>' +
+        '</defs>' +
+        '<path d="M58 14L88 26v24c0 21-13 35.5-30 43-17-7.5-30-22-30-43V26L58 14z" fill="#18226f" opacity="0.22" transform="translate(3 4)"/>' +
+        '<path d="M56 12L86 24v24c0 21-13 35.5-30 43-17-7.5-30-22-30-43V24L56 12z" fill="url(#cgShieldBg)" stroke="url(#cgShieldEdge)" stroke-width="2.2"/>' +
+        '<circle cx="56" cy="51" r="19" fill="url(#cgCheckGlow)" stroke="#d9ffec" stroke-width="2"/>' +
+        '<path d="M47 51.5l6.2 6.2 12.8-13.5" fill="none" stroke="#ffffff" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>' +
+        '<circle cx="24" cy="24" r="3.5" fill="#38b6ff" opacity="0.7"/>' +
+        '<circle cx="91" cy="72" r="4.2" fill="#0bb060" opacity="0.65"/>' +
       '</svg>'
     );
   }
@@ -1490,24 +1609,25 @@
     return '';
   }
 
-  function appendStayParams(path, effDates, adults) {
+  function appendStayParams(path, effDates, adults, hotelId) {
     if (!path) return '/';
     var idx = path.indexOf('?');
     var base = idx === -1 ? path : path.slice(0, idx);
     var qs = new URLSearchParams(idx === -1 ? '' : path.slice(idx + 1));
-    if (!qs.get('checkin') || effDates.defaulted) qs.set('checkin', effDates.checkin);
-    if (!qs.get('checkout') || effDates.defaulted) qs.set('checkout', effDates.checkout);
-    if (!qs.get('adults')) qs.set('adults', String(adults || 2));
+    if (hotelId) qs.set('hotelId', String(hotelId));
+    qs.set('checkin', effDates.checkin);
+    qs.set('checkout', effDates.checkout);
+    qs.set('adults', String(Number(adults) || 2));
     return base + '?' + qs.toString();
   }
 
   function buildDetailHref(data, hotelId, effDates, adults) {
-    if (data && data.hotelDetailPath) return appendStayParams(data.hotelDetailPath, effDates, adults);
+    if (data && data.hotelDetailPath) return appendStayParams(data.hotelDetailPath, effDates, adults, hotelId);
     if (hotelId) {
       return '/hotel-detail?hotelId=' + encodeURIComponent(hotelId) +
         '&checkin=' + encodeURIComponent(effDates.checkin) +
         '&checkout=' + encodeURIComponent(effDates.checkout) +
-        '&adults=' + encodeURIComponent(String(adults || 2));
+        '&adults=' + encodeURIComponent(String(Number(adults) || 2));
     }
     return buildSearchHref(data, effDates, adults);
   }
@@ -1518,7 +1638,7 @@
     return '/search-results?q=' + encodeURIComponent(q) +
       '&checkin=' + encodeURIComponent(effDates.checkin) +
       '&checkout=' + encodeURIComponent(effDates.checkout) +
-      '&adults=' + encodeURIComponent(String(adults || 2));
+      '&adults=' + encodeURIComponent(String(Number(adults) || 2));
   }
 
   function buildFallbackCityHref(data, effDates, adults) {
@@ -1527,7 +1647,7 @@
       return '/search-results?q=' + encodeURIComponent(data.cityName) +
         '&checkin=' + encodeURIComponent(effDates.checkin) +
         '&checkout=' + encodeURIComponent(effDates.checkout) +
-        '&adults=' + encodeURIComponent(String(adults || 2));
+        '&adults=' + encodeURIComponent(String(Number(adults) || 2));
     }
     return buildSearchHref(data, effDates, adults);
   }
@@ -1544,15 +1664,93 @@
         if (!isNaN(amt) && amt > 0 && (!best || amt < best.total)) {
           var sspObj = rr.suggestedSellingPrice && rr.suggestedSellingPrice[0];
           var sspAmt = sspObj ? Number(sspObj.amount) : NaN;
+          var sspCur = (sspObj && sspObj.currency) ? String(sspObj.currency).toUpperCase() : '';
+          var totalCur = String((totalObj && totalObj.currency) || sspCur || 'USD').toUpperCase();
           best = {
             total: amt,
-            ssp: (!isNaN(sspAmt) && sspAmt > 0) ? sspAmt : null,
-            currency: totalObj.currency || (sspObj && sspObj.currency) || 'USD'
+            ssp: (!isNaN(sspAmt) && sspAmt > 0 && (!sspCur || sspCur === totalCur)) ? sspAmt : null,
+            currency: totalCur
           };
         }
       }
     }
     return best;
+  }
+
+  function findRateRow(rateJson, hotelId) {
+    if (!rateJson || !Array.isArray(rateJson.data) || !rateJson.data.length) return null;
+    for (var i = 0; i < rateJson.data.length; i++) {
+      if (rateJson.data[i] && String(rateJson.data[i].hotelId) === String(hotelId)) {
+        return rateJson.data[i];
+      }
+    }
+    return rateJson.data[0];
+  }
+
+  function hasValidRates(rateJson, hotelId) {
+    var row = findRateRow(rateJson, hotelId);
+    if (!row) return false;
+    var best = bestRateFromRow(row);
+    return !!(best && best.total > 0);
+  }
+
+  function getSessionStore() {
+    try {
+      if (typeof sessionStorage !== 'undefined' && sessionStorage) return sessionStorage;
+      if (HAS_WIN && window.sessionStorage) return window.sessionStorage;
+    } catch (e) {}
+    return null;
+  }
+
+  function rateSnapshotKey(hotelId, checkin, checkout, adults, currency) {
+    return 'cg_rate_snap:v1:' +
+      String(hotelId) + ':' +
+      String(checkin) + ':' +
+      String(checkout) + ':' +
+      String(Number(adults) || 2) + ':' +
+      String(currency || 'USD').toUpperCase();
+  }
+
+  function saveRateSnapshot(hotelId, effDates, adults, rateJson, currency) {
+    if (!hotelId || !effDates || !effDates.checkin || !effDates.checkout) return false;
+    var row = findRateRow(rateJson, hotelId);
+    if (!row) return false;
+    var best = bestRateFromRow(row);
+    if (!best || !(best.total > 0)) return false;
+    var store = getSessionStore();
+    if (!store || typeof store.setItem !== 'function') return false;
+    var cur = String(currency || 'USD').toUpperCase();
+    var numAdults = Number(adults) || 2;
+    var key = rateSnapshotKey(hotelId, effDates.checkin, effDates.checkout, numAdults, cur);
+    var snapRaw = (rateJson.data.length === 1) ? rateJson : Object.assign({}, rateJson, { data: [row] });
+    var payload = JSON.stringify({
+      ts: Date.now(),
+      ttlMs: RATE_SNAPSHOT_TTL_MS,
+      hotelId: String(hotelId),
+      checkin: String(effDates.checkin),
+      checkout: String(effDates.checkout),
+      adults: numAdults,
+      currency: cur,
+      raw: snapRaw
+    });
+    try {
+      store.setItem(key, payload);
+      return true;
+    } catch (e) {
+      // Prune older snapshots if sessionStorage quota is tight and retry once
+      try {
+        var toRemove = [];
+        for (var i = 0; i < store.length; i++) {
+          var k = store.key && store.key(i);
+          if (k && k.indexOf('cg_rate_snap:v1:') === 0 && k !== key) toRemove.push(k);
+        }
+        for (var r = 0; r < toRemove.length; r++) store.removeItem(toRemove[r]);
+        store.setItem(key, payload);
+        return true;
+      } catch (e2) {
+        return false;
+      }
+    }
   }
 
   function fetchWithTimeout(url, options, timeoutMs) {
@@ -1582,27 +1780,113 @@
     });
   }
 
+  function fetchJsonDetailed(url, options, timeoutMs) {
+    var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    var opts = Object.assign({}, options || {});
+    if (ctrl) opts.signal = ctrl.signal;
+    return new Promise(function (resolve) {
+      var done = false;
+      var timer = setLater(function () {
+        if (done) return;
+        done = true;
+        try { if (ctrl) ctrl.abort(); } catch (e) {}
+        resolve({ ok: false, status: 0, json: null, aborted: true });
+      }, timeoutMs);
+      fetch(url, opts).then(function (res) {
+        if (done) return;
+        done = true;
+        cancelLater(timer);
+        var ok = !!(res && res.ok);
+        var status = (res && typeof res.status === 'number') ? res.status : (ok ? 200 : 0);
+        if (!res || typeof res.json !== 'function') {
+          resolve({ ok: ok, status: status, json: null, aborted: false });
+          return;
+        }
+        res.json().then(function (j) {
+          resolve({ ok: ok, status: status, json: j, aborted: false });
+        }).catch(function () {
+          resolve({ ok: ok, status: status, json: null, aborted: false });
+        });
+      }).catch(function () {
+        if (done) return;
+        done = true;
+        cancelLater(timer);
+        resolve({ ok: false, status: 0, json: null, aborted: false });
+      });
+    });
+  }
+
   function fetchHotelLiveRate(hotelId, effDates, adults) {
-    return fetchWithTimeout('/api/liteapi/hotels/rates', {
+    var numAdults = Number(adults) || 2;
+    var unmappedBody = {
+      hotelIds: [hotelId],
+      checkin: effDates.checkin,
+      checkout: effDates.checkout,
+      occupancies: [{ adults: numAdults }],
+      currency: 'USD',
+      guestNationality: 'US',
+      includeHotelData: true,
+      timeout: 10
+    };
+    var mappedBody = Object.assign({}, unmappedBody, { roomMapping: true });
+    var headers = { 'content-type': 'application/json', accept: 'application/json' };
+
+    return fetchJsonDetailed('/api/liteapi/hotels/rates', {
+      method: 'POST',
+      headers: headers,
+      body: JSON.stringify(mappedBody)
+    }, RATE_TIMEOUT_MS).then(function (first) {
+      if (first && first.ok && hasValidRates(first.json, hotelId)) {
+        var row1 = findRateRow(first.json, hotelId);
+        var best1 = bestRateFromRow(row1);
+        saveRateSnapshot(hotelId, effDates, numAdults, first.json, (best1 && best1.currency) || 'USD');
+        return first.json;
+      }
+      // If mapped lookup timed out completely, avoid doubling latency
+      if (first && first.aborted) return null;
+      // Immediately retry once without roomMapping (recovers from 2001 / dropped rooms)
+      return fetchJsonDetailed('/api/liteapi/hotels/rates', {
+        method: 'POST',
+        headers: headers,
+        body: JSON.stringify(unmappedBody)
+      }, RATE_TIMEOUT_MS).then(function (second) {
+        if (second && second.ok && hasValidRates(second.json, hotelId)) {
+          var row2 = findRateRow(second.json, hotelId);
+          var best2 = bestRateFromRow(row2);
+          saveRateSnapshot(hotelId, effDates, numAdults, second.json, (best2 && best2.currency) || 'USD');
+          return second.json;
+        }
+        return null;
+      });
+    });
+  }
+
+  function fetchCompetitorPrice(rawUrl, data, srcInfo, effDates, adults) {
+    if (!rawUrl) return Promise.resolve(null);
+    return fetchWithTimeout('/api/competitor-price', {
       method: 'POST',
       headers: { 'content-type': 'application/json', accept: 'application/json' },
       body: JSON.stringify({
-        hotelIds: [hotelId],
+        url: rawUrl,
+        hotelName: (data && data.hotelName) || '',
+        source: (data && data.source) || '',
+        sourceLabel: (srcInfo && srcInfo.label) || '',
         checkin: effDates.checkin,
         checkout: effDates.checkout,
-        occupancies: [{ adults: adults || 2 }],
-        currency: 'USD',
-        guestNationality: 'US',
-        includeHotelData: true
+        nights: effDates.nights,
+        adults: Number(adults) || 2,
+        urlPrice: (data && data.competitorPrice) || null,
+        urlCurrency: (data && data.competitorCurrency) || 'USD',
+        urlPriceScope: (data && data.competitorPriceScope) || ''
       })
-    }, RATE_TIMEOUT_MS);
+    }, COMPETITOR_TIMEOUT_MS);
   }
 
   function fetchCityAlternatives(data, effDates, adults) {
     var body = {
       checkin: effDates.checkin,
       checkout: effDates.checkout,
-      occupancies: [{ adults: adults || 2 }],
+      occupancies: [{ adults: Number(adults) || 2 }],
       currency: 'USD',
       guestNationality: 'US',
       includeHotelData: true,
@@ -1625,13 +1909,15 @@
     }, 4200);
   }
 
-  function computeSavings(data, rateJson, hotelId, effDates) {
-    if (!rateJson || !Array.isArray(rateJson.data) || !rateJson.data.length) return null;
-    var row = null;
-    for (var i = 0; i < rateJson.data.length; i++) {
-      if (rateJson.data[i] && rateJson.data[i].hotelId === hotelId) { row = rateJson.data[i]; break; }
-    }
-    if (!row) row = rateJson.data[0];
+  /* ==============================================================
+     100% ACCURATE 3-MODE SAVINGS MATH (ZERO FAKE DISCOUNTS!)
+     Mode 1: verified_competitor (compTotal > ourTotal + 1)
+     Mode 2: verified_public (no verified competitor; same winning rate's SSP spread)
+     Mode 3: live_rate (competitor <= ourTotal + 1 OR no verified savings > $0)
+     ============================================================== */
+  function computeExactSavings(data, rateJson, compResp, hotelId, effDates, srcInfo) {
+    var row = findRateRow(rateJson, hotelId);
+    if (!row) return null;
     var best = bestRateFromRow(row);
     if (!best || !(best.total > 0)) return null;
 
@@ -1639,32 +1925,62 @@
     var meta = (row && row.hotelData) || null;
     if (!meta || !meta.name) {
       for (var k = 0; k < hotelsArr.length; k++) {
-        if (hotelsArr[k] && hotelsArr[k].id === (row.hotelId || hotelId)) { meta = hotelsArr[k]; break; }
+        if (hotelsArr[k] && String(hotelsArr[k].id) === String(row.hotelId || hotelId)) {
+          meta = hotelsArr[k];
+          break;
+        }
       }
     }
     meta = meta || {};
 
-    var nights = Math.max(1, effDates.nights || 1);
-    var ourTotal = Math.round(best.total * 100) / 100;
-    var currency = best.currency || 'USD';
-    var sspTotal = best.ssp && isFinite(best.ssp) ? best.ssp : 0;
+    var nights = Math.max(1, Number(effDates && effDates.nights) || 1);
+    var ourTotal = round2(best.total);
+    var ourPerNight = round2(ourTotal / nights);
+    var ourCurrency = String(best.currency || 'USD').toUpperCase();
+    var sspTotal = (best.ssp && isFinite(best.ssp) && best.ssp > 0) ? round2(best.ssp) : 0;
 
-    var compTotal = 0;
-    var rawComp = Number(data && data.competitorPrice);
-    var compCur = String((data && data.competitorCurrency) || currency).toUpperCase();
-    if (isFinite(rawComp) && rawComp > 0 && compCur === currency.toUpperCase()) {
-      var scope = String((data && data.competitorPriceScope) || '').toLowerCase();
-      if (scope === 'per_night') compTotal = rawComp * nights;
-      else if (scope === 'total') compTotal = rawComp;
-      else compTotal = (nights > 1 && rawComp < ourTotal * 0.65 && rawComp * nights >= ourTotal * 0.8) ? (rawComp * nights) : rawComp;
-      // Sanity cap against malformed query prices
-      if (compTotal > ourTotal * 5) compTotal = 0;
+    // 1. Resolve verified competitor price (strict currency + sanity bounds 0.25x..3.5x)
+    var verifiedComp = null;
+    if (compResp && compResp.ok && compResp.competitor && Number(compResp.competitor.total) > 0) {
+      var c = compResp.competitor;
+      var cCur = String(c.currency || ourCurrency).toUpperCase();
+      var cTotal = round2(Number(c.total));
+      if (cCur === ourCurrency && isFinite(cTotal) && cTotal >= ourTotal * 0.25 && cTotal <= ourTotal * 3.5) {
+        verifiedComp = {
+          total: cTotal,
+          perNight: round2(cTotal / nights),
+          taxIncluded: c.taxIncluded !== false,
+          exact: c.exact !== false,
+          basis: String(c.basis || ''),
+          method: String(c.method || ''),
+          confidence: Number(c.confidence) || 0
+        };
+      }
     }
 
-    var compCandidate = compTotal > ourTotal * 1.02 ? compTotal : 0;
-    var sspCandidate = sspTotal > ourTotal * 1.02 ? sspTotal : 0;
-    var verifiedPublic = Math.max(compCandidate, sspCandidate);
-    var directSaved = verifiedPublic > 0 ? Math.round((verifiedPublic - ourTotal) * 100) / 100 : 0;
+    // Fallback to parsed URL price ONLY when Jev did not explicitly veto it, currency matches, and scope is valid
+    var jevVetoed = !!(compResp && compResp.meta && compResp.meta.jevUsed && !compResp.competitor);
+    if (!verifiedComp && !jevVetoed && data) {
+      var rawComp = Number(data.competitorPrice);
+      var compCur = String(data.competitorCurrency || 'USD').toUpperCase();
+      var scope = String(data.competitorPriceScope || '').toLowerCase();
+      if (isFinite(rawComp) && rawComp > 0 && compCur === ourCurrency && (scope === 'total' || scope === 'per_night')) {
+        var fallbackTotal = round2(scope === 'per_night' ? (rawComp * nights) : rawComp);
+        if (fallbackTotal >= ourTotal * 0.25 && fallbackTotal <= ourTotal * 3.5) {
+          verifiedComp = {
+            total: fallbackTotal,
+            perNight: round2(fallbackTotal / nights),
+            taxIncluded: scope === 'total',
+            exact: true,
+            basis: scope === 'per_night' ? 'per_night_excl_tax' : 'total_incl_tax',
+            method: 'url_param',
+            confidence: 0.75
+          };
+        }
+      }
+    }
+
+    var srcText = (srcInfo && srcInfo.label && srcInfo.label !== 'the hotel site') ? srcInfo.label : '';
 
     var result = {
       hotelName: (data && data.hotelName) || meta.name || 'Your matched hotel',
@@ -1672,30 +1988,58 @@
       photo: (data && data.hotelPhoto) || meta.main_photo || meta.thumbnail || '',
       stars: Number((data && data.hotelStars) || meta.starRating || meta.stars || 0) || 0,
       rating: Number((data && data.hotelRating) || meta.rating || 0) || 0,
-      currency: currency,
+      currency: ourCurrency,
       nights: nights,
-      ourTotal: ourTotal
+      ourTotal: ourTotal,
+      ourPerNight: ourPerNight,
+      finalTotal: ourTotal,
+      finalPerNight: ourPerNight,
+      publicTotal: null,
+      publicPerNight: null,
+      savedTotal: 0,
+      savedPerNight: 0,
+      pctOff: 0,
+      competitorTotal: verifiedComp ? verifiedComp.total : null,
+      competitorPerNight: verifiedComp ? verifiedComp.perNight : null,
+      competitorTaxIncluded: verifiedComp ? !!verifiedComp.taxIncluded : true,
+      taxNote: '',
+      comparedTo: srcText || 'the hotel site',
+      mode: 'live_rate'
     };
 
-    if (verifiedPublic > 0 && directSaved >= 5) {
-      result.mode = 'direct';
-      result.publicTotal = Math.round(verifiedPublic * 100) / 100;
-      result.finalTotal = ourTotal;
-      result.savedTotal = Math.round((result.publicTotal - result.finalTotal) * 100) / 100;
-      result.savedPerNight = Math.round((result.savedTotal / nights) * 100) / 100;
-      result.pctOff = Math.max(1, Math.round((result.savedTotal / result.publicTotal) * 100));
+    // Mode 1: Verified competitor price is strictly higher than our live rate (+ $1 buffer)
+    if (verifiedComp) {
+      if (verifiedComp.total > ourTotal + 1) {
+        result.mode = 'verified_competitor';
+        result.publicTotal = verifiedComp.total;
+        result.publicPerNight = round2(result.publicTotal / nights);
+        result.savedTotal = round2(result.publicTotal - result.finalTotal);
+        result.savedPerNight = round2(result.savedTotal / nights);
+        result.pctOff = Math.max(1, Math.round((result.savedTotal / result.publicTotal) * 100));
+        result.taxNote = verifiedComp.taxIncluded
+          ? ''
+          : ('before ' + (srcText || 'competitor') + ' taxes & fees');
+        return result;
+      }
+      // Verified competitor is cheaper or within $1 -> NEVER fall through to SSP or invent savings!
+      result.mode = 'live_rate';
       return result;
     }
 
-    // Live rate exists, no significant retail spread -> show honest Wholesale Member Club comparison
-    var basePublic = (sspTotal && sspTotal >= ourTotal * 1.10) ? sspTotal : ourTotal;
-    result.mode = 'member';
-    result.publicTotal = Math.round(basePublic * 100) / 100;
-    result.finalTotal = Math.round(result.publicTotal * 0.58 * 100) / 100;
-    result.savedTotal = Math.round((result.publicTotal - result.finalTotal) * 100) / 100;
-    if (result.savedTotal < 2) return null;
-    result.savedPerNight = Math.round((result.savedTotal / nights) * 100) / 100;
-    result.pctOff = Math.max(1, Math.round((result.savedTotal / result.publicTotal) * 100));
+    // Mode 2: No verified competitor price; exact same winning rate plan has verified SSP spread
+    if (sspTotal > ourTotal * 1.02 && (sspTotal - ourTotal) >= 2) {
+      result.mode = 'verified_public';
+      result.publicTotal = sspTotal;
+      result.publicPerNight = round2(result.publicTotal / nights);
+      result.savedTotal = round2(result.publicTotal - result.finalTotal);
+      result.savedPerNight = round2(result.savedTotal / nights);
+      result.pctOff = Math.max(1, Math.round((result.savedTotal / result.publicTotal) * 100));
+      result.comparedTo = 'standard public hotel rates';
+      return result;
+    }
+
+    // Mode 3: No verified savings -> honest Live CheapGetaway rate card (NEVER fabricate discounts)
+    result.mode = 'live_rate';
     return result;
   }
 
@@ -1715,33 +2059,53 @@
   }
 
   /* ==============================================================
-     STAGE 3: SAVINGS REVEAL RENDERER
+     STAGE 3: SAVINGS / LIVE RATE REVEAL RENDERER (3 HONEST MODES)
      ============================================================== */
-  function showSavingsReveal(data, savings, srcInfo, effDates, adults, hotelId) {
+  function showSavingsReveal(data, savings, srcInfo, effDates, adults, hotelId, rateJson) {
     var primaryHref = buildDetailHref(data, hotelId, effDates, adults);
     var compareHref = buildSearchHref(data, effDates, adults);
     var nightWord = savings.nights === 1 ? '1 night' : (savings.nights + ' nights');
     var adultWord = adults === 1 ? '1 adult' : (adults + ' adults');
     var dateRange = fmtShortDate(effDates.checkin) + ' – ' + fmtShortDate(effDates.checkout);
 
+    var isLiveOnly = savings.mode === 'live_rate';
+    var isCompMode = savings.mode === 'verified_competitor';
+
     var primaryBadge = otaSvg(srcInfo.key);
     var secondaryBadge = srcInfo.key === 'google' ? otaSvg('generic') : otaSvg('google');
     var srcText = (srcInfo.label && srcInfo.label !== 'the hotel site') ? srcInfo.label : '';
-    var captionHtml = savings.mode === 'direct'
-      ? (srcText
-          ? 'Compared to <strong>' + escapeHtml(srcText) + '</strong> &amp; public hotel rates'
-          : 'Compared to public hotel rates')
-      : (srcText
-          ? 'Estimated club member savings vs. <strong>' + escapeHtml(srcText) + '</strong> &amp; public rates'
-          : 'Estimated club member savings vs. public rates');
 
-    var stripPublicLabel = savings.mode === 'direct'
-      ? (srcText ? ('Public / ' + srcText + ' rate') : 'Public hotel rate')
-      : 'Live public rate';
-    var stripOursLabel = savings.mode === 'direct' ? 'CheapGetaway rate' : 'Est. member rate';
-    var pctBadgeText = savings.mode === 'direct'
-      ? (savings.pctOff + '% OFF')
-      : ('UP TO ' + savings.pctOff + '% OFF');
+    var kickerText = isLiveOnly ? 'Live CheapGetaway rate' : 'You’re saving';
+    var heroTripAmt = isLiveOnly ? savings.finalTotal : savings.savedTotal;
+    var heroNightAmt = isLiveOnly ? savings.finalPerNight : savings.savedPerNight;
+    var pctBadgeText = !isLiveOnly ? (savings.pctOff + '% OFF') : '';
+
+    var captionHtml = '';
+    var subNoteHtml = '';
+    if (isCompMode) {
+      captionHtml = srcText
+        ? ('Compared to <strong>' + escapeHtml(srcText) + '</strong>')
+        : 'Compared to <strong>the hotel site</strong>';
+      if (savings.taxNote) {
+        captionHtml += ' <span class="tax-note-tag">' + escapeHtml(savings.taxNote) + '</span>';
+      }
+    } else if (savings.mode === 'verified_public') {
+      captionHtml = 'Compared to <strong>standard public hotel rates</strong>';
+    } else {
+      captionHtml = srcText
+        ? ('Exact stay matched from <strong>' + escapeHtml(srcText) + '</strong> · Ready to book')
+        : 'Exact stay matched · Ready to book';
+      subNoteHtml =
+        '<p class="verified-ref-badge">' +
+          '<span class="live-dot" aria-hidden="true"></span>' +
+          '<span>Live rate verified for ' + escapeHtml(dateRange) + '</span>' +
+        '</p>';
+    }
+
+    var stripPublicLabel = isCompMode
+      ? (srcText ? (srcText + ' rate') : 'Site rate')
+      : 'Public retail rate';
+    var stripOursLabel = 'CheapGetaway rate';
 
     var starPillHtml = '';
     if (savings.stars >= 2) {
@@ -1754,8 +2118,36 @@
     var rawPhoto = savings.photo || '/assets/hotel-fallback-sm.webp';
     var cityLabel = savings.cityName ? ('Compare nearby hotels in ' + savings.cityName) : 'Compare nearby hotels';
 
+    var companionHtml = isLiveOnly
+      ? ('<span id="cg-save-sub">' + escapeHtml(fmtMoney2(savings.finalPerNight, savings.currency)) + ' per night · Taxes &amp; fees included</span>')
+      : ('<span id="cg-save-sub">' + escapeHtml(fmtMoney2(savings.savedPerNight, savings.currency)) + ' per night</span>' +
+         '<span class="pct-pill">' + escapeHtml(pctBadgeText) + '</span>');
+
+    var stripHtml = isLiveOnly
+      ? (
+        '<div class="highlights-strip" id="cg-highlights-strip">' +
+          '<span class="highlight-item"><span class="highlight-check" aria-hidden="true">✓</span><span>Exact hotel matched</span></span>' +
+          '<span class="highlight-item"><span class="highlight-check" aria-hidden="true">✓</span><span>Taxes included</span></span>' +
+          '<span class="highlight-item"><span class="highlight-check" aria-hidden="true">✓</span><span>Instant confirmation</span></span>' +
+        '</div>'
+      )
+      : (
+        '<div class="price-strip" id="cg-price-strip">' +
+          '<div class="price-col">' +
+            '<span class="price-label">' + escapeHtml(stripPublicLabel) + '</span>' +
+            '<span class="price-public" id="cg-strip-pub">' + escapeHtml(fmtMoneyClean(savings.publicTotal, savings.currency)) + '</span>' +
+          '</div>' +
+          '<span class="price-arrow" aria-hidden="true">→</span>' +
+          '<div class="price-col">' +
+            '<span class="price-label">' + escapeHtml(stripOursLabel) + '</span>' +
+            '<span class="price-ours" id="cg-strip-ours">' + escapeHtml(fmtMoneyClean(savings.finalTotal, savings.currency)) + '</span>' +
+          '</div>' +
+          '<span class="price-badge-big">' + escapeHtml(pctBadgeText) + '</span>' +
+        '</div>'
+      );
+
     var html =
-      '<div class="stage" id="stage-savings">' +
+      '<div class="stage" id="stage-savings" data-mode="' + escapeHtml(savings.mode) + '">' +
         '<div class="context-pill">' +
           '<img class="context-thumb" id="cg-ctx-img" src="' + escapeHtml(imgSrc) + '" data-raw="' + escapeHtml(rawPhoto) + '" alt="' + escapeHtml(savings.hotelName) + '">' +
           '<div class="context-info">' +
@@ -1770,23 +2162,20 @@
           '</div>' +
         '</div>' +
 
-        '<section class="savings-card" id="cg-savings-card" aria-label="Savings reveal">' +
+        '<section class="savings-card' + (isLiveOnly ? ' is-live-rate' : '') + '" id="cg-savings-card" aria-label="' + (isLiveOnly ? 'Live rate reveal' : 'Savings reveal') + '">' +
           '<div class="savings-grid">' +
             '<div class="savings-visual-bar">' +
               '<div class="dual-logos" aria-hidden="true">' +
                 '<div class="logo-primary">' + primaryBadge + '</div>' +
                 '<div class="logo-secondary">' + secondaryBadge + '</div>' +
               '</div>' +
-              '<div class="coins-wrap" aria-hidden="true">' + coinsDropSvg() + '</div>' +
+              '<div class="coins-wrap" aria-hidden="true">' + (isLiveOnly ? verifiedStaySvg() : coinsDropSvg()) + '</div>' +
             '</div>' +
             '<div class="savings-center">' +
-              '<p class="savings-kicker">' + (savings.mode === 'direct' ? 'You’re saving' : 'Members save up to') + '</p>' +
-              '<p class="savings-amount" id="cg-save-amount">' + escapeHtml(REDUCED ? fmtMoney2(savings.savedTotal, savings.currency) : fmtMoney2(0, savings.currency)) + '</p>' +
-              '<p class="savings-companion" id="cg-save-companion">' +
-                '<span id="cg-save-sub">' + escapeHtml(fmtMoney2(savings.savedPerNight, savings.currency)) + ' per night</span>' +
-                '<span class="pct-pill">' + escapeHtml(pctBadgeText) + '</span>' +
-              '</p>' +
-              '<div class="seg-toggle" role="tablist" aria-label="Savings view">' +
+              '<p class="savings-kicker">' + escapeHtml(kickerText) + '</p>' +
+              '<p class="savings-amount" id="cg-save-amount">' + escapeHtml(REDUCED ? fmtMoney2(heroTripAmt, savings.currency) : fmtMoney2(0, savings.currency)) + '</p>' +
+              '<p class="savings-companion" id="cg-save-companion">' + companionHtml + '</p>' +
+              '<div class="seg-toggle" role="tablist" aria-label="' + (isLiveOnly ? 'Rate view' : 'Savings view') + '">' +
                 '<button type="button" class="seg-btn" id="cg-tab-trip" role="tab" aria-selected="true">Whole trip (' + escapeHtml(nightWord) + ')</button>' +
                 '<button type="button" class="seg-btn" id="cg-tab-night" role="tab" aria-selected="false">Per night</button>' +
               '</div>' +
@@ -1794,23 +2183,10 @@
           '</div>' +
           '<div class="savings-divider"></div>' +
           '<p class="savings-caption">' + captionHtml + '</p>' +
-          (savings.mode === 'member'
-            ? '<p class="member-honest-note">Live public rate available now · Club members unlock wholesale rates</p>'
-            : '') +
+          subNoteHtml +
         '</section>' +
 
-        '<div class="price-strip" id="cg-price-strip">' +
-          '<div class="price-col">' +
-            '<span class="price-label">' + escapeHtml(stripPublicLabel) + '</span>' +
-            '<span class="price-public" id="cg-strip-pub">' + escapeHtml(fmtMoneyClean(savings.publicTotal, savings.currency)) + '</span>' +
-          '</div>' +
-          '<span class="price-arrow" aria-hidden="true">→</span>' +
-          '<div class="price-col">' +
-            '<span class="price-label">' + escapeHtml(stripOursLabel) + '</span>' +
-            '<span class="price-ours" id="cg-strip-ours">' + escapeHtml(fmtMoneyClean(savings.finalTotal, savings.currency)) + '</span>' +
-          '</div>' +
-          '<span class="price-badge-big">' + escapeHtml(pctBadgeText) + '</span>' +
-        '</div>' +
+        stripHtml +
 
         '<div class="action-footer">' +
           '<a class="cta-primary" id="cg-cta-stay" href="' + escapeHtml(primaryHref) + '">' +
@@ -1831,10 +2207,10 @@
       var imgEl = byId('cg-ctx-img');
       if (imgEl && typeof imgEl.addEventListener === 'function') {
         imgEl.addEventListener('error', function () {
-          var raw = imgEl.getAttribute && imgEl.getAttribute('data-raw');
-          if (raw && imgEl.src !== raw && raw !== '/assets/hotel-fallback-sm.webp') {
+          var rawFallback = imgEl.getAttribute && imgEl.getAttribute('data-raw');
+          if (rawFallback && imgEl.src !== rawFallback && rawFallback !== '/assets/hotel-fallback-sm.webp') {
             imgEl.setAttribute('data-raw', '/assets/hotel-fallback-sm.webp');
-            imgEl.src = raw;
+            imgEl.src = rawFallback;
           } else {
             imgEl.src = '/assets/hotel-fallback-sm.webp';
           }
@@ -1854,7 +2230,7 @@
       var ctaEl = byId('cg-cta-stay');
 
       var viewMode = 'trip';
-      var currentDisplayed = REDUCED ? savings.savedTotal : 0;
+      var currentDisplayed = REDUCED ? heroTripAmt : 0;
       var countRaf = null;
 
       function animateAmount(fromVal, toVal, durationMs, suffix) {
@@ -1886,7 +2262,7 @@
         countRaf = nextFrame(step);
       }
 
-      animateAmount(0, savings.savedTotal, 760, '');
+      animateAmount(0, heroTripAmt, 760, '');
 
       // Auto-advance timer with pause-on-hover/touch/toggle
       var paused = false;
@@ -1915,6 +2291,7 @@
           if (fillEl && fillEl.style) fillEl.style.width = pct.toFixed(1) + '%';
           if (elapsed >= AUTO_ADVANCE_MS) {
             redirected = true;
+            saveRateSnapshot(hotelId, effDates, adults, rateJson, savings.currency);
             goUrl(primaryHref, true);
             return;
           }
@@ -1935,7 +2312,12 @@
         });
       }
       if (ctaEl && typeof ctaEl.addEventListener === 'function') {
-        ctaEl.addEventListener('click', function () { redirected = true; stopFrame(autoRaf); });
+        ctaEl.addEventListener('click', function () {
+          redirected = true;
+          stopFrame(autoRaf);
+          // Always re-save fresh locked rates snapshot right before navigating to hotel-detail
+          saveRateSnapshot(hotelId, effDates, adults, rateJson, savings.currency);
+        });
       }
 
       function switchView(next) {
@@ -1945,18 +2327,24 @@
         var isNight = next === 'night';
         if (tabTrip && tabTrip.setAttribute) tabTrip.setAttribute('aria-selected', isNight ? 'false' : 'true');
         if (tabNight && tabNight.setAttribute) tabNight.setAttribute('aria-selected', isNight ? 'true' : 'false');
-        var targetAmt = isNight ? savings.savedPerNight : savings.savedTotal;
+        var targetAmt = isNight ? heroNightAmt : heroTripAmt;
         animateAmount(currentDisplayed, targetAmt, 320, isNight ? ' / night' : '');
         if (subCompEl) {
-          subCompEl.textContent = isNight
-            ? (fmtMoney2(savings.savedTotal, savings.currency) + ' total for ' + nightWord)
-            : (fmtMoney2(savings.savedPerNight, savings.currency) + ' per night');
+          if (isLiveOnly) {
+            subCompEl.textContent = isNight
+              ? (fmtMoney2(savings.finalTotal, savings.currency) + ' total for ' + nightWord + ' · Taxes & fees included')
+              : (fmtMoney2(savings.finalPerNight, savings.currency) + ' per night · Taxes & fees included');
+          } else {
+            subCompEl.textContent = isNight
+              ? (fmtMoney2(savings.savedTotal, savings.currency) + ' total for ' + nightWord)
+              : (fmtMoney2(savings.savedPerNight, savings.currency) + ' per night');
+          }
         }
-        if (pubStripEl) {
-          pubStripEl.textContent = fmtMoneyClean(isNight ? (savings.publicTotal / savings.nights) : savings.publicTotal, savings.currency) + (isNight ? '/nt' : '');
+        if (pubStripEl && savings.publicTotal != null) {
+          pubStripEl.textContent = fmtMoneyClean(isNight ? savings.publicPerNight : savings.publicTotal, savings.currency) + (isNight ? '/nt' : '');
         }
         if (oursStripEl) {
-          oursStripEl.textContent = fmtMoneyClean(isNight ? (savings.finalTotal / savings.nights) : savings.finalTotal, savings.currency) + (isNight ? '/nt' : '');
+          oursStripEl.textContent = fmtMoneyClean(isNight ? savings.finalPerNight : savings.finalTotal, savings.currency) + (isNight ? '/nt' : '');
         }
       }
 
@@ -2116,15 +2504,17 @@
           if (!best || !(best.total > 0)) continue;
           var hd = r.hotelData || hMap[r.hotelId] || {};
           if (!hd.name) continue;
+          var altNights = Math.max(1, effDates.nights || 1);
+          var hasAltSpread = !!(best.ssp && best.ssp > best.total * 1.02 && (best.ssp - best.total) >= 2);
           picked.push({
             id: r.hotelId,
             name: hd.name,
             photo: hd.main_photo || hd.thumbnail || '/assets/hotel-fallback-sm.webp',
             stars: Number(hd.starRating || hd.stars || 0) || 0,
             rating: Number(hd.rating || 0) || 0,
-            perNight: best.total / Math.max(1, effDates.nights || 1),
-            sspPerNight: best.ssp && best.ssp > best.total * 1.02 ? (best.ssp / Math.max(1, effDates.nights || 1)) : 0,
-            pctOff: best.ssp && best.ssp > best.total * 1.02 ? Math.round((1 - best.total / best.ssp) * 100) : 0,
+            perNight: round2(best.total / altNights),
+            sspPerNight: hasAltSpread ? round2(best.ssp / altNights) : 0,
+            pctOff: hasAltSpread ? Math.round((1 - best.total / best.ssp) * 100) : 0,
             currency: best.currency || 'USD'
           });
         }
@@ -2222,9 +2612,9 @@
   }
 
   /* ==============================================================
-     STAGE 2: HOTEL MATCHED + BACKGROUND LIVE RATE LOOKUP
+     STAGE 2: HOTEL MATCHED + PARALLEL LIVE RATE & COMPETITOR CHECK
      ============================================================== */
-  function showHotelMatched(data, srcInfo, hotelId) {
+  function showHotelMatched(data, srcInfo, hotelId, rawUrl) {
     var effDates = resolveDates(data);
     var adults = Math.max(1, Number(data && data.adults) || 2);
     var matchStarted = Date.now();
@@ -2242,7 +2632,7 @@
     }
 
     var checkingText = hotelId
-      ? ('Checking live savings vs. ' + (srcInfo.label && srcInfo.label !== 'the hotel site' ? srcInfo.label : 'public rates'))
+      ? ('Verifying live rate vs. ' + (srcInfo.label && srcInfo.label !== 'the hotel site' ? srcInfo.label : 'public rates'))
       : 'Opening live member rates…';
 
     var html =
@@ -2264,15 +2654,27 @@
       return;
     }
 
-    // Immediately fire live rate lookup in parallel with the "HOTEL MATCHED" hold beat
-    fetchHotelLiveRate(hotelId, effDates, adults).then(function (rateJson) {
-      var savings = computeSavings(data, rateJson, hotelId, effDates);
+    // Reassure user cleanly if LiteAPI wholesale supplier lookup takes > 3.5s
+    var slowNoteTimer = setLater(function () {
+      var noteEl = byId('cg-match-note');
+      if (noteEl) noteEl.textContent = 'Still verifying live room availability…';
+    }, 3500);
+
+    // Fire BOTH live LiteAPI rates AND live competitor price verification in parallel
+    Promise.all([
+      fetchHotelLiveRate(hotelId, effDates, adults),
+      fetchCompetitorPrice(rawUrl || raw, data, srcInfo, effDates, adults)
+    ]).then(function (results) {
+      cancelLater(slowNoteTimer);
+      var rateJson = results[0];
+      var compResp = results[1];
+      var savings = computeExactSavings(data, rateJson, compResp, hotelId, effDates, srcInfo);
       var elapsed = Date.now() - matchStarted;
       var holdLeft = Math.max(0, MATCH_HOLD_MS - elapsed);
 
       setLater(function () {
         if (savings) {
-          showSavingsReveal(data, savings, srcInfo, effDates, adults, hotelId);
+          showSavingsReveal(data, savings, srcInfo, effDates, adults, hotelId, rateJson);
         } else {
           var noteEl = byId('cg-match-note');
           if (noteEl) noteEl.textContent = 'Checking flexible dates & nearby rates…';
@@ -2357,7 +2759,7 @@
 
     // Exact hotel match (or legacy ok response with hotelName) -> Stage 2 -> Stage 3
     if (data.hotelName || hotelId) {
-      showHotelMatched(data, srcInfo, hotelId);
+      showHotelMatched(data, srcInfo, hotelId, raw);
       return;
     }
 

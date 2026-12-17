@@ -172,9 +172,178 @@ export async function tryCrwHotelFallback(pageUrl, opts = {}) {
   }
 }
 
+export const PRICE_SCRAPE_TIMEOUT_MS = 2800;
+export const PRICE_SCRAPE_MAX_INFLIGHT = 4;
+export const PRICE_SCRAPE_CACHE_TTL_MS = 10 * 60 * 1000;
+export const PRICE_SCRAPE_CACHE_MAX = 300;
+
+let priceInflight = 0;
+const priceScrapeCache = new Map(); // cacheKey -> { t, value: { title, markdown, metadata } }
+
+const BOT_WALL_TITLE_RE = /bot or not|just a moment|attention required|access denied|captcha|verify you are human|enable javascript|pardon our interruption|perimeterx|datadome|robot check|are you a robot|human verification|403 forbidden|404 not found|page not found|forbidden/i;
+const BOT_WALL_HARD_BODY_RE = /bot or not|just a moment|attention required|access denied|verify you are human|please verify you are a human|enable javascript|pardon our interruption|perimeterx|datadome|robot check|are you a robot|press\s*(?:&|and)\s*hold|checking your browser|cloudflare ray id/i;
+const BOT_WALL_CAPTCHA_RE = /\bcaptcha\b/i;
+
+function normalizeScrapeCacheKey(pageUrl) {
+  const s = String(pageUrl || '').trim();
+  const hashIdx = s.indexOf('#');
+  return hashIdx === -1 ? s : s.slice(0, hashIdx);
+}
+
+function sweepPriceCache(now) {
+  for (const [k, v] of priceScrapeCache) {
+    if (!v || now - v.t > PRICE_SCRAPE_CACHE_TTL_MS) {
+      priceScrapeCache.delete(k);
+    }
+  }
+}
+
+export function isBotWallPage(title, markdown) {
+  const t = String(title || '').trim();
+  if (t && BOT_WALL_TITLE_RE.test(t)) return true;
+
+  const md = String(markdown || '').trim();
+  if (!md) return false;
+
+  // Check prominent opening region (or entire body for short challenge pages).
+  const head = md.slice(0, 1600);
+  if (BOT_WALL_HARD_BODY_RE.test(head)) return true;
+  if (md.length <= 2400 && BOT_WALL_HARD_BODY_RE.test(md)) return true;
+
+  // Reject CAPTCHA interstitials while ignoring standard "protected by reCAPTCHA" footers on full pages.
+  const strippedHead = head.replace(/(?:this\s+site\s+is\s+)?protected\s+by\s+recaptcha/gi, '');
+  if (BOT_WALL_CAPTCHA_RE.test(strippedHead)) return true;
+  if (md.length <= 1800) {
+    const strippedAll = md.replace(/(?:this\s+site\s+is\s+)?protected\s+by\s+recaptcha/gi, '');
+    if (BOT_WALL_CAPTCHA_RE.test(strippedAll)) return true;
+  }
+
+  return false;
+}
+
+/**
+ * Scrape a competitor hotel page via self-hosted FastCRW for price extraction.
+ * Uses separate concurrency & 10-min LRU cache from miss-only name fallback.
+ * Returns { title, markdown, metadata, ms, cached } or null. Never throws.
+ */
+export async function scrapeCompetitorPage(pageUrl, opts = {}) {
+  const {
+    timeoutMs = PRICE_SCRAPE_TIMEOUT_MS,
+    env = process.env,
+    fetchImpl = globalThis.fetch,
+    bypassCache = false,
+    nowFn = Date.now
+  } = opts;
+
+  const target = String(pageUrl || '').trim();
+  if (!/^https?:\/\//i.test(target)) return null;
+
+  const now = nowFn();
+  const cacheKey = normalizeScrapeCacheKey(target);
+
+  if (!bypassCache && priceScrapeCache.has(cacheKey)) {
+    const entry = priceScrapeCache.get(cacheKey);
+    if (entry && now - entry.t <= PRICE_SCRAPE_CACHE_TTL_MS) {
+      // LRU refresh
+      priceScrapeCache.delete(cacheKey);
+      priceScrapeCache.set(cacheKey, entry);
+      return {
+        title: entry.value.title,
+        markdown: entry.value.markdown,
+        metadata: entry.value.metadata,
+        ms: 0,
+        cached: true
+      };
+    }
+    priceScrapeCache.delete(cacheKey);
+  }
+
+  const { base, key } = getCrwConfig(env);
+  if (!base || !key) return null;
+
+  if (priceInflight >= PRICE_SCRAPE_MAX_INFLIGHT) {
+    return null; // queue full → fast-fail
+  }
+
+  priceInflight += 1;
+
+  const ctl = new AbortController();
+  const parsedTimeout = Number(timeoutMs);
+  const budget = Number.isFinite(parsedTimeout) && parsedTimeout > 0
+    ? Math.max(10, parsedTimeout)
+    : PRICE_SCRAPE_TIMEOUT_MS;
+  const started = nowFn();
+  let timer = null;
+  const timeoutPromise = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      ctl.abort();
+      reject(new Error('crw-price-timeout'));
+    }, budget);
+  });
+
+  try {
+    const fetchPromise = fetchImpl(`${base}/v1/scrape`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${key}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        url: target,
+        formats: ['markdown'],
+        deadlineMs: Math.max(400, budget - 150)
+      }),
+      signal: ctl.signal
+    });
+    // Prevent unhandled rejection if timeout settles before fetch aborts/rejects.
+    Promise.resolve(fetchPromise).catch(() => {});
+    const res = await Promise.race([fetchPromise, timeoutPromise]);
+    const json = await res.json().catch(() => ({}));
+    if (!res || !res.ok || json.success === false) return null;
+
+    const data = (json && json.data) || json || {};
+    const metadata = (data && data.metadata && typeof data.metadata === 'object') ? data.metadata : {};
+    const title = (typeof metadata.title === 'string' && metadata.title) || (typeof data.title === 'string' && data.title) || '';
+    const markdown = typeof data.markdown === 'string' ? data.markdown : '';
+
+    if (isBotWallPage(title, markdown)) return null;
+    if (!title.trim() && !markdown.trim() && Object.keys(metadata).length === 0) return null;
+
+    const value = { title, markdown, metadata };
+    const doneAt = nowFn();
+    sweepPriceCache(doneAt);
+    while (priceScrapeCache.size >= PRICE_SCRAPE_CACHE_MAX) {
+      const oldest = priceScrapeCache.keys().next().value;
+      if (oldest === undefined) break;
+      priceScrapeCache.delete(oldest);
+    }
+    priceScrapeCache.set(cacheKey, { t: doneAt, value });
+
+    return {
+      title,
+      markdown,
+      metadata,
+      ms: Math.max(0, doneAt - started),
+      cached: false
+    };
+  } catch {
+    return null; // timeout / network / parse error → fast-fail
+  } finally {
+    if (timer) clearTimeout(timer);
+    priceInflight = Math.max(0, priceInflight - 1);
+  }
+}
+
+/** Test seam */
+export function _resetPriceScrapeState() {
+  priceInflight = 0;
+  priceScrapeCache.clear();
+}
+
 /** Test seam */
 export function _resetCrwFallbackState() {
   inflight = 0;
   sessionCounts.clear();
   lastSessionSweep = 0;
+  _resetPriceScrapeState();
 }

@@ -8,7 +8,7 @@
 <link rel="preload" as="script" crossorigin href="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js">
 <script src="./support.js?v=116" defer></script>
 <script src="./cg-api.js?v=116" defer></script>
-<script src="./cg-rates.js?v=116" defer></script>
+<script src="./cg-rates.js?v=117" defer></script>
 <script src="./cg-analytics.js?v=1" defer></script>
 <style>x-dc{display:none}</style>
 <!-- Google Fonts live in the real document head, NOT in the x-dc helmet block:
@@ -577,7 +577,30 @@ class Component extends DCLogic {
 
   ratesBody(hotelId, P) {
     return { hotelIds: [hotelId], checkin: P.checkin, checkout: P.checkout,
-      occupancies: [{ adults: P.adults }], currency: 'USD', guestNationality: 'US', roomMapping: true };
+      occupancies: [{ adults: P.adults }], currency: 'USD', guestNationality: 'US',
+      roomMapping: true, timeout: 10 };
+  }
+
+  async fetchRatesStable(hotelId, P, opts) {
+    if (typeof cgFetchStableHotelRates === 'function') {
+      return cgFetchStableHotelRates(hotelId, P.checkin, P.checkout, P.adults, {
+        roomMapping: true,
+        timeout: 10,
+        ...(opts || {})
+      });
+    }
+    const primary = await this.api('/hotels/rates', {
+      method: 'POST',
+      body: JSON.stringify(this.ratesBody(hotelId, P))
+    }).catch(() => null);
+    if (this.flatRates(primary, hotelId).length) return primary;
+    const fbBody = { ...this.ratesBody(hotelId, P) };
+    delete fbBody.roomMapping;
+    const fallback = await this.api('/hotels/rates', {
+      method: 'POST',
+      body: JSON.stringify(fbBody)
+    }).catch(() => null);
+    return this.flatRates(fallback, hotelId).length ? fallback : primary;
   }
 
   async componentDidMount() {
@@ -598,21 +621,27 @@ class Component extends DCLogic {
       if (!hotelId && P.q) {
         const r = await this.api('/hotels/rates', { method: 'POST', body: JSON.stringify({
           aiSearch: P.q, checkin: P.checkin, checkout: P.checkout, occupancies: [{ adults: P.adults }],
-          currency: 'USD', guestNationality: 'US', includeHotelData: true, maxRatesPerHotel: 1, limit: 1 }) });
+          currency: 'USD', guestNationality: 'US', includeHotelData: true, maxRatesPerHotel: 1, limit: 1, timeout: 8 }) });
         hotelId = r.data && r.data[0] && r.data[0].hotelId;
       }
       if (!hotelId) hotelId = 'lp1a278';
       this._hotelId = hotelId;
+      const lockedSnap = (typeof cgLoadRateSnapshot === 'function')
+        ? cgLoadRateSnapshot(hotelId, P.checkin, P.checkout, P.adults, 'USD')
+        : null;
+      const ratesPromise = lockedSnap
+        ? Promise.resolve(lockedSnap)
+        : this.fetchRatesStable(hotelId, P).catch(() => null);
       const [details, reviews, rates] = await Promise.all([
         this.api('/data/hotel?hotelId=' + encodeURIComponent(hotelId)),
         this.api('/data/reviews?hotelId=' + encodeURIComponent(hotelId) + '&limit=30&getSentiment=true').catch(() => ({ data: [] })),
-        this.api('/hotels/rates', { method: 'POST', body: JSON.stringify(this.ratesBody(hotelId, P)) }).catch(() => null)
+        ratesPromise
       ]);
       const hotel = details.data || details;
       this.setState({ loading: false, hotel,
         reviews: Array.isArray(reviews.data) ? reviews.data : [],
         sentiment: reviews.sentimentAnalysis || reviews.sentiment_analysis || (reviews.data && reviews.data.sentimentAnalysis) || null,
-        rates: this.flatRates(rates) });
+        rates: this.flatRates(rates, hotelId) });
       this.fetchHighlights(hotelId, hotel);
     } catch (e) {
       this.setState({ loading: false, demo: true, hotel: this.demoHotel(), rates: this.demoRates(),
@@ -621,10 +650,13 @@ class Component extends DCLogic {
   }
   componentWillUnmount() { window.removeEventListener('scroll', this._scrollHandler); }
 
-  flatRates(rates) {
-    const roomTypes = (rates && rates.data && rates.data[0] && rates.data[0].roomTypes) || [];
+  flatRates(rates, hotelId) {
+    const rows = (rates && Array.isArray(rates.data)) ? rates.data : [];
+    const targetId = hotelId || this._hotelId;
+    const row = (targetId && rows.find(x => x && x.hotelId != null && String(x.hotelId) === String(targetId))) || rows[0];
+    const roomTypes = (row && row.roomTypes) || [];
     const flat = [];
-    roomTypes.forEach(rt => (rt.rates || []).forEach(r => flat.push(r)));
+    roomTypes.forEach(rt => (rt && rt.rates || []).forEach(r => flat.push(r)));
     return flat;
   }
 
@@ -651,8 +683,8 @@ class Component extends DCLogic {
     const P = { ...this._P, checkin: ci.value, checkout: co.value };
     this._P = P;
     this.setState({ ratesLoading: true });
-    this.api('/hotels/rates', { method: 'POST', body: JSON.stringify(this.ratesBody(this._hotelId, P)) })
-      .then(r => this.setState({ rates: this.flatRates(r), ratesLoading: false }))
+    this.fetchRatesStable(this._hotelId, P)
+      .then(r => this.setState({ rates: this.flatRates(r, this._hotelId), ratesLoading: false }))
       .catch(() => this.setState({ rates: this.state.demo ? this.demoRates() : [], ratesLoading: false }));
   };
 
@@ -915,28 +947,68 @@ class Component extends DCLogic {
 
     // ---- room groups ----
     const rooms = hotel.rooms || [];
-    const findRoom = (r) => rooms.find(x => String(x.id) === String(r.mappedRoomId)) ||
-      rooms.find(x => (x.roomName || '').toLowerCase() === (r.name || '').toLowerCase()) || null;
+    const normRoom = (s) => String(s || '').toLowerCase()
+      .replace(/\bnonsmoking\b/g, 'non smoking')
+      .replace(/\bnon-smoking\b/g, 'non smoking')
+      .replace(/\btwo\b/g, '2').replace(/\bone\b/g, '1').replace(/\bthree\b/g, '3')
+      .replace(/[^a-z0-9]+/g, ' ').trim();
+    const findRoom = (r) => {
+      if (!r || !rooms.length) return null;
+      if (r.mappedRoomId != null && r.mappedRoomId !== '') {
+        const byId = rooms.find(x => x && x.id != null && String(x.id) === String(r.mappedRoomId));
+        if (byId) return byId;
+      }
+      const rName = (r.name || r.roomName || '').trim();
+      if (!rName) return null;
+      const exact = rooms.find(x => x && (x.roomName || '').trim().toLowerCase() === rName.toLowerCase());
+      if (exact) return exact;
+      const rNorm = normRoom(rName);
+      if (!rNorm) return null;
+      const rTokens = new Set(rNorm.split(' ').filter(t => t.length > 1 || /^\d$/.test(t)));
+      const bedRe = /\b(king|queen|twin|double|suite|studio|penthouse|villa|bunk)\b/;
+      const rBed = rNorm.match(bedRe);
+      let bestRoom = null;
+      let bestScore = 0;
+      rooms.forEach(x => {
+        if (!x || !x.roomName) return;
+        const xNorm = normRoom(x.roomName);
+        if (!xNorm) return;
+        const xBed = xNorm.match(bedRe);
+        if (rBed && xBed && rBed[1] !== xBed[1]) return;
+        const xTokens = xNorm.split(' ').filter(t => t.length > 1 || /^\d$/.test(t));
+        let hits = 0;
+        xTokens.forEach(t => { if (rTokens.has(t)) hits++; });
+        const score = hits / Math.max(1, Math.min(rTokens.size, xTokens.length));
+        if (hits >= 2 && score > bestScore) { bestScore = score; bestRoom = x; }
+      });
+      return bestScore >= 0.5 ? bestRoom : null;
+    };
     const groupsMap = {}; const order = [];
     S.rates.forEach(r => {
-      const key = r.name || r.roomName || 'Room';
+      if (!r) return;
+      const key = (r.name || r.roomName || '').trim() || 'Standard Room';
       if (!groupsMap[key]) { groupsMap[key] = []; order.push(key); }
       groupsMap[key].push(r);
     });
     let minNight = Infinity;
+    let minCur = 'USD';
     const roomGroups = order.map((key, gi) => {
       const list = groupsMap[key];
       const room = findRoom(list[0]) || {};
-      const photos = (room.photos || []).map(p => p.url || p.hd_url).filter(Boolean);
+      const photos = (room.photos || []).map(p => p && (p.url || p.hd_url)).filter(Boolean);
       if (!photos.length) photos.push(imgs[(gi + 1) % n]);
-      const pi = (S.roomImg[gi] || 0) % photos.length;
+      const pi = (S.roomImg[key] || 0) % photos.length;
       const rateRows = list.map((r, ri) => {
         const totalObj = r.retailRate && r.retailRate.total && r.retailRate.total[0];
         if (!totalObj) return null;
-        const perNight = Number(totalObj.amount) / nights;
-        if (perNight < minNight) minNight = perNight;
+        const amt = Number(totalObj.amount);
+        if (!isFinite(amt) || amt <= 0) return null;
+        const cur = totalObj.currency || 'USD';
+        const perNight = (typeof cgPerNight === 'function') ? cgPerNight(amt, nights) : (amt / nights);
+        if (perNight < minNight) { minNight = perNight; minCur = cur; }
         const ssp = r.retailRate.suggestedSellingPrice && r.retailRate.suggestedSellingPrice[0];
-        const sspNight = ssp ? Number(ssp.amount) / nights : 0;
+        const sspAmt = ssp ? Number(ssp.amount) : NaN;
+        const sspNight = isFinite(sspAmt) && sspAmt > 0 ? ((typeof cgPerNight === 'function') ? cgPerNight(sspAmt, nights) : (sspAmt / nights)) : 0;
         const hasStrike = sspNight > perNight * CG_STRIKE;
         const board = r.boardName || 'Room only';
         const hasBreakfast = /breakfast|half board|full board|all incl/i.test(board);
@@ -945,11 +1017,13 @@ class Component extends DCLogic {
         const cancelAt = refundable && cpi ? this.fmtCancel(cpi.cancelTime) : '';
         if (S.bfOnly && !hasBreakfast) return null;
         if (S.fcOnly && !refundable) return null;
+        const fmtMoney = (v) => (typeof cgMoney === 'function') ? cgMoney(v, cur) : this.money(v);
         const infoIcon = React.createElement('svg', { width: 15, height: 15, viewBox: '0 0 24 24', fill: 'none', stroke: '#7b8794', strokeWidth: 1.8, style: { flexShrink: 0, marginTop: 2 } },
           React.createElement('circle', { cx: 12, cy: 12, r: 9 }), React.createElement('path', { d: 'M12 11v5M12 7.5h.01', strokeLinecap: 'round' }));
         const checkIcon = React.createElement('svg', { width: 15, height: 15, viewBox: '0 0 24 24', fill: 'none', stroke: '#0bb060', strokeWidth: 2.4, strokeLinecap: 'round', style: { flexShrink: 0, marginTop: 2 } },
           React.createElement('polyline', { points: '4.5 12.5 9.5 17.5 19.5 6.5' }));
         return {
+          _amt: amt,
           board: hasBreakfast ? 'Room with Breakfast' : board,
           mealLine: hasBreakfast ? 'Breakfast' : 'No meals included',
           mealColor: hasBreakfast ? '#0d7a4d' : '#5a6a7a',
@@ -958,31 +1032,32 @@ class Component extends DCLogic {
           refundColor: refundable ? '#0d7a4d' : '#5a6a7a',
           refundIcon: refundable ? checkIcon : infoIcon,
           discount: hasStrike ? Math.round((1 - perNight / sspNight) * 100) + '%' : '',
-          price: this.money(perNight), strike: hasStrike ? this.money(sspNight) : '',
+          price: fmtMoney(perNight), strike: hasStrike ? fmtMoney(sspNight) : '',
           stayLine: nights + (nights === 1 ? ' night' : ' nights') + ', 1 room',
           rowBorder: ri === 0 ? 'none' : '1px solid #f2f4f7',
           href: '/checkout?hotelId=' + encodeURIComponent(this._hotelId || '') +
             '&checkin=' + P.checkin + '&checkout=' + P.checkout + '&adults=' + P.adults +
             '&room=' + encodeURIComponent(key) + '&board=' + encodeURIComponent(board) +
-            '&price=' + Math.round(Number(totalObj.amount)) + '&refund=' + (refundable ? '1' : '0')
+            '&price=' + Math.round(amt) + '&refund=' + (refundable ? '1' : '0')
         };
-      }).filter(Boolean);
-      // fix row borders after filtering
+      }).filter(Boolean).sort((a, b) => a._amt - b._amt);
+      // fix row borders after filtering and sorting
       rateRows.forEach((r, i) => { r.rowBorder = i === 0 ? 'none' : '1px solid #f2f4f7'; });
       if (!rateRows.length) return null;
       return {
+        _minAmt: rateRows[0]._amt,
         title: '1 x ' + key,
         imgEl: this.imgEl(photos[pi], key, null, 384),
         imgCount: (pi + 1) + ' / ' + photos.length,
-        prevImg: () => this.setState(s => ({ roomImg: { ...s.roomImg, [gi]: (pi - 1 + photos.length) % photos.length } })),
-        nextImg: () => this.setState(s => ({ roomImg: { ...s.roomImg, [gi]: (pi + 1) % photos.length } })),
+        prevImg: () => this.setState(s => ({ roomImg: { ...s.roomImg, [key]: (pi - 1 + photos.length) % photos.length } })),
+        nextImg: () => this.setState(s => ({ roomImg: { ...s.roomImg, [key]: (pi + 1) % photos.length } })),
         size: room.roomSizeSquare ? room.roomSizeSquare + ' sqm' : '',
-        sleeps: 'Sleeps ' + (room.maxOccupancy || P.adults + 1),
+        sleeps: 'Sleeps ' + (room.maxOccupancy || (list[0] && list[0].maxOccupancy) || P.adults + 1),
         hasAmenities: !!(room.amenities && room.amenities.length),
         amenities: (room.amenities || []).slice(0, 4).map(a => ({ name: typeof a === 'string' ? a : a.name })),
         rateRows
       };
-    }).filter(Boolean);
+    }).filter(Boolean).sort((a, b) => a._minAmt - b._minAmt);
 
     // ---- reviews ----
     const sorted = S.reviews.slice().sort((a, b) => {
@@ -1019,7 +1094,7 @@ class Component extends DCLogic {
       lightboxNext: (e) => { e.stopPropagation(); this.setState(s => ({ imgIdx: (s.imgIdx + 1) % n })); },
       hotelName: hotel.name || 'Hotel', starsRow: '★★★★★'.slice(0, stars),
       addressLine: [hotel.address, hotel.city, hotel.country].filter(Boolean).join(', '),
-      fromPrice: isFinite(minNight) ? this.money(minNight) : '—',
+      fromPrice: isFinite(minNight) ? ((typeof cgMoney === 'function') ? cgMoney(minNight, minCur) : this.money(minNight)) : '—',
       score: rating ? rating.toFixed(1) : '—', scoreLabel: this.scoreWord(rating), scoreColor: this.scoreColor(rating),
       reviewCountLabel: reviewCount.toLocaleString() + ' reviews',
       highlights: S.highlights.length ? S.highlights : this.localHighlights(hotel),

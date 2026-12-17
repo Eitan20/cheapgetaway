@@ -51,6 +51,14 @@ const { default: bookingEmailHandler } = await import(pathToFileURL(join(ROOT, '
 const { default: recommendedHandler } = await import(pathToFileURL(join(ROOT, 'api', 'recommended.js')).href);
 const { default: searchIntentHandler } = await import(pathToFileURL(join(ROOT, 'api', 'search-intent.js')).href);
 
+let competitorPriceHandler = null;
+async function getCompetitorPriceHandler() {
+  if (competitorPriceHandler) return competitorPriceHandler;
+  const mod = await import(pathToFileURL(join(ROOT, 'api', 'competitor-price.js')).href);
+  competitorPriceHandler = mod.default;
+  return competitorPriceHandler;
+}
+
 function makeRes(res) {
   const api = {
     status(code) { res.statusCode = code; return api; },
@@ -161,6 +169,23 @@ const server = createServer(async (req, res) => {
   if (pathname === '/api/search-intent') {
     try { await searchIntentHandler(req, makeRes(res)); }
     catch (err) { res.statusCode = 500; res.end(JSON.stringify({ error: 'handler threw', detail: String(err) })); }
+    return;
+  }
+
+  // /api/competitor-price -> FastCRW + Regex/Jev competitor price verification.
+  if (pathname === '/api/competitor-price') {
+    const query = {};
+    for (const [k, v] of url.searchParams) query[k] = v;
+    req.query = query;
+    try {
+      const handler = await getCompetitorPriceHandler();
+      await handler(req, makeRes(res));
+    } catch (err) {
+      const missing = err && (err.code === 'ERR_MODULE_NOT_FOUND' || err.code === 'ENOENT');
+      res.statusCode = missing ? 503 : 500;
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify({ error: missing ? 'competitor-price-unavailable' : 'handler threw', detail: String(err) }));
+    }
     return;
   }
 

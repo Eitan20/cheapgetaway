@@ -8,7 +8,7 @@
 <link rel="preload" as="script" crossorigin href="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js">
 <script src="./support.js?v=116" defer></script>
 <script src="./cg-api.js?v=116" defer></script>
-<script src="./cg-rates.js?v=116" defer></script>
+<script src="./cg-rates.js?v=117" defer></script>
 <script src="./cg-analytics.js?v=1" defer></script>
 <style>x-dc{display:none}</style>
 <!-- Google Fonts live in the real document head, NOT in the x-dc helmet block:
@@ -413,6 +413,19 @@ class Component extends DCLogic {
       const a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
       if (!a) return;
       const href = a.getAttribute('href') || '';
+      if (href.indexOf('/hotel-detail?') === 0 && typeof cgSaveRateSnapshot === 'function' && !this.state.demo) {
+        try {
+          const qs = new URLSearchParams(href.split('?')[1] || '');
+          const hid = qs.get('hotelId') || '';
+          const ci = qs.get('checkin') || (this._P && this._P.checkin) || '';
+          const co = qs.get('checkout') || (this._P && this._P.checkout) || '';
+          const ad = Number(qs.get('adults') || (this._P && this._P.adults) || 2);
+          const row = hid && (this.state.results || []).find(x => x && String(x.hotelId) === String(hid));
+          if (row && Array.isArray(row.roomTypes) && row.roomTypes.length) {
+            cgSaveRateSnapshot(hid, ci, co, ad, { data: [row] }, 'USD');
+          }
+        } catch (errSnap) { /* ignore storage errors */ }
+      }
       if (href.indexOf('.dc.html') === -1) return;
       e.preventDefault(); e.stopPropagation();
       window.location.href = href;
@@ -528,12 +541,13 @@ class Component extends DCLogic {
     this.setState({ loading: true });
     try {
       const baseBody = { checkin: P.checkin, checkout: P.checkout, occupancies: [{ adults: P.adults }],
-        currency: 'USD', guestNationality: 'US', includeHotelData: true, limit: 25 };
+        currency: 'USD', guestNationality: 'US', includeHotelData: true, limit: 25, timeout: 8 };
       const body = { ...baseBody };
       let intentMeta = { intent: 'place', hotelName: '', cityHint: '', countryHint: '' };
       if (P.hotelId) {
         intentMeta = { intent: 'hotel_name', hotelName: P.hn || P.q, cityHint: P.city || '', countryHint: P.cc || '' };
         body.hotelIds = [P.hotelId];
+        body.timeout = 10;
       } else if (P.aiQ) {
         body.aiSearch = P.aiQ;
         intentMeta = { intent: 'ai_vibe', hotelName: '', cityHint: '', countryHint: '' };
@@ -622,35 +636,71 @@ class Component extends DCLogic {
       if (types.length) body.hotelTypeIds = [...new Set(types)];
       if (S.fMeal !== 'any') body.boardType = S.fMeal;
       else if (S.fBreakfast) body.boardType = 'BI';
-      let rateResp = await this.postRates(body);
-      // Typed hotel_name with bad/missing geo used to 400 → silent demo. Retry once
-      // with corrected countryCode/cityName, then aiSearch, so users still see live prices.
-      if (!rateResp.ok && intentMeta.intent === 'hotel_name' && !P.placeId && !P.aiQ) {
-        const hotelName = (intentMeta.hotelName || P.q || '').trim() || P.q;
-        const cityName = intentMeta.cityHint || '';
-        const countryCode = intentMeta.countryHint || this.countryFromCity(cityName) || this.countryFromQuery(P.q);
-        if (countryCode || cityName) {
-          const retry = { ...baseBody, hotelName };
-          if (countryCode) retry.countryCode = countryCode;
-          if (cityName) retry.cityName = cityName;
-          rateResp = await this.postRates(retry);
-        }
-        if (!rateResp.ok) {
-          rateResp = await this.postRates({ ...baseBody, aiSearch: P.q });
+
+      const hasServerFilters = Boolean(fac.length || types.length || S.fMeal !== 'any' || S.fBreakfast);
+      let pinnedSnapRow = null;
+      if (P.hotelId && !hasServerFilters && typeof cgLoadRateSnapshot === 'function') {
+        const snap = cgLoadRateSnapshot(P.hotelId, P.checkin, P.checkout, P.adults, 'USD');
+        if (snap && Array.isArray(snap.data) && snap.data.length) {
+          const snapHotels = Array.isArray(snap.hotels) ? snap.hotels : [];
+          const found = snap.data.find(x => x && String(x.hotelId) === String(P.hotelId)) || snap.data[0];
+          if (found && cgBestRate(found) && cgBestRate(found).total > 0) {
+            pinnedSnapRow = {
+              ...found,
+              hotelId: found.hotelId || P.hotelId,
+              hotelData: found.hotelData || snapHotels.find(h => h && h.id === (found.hotelId || P.hotelId)) || {}
+            };
+          }
         }
       }
-      if (!rateResp.ok || !rateResp.json) throw new Error('API ' + (rateResp.status || 0));
-      const r = rateResp.json;
-      const hotels = r.hotels || [];
-      const firstRows = (r.data || []).map(x => ({ ...x, hotelData: x.hotelData || hotels.find(h => h.id === x.hotelId) || {} }));
+
+      let firstRows = [];
+      if (pinnedSnapRow) {
+        firstRows = [pinnedSnapRow];
+      } else {
+        let rateResp = await this.postRates(body);
+        // Typed hotel_name with bad/missing geo used to 400 → silent demo. Retry once
+        // with corrected countryCode/cityName, then aiSearch, so users still see live prices.
+        if (!rateResp.ok && intentMeta.intent === 'hotel_name' && !P.placeId && !P.aiQ) {
+          const hotelName = (intentMeta.hotelName || P.q || '').trim() || P.q;
+          const cityName = intentMeta.cityHint || '';
+          const countryCode = intentMeta.countryHint || this.countryFromCity(cityName) || this.countryFromQuery(P.q);
+          if (countryCode || cityName) {
+            const retry = { ...baseBody, hotelName };
+            if (countryCode) retry.countryCode = countryCode;
+            if (cityName) retry.cityName = cityName;
+            rateResp = await this.postRates(retry);
+          }
+          if (!rateResp.ok) {
+            rateResp = await this.postRates({ ...baseBody, aiSearch: P.q });
+          }
+        }
+        if (!rateResp.ok || !rateResp.json) throw new Error('API ' + (rateResp.status || 0));
+        const r = rateResp.json;
+        const hotels = r.hotels || [];
+        firstRows = (r.data || []).map(x => ({ ...x, hotelData: x.hotelData || hotels.find(h => h.id === x.hotelId) || {} }));
+      }
+
       let rows = firstRows;
       if (P.hotelId) {
-        // Pinned import: make sure the hotel exists as a row even without
-        // live rates, then add same-city neighbours below it.
-        if (!rows.some(x => x.hotelId === P.hotelId)) {
+        // Pinned import: make sure the hotel exists as a row with full hotelData
+        // even without live rates, then add same-city neighbours below it.
+        const existingPinned = rows.find(x => x.hotelId === P.hotelId);
+        if (!existingPinned || !(existingPinned.hotelData && existingPinned.hotelData.name)) {
           let hd = {};
           try { const dh = await this.api('/data/hotel?hotelId=' + encodeURIComponent(P.hotelId)); hd = (dh && dh.data) || {}; } catch (eH) { hd = {}; }
-          rows = [{ hotelId: P.hotelId, hotelData: { ...hd, name: hd.name || P.hn || P.q, city_name: hd.city || P.city, main_photo: hd.main_photo || (hd.hotelImages && hd.hotelImages[0] && hd.hotelImages[0].url) || '' }, roomTypes: [] }];
+          const hydratedHd = {
+            ...(existingPinned && existingPinned.hotelData ? existingPinned.hotelData : {}),
+            ...hd,
+            name: hd.name || (existingPinned && existingPinned.hotelData && existingPinned.hotelData.name) || P.hn || P.q,
+            city_name: hd.city || (existingPinned && existingPinned.hotelData && existingPinned.hotelData.city_name) || P.city,
+            main_photo: hd.main_photo || (existingPinned && existingPinned.hotelData && existingPinned.hotelData.main_photo) || (hd.hotelImages && hd.hotelImages[0] && hd.hotelImages[0].url) || ''
+          };
+          if (existingPinned) {
+            existingPinned.hotelData = hydratedHd;
+          } else {
+            rows = [{ hotelId: P.hotelId, hotelData: hydratedHd, roomTypes: [] }];
+          }
         }
         if (P.city && P.cc) {
           try {
@@ -676,7 +726,7 @@ class Component extends DCLogic {
             const extra = await this.postRates({
               hotelIds: missing, checkin: P.checkin, checkout: P.checkout,
               occupancies: [{ adults: P.adults }], currency: 'USD', guestNationality: 'US',
-              includeHotelData: true
+              includeHotelData: true, timeout: 8
             });
             if (extra.ok && extra.json) {
               const eh = extra.json.hotels || [];
@@ -694,16 +744,21 @@ class Component extends DCLogic {
       // so prices agree across pages; keep the first call's hotelData
       // (name/photo/rating/geo) either way.
       const pricedSource = rows;
-      const hotelIds = pricedSource.map(x => x.hotelId).filter(Boolean);
+      const hotelIds = pricedSource
+        .map(x => x.hotelId)
+        .filter(id => Boolean(id) && !(pinnedSnapRow && String(id) === String(P.hotelId)));
       if (hotelIds.length) {
         try {
           const r2 = await this.api('/hotels/rates', { method: 'POST', body: JSON.stringify({
             hotelIds, checkin: P.checkin, checkout: P.checkout, occupancies: [{ adults: P.adults }],
-            currency: 'USD', guestNationality: 'US'
+            currency: 'USD', guestNationality: 'US', timeout: 8
           }) });
           const rateMap = {};
           (r2.data || []).forEach(x => { rateMap[x.hotelId] = x; });
           rows = pricedSource.map(x => {
+            if (pinnedSnapRow && String(x.hotelId) === String(P.hotelId)) {
+              return { ...x, roomTypes: pinnedSnapRow.roomTypes || x.roomTypes || [] };
+            }
             const priced = rateMap[x.hotelId];
             // Hotel absent/rate-less in the second response: drop its rates
             // rather than keep the (possibly stale) first-response rate, so
@@ -714,6 +769,12 @@ class Component extends DCLogic {
           // Second call failed entirely: fall back to the prior rows
           // rather than showing nothing.
           rows = pricedSource;
+        }
+      }
+      if (P.hotelId && !hasServerFilters && typeof cgSaveRateSnapshot === 'function') {
+        const pinnedFinal = rows.find(x => x && String(x.hotelId) === String(P.hotelId));
+        if (pinnedFinal && cgBestRate(pinnedFinal) && cgBestRate(pinnedFinal).total > 0) {
+          cgSaveRateSnapshot(P.hotelId, P.checkin, P.checkout, P.adults, { data: [pinnedFinal] }, 'USD');
         }
       }
       this.setState({
