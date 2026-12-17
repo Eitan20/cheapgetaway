@@ -8,7 +8,7 @@
 <link rel="preload" as="script" crossorigin href="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js">
 <script src="./support.js?v=116" defer></script>
 <script src="./cg-api.js?v=116" defer></script>
-<script src="./cg-rates.js?v=117" defer></script>
+<script src="./cg-rates.js?v=118" defer></script>
 <script src="./cg-analytics.js?v=1" defer></script>
 <style>x-dc{display:none}</style>
 <!-- Google Fonts live in the real document head, NOT in the x-dc helmet block:
@@ -75,7 +75,7 @@
     .cg-sr-aside input[type=range]{font-size:16px;min-height:44px;}
     .cg-sr-aside label{min-height:44px!important;}
     .cg-sr-clearfilters{font-size:12px!important;min-height:44px!important;}
-    .cg-sr-reviewbox,.cg-sr-off,.cg-sr-per,.cg-sr-staynote{font-size:12px!important;}
+    .cg-sr-reviewbox,.cg-sr-off,.cg-sr-per,.cg-sr-taxnote,.cg-sr-propfee,.cg-sr-staynote{font-size:12px!important;}
     .cg-club-eyebrow,.cg-club-note,.cg-club-eglabel,.cg-club-egsub{font-size:12px!important;}
     .cg-club-fine{font-size:12px!important;line-height:1.45!important;}
     .cg-sr-footlink{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;}
@@ -92,6 +92,8 @@
     .cg-sr-details{flex-direction:column!important;gap:12px!important;padding:16px!important;}
     .cg-sr-info{flex:1 1 auto!important;}
     .cg-sr-price{align-items:flex-start!important;width:100%!important;}
+    .cg-sr-pricebox{align-items:flex-start!important;}
+    .cg-sr-taxnote,.cg-sr-propfee,.cg-sr-staynote{text-align:left!important;}
     .cg-sr-navjoin{padding:12px 20px!important;order:2;margin-left:auto;}
     .cg-sr-navrow{gap:10px!important;padding:10px 14px!important;}
     .cg-sr-navform{order:3;}
@@ -319,16 +321,22 @@
               <span class="cg-sr-reviewbox" style="display:flex;flex-direction:column;align-items:flex-end;font-size:11.5px;line-height:1.35;"><strong style="font-size:13px;color:#0b0f1f;">{{ h.scoreLabel }}</strong><span style="color:#52586b;font-weight:600;">{{ h.reviews }}</span></span>
               <span style="background:#0e1556;color:#fff;font-weight:900;font-size:14px;padding:7px 10px;border-radius:11px 11px 11px 2px;">{{ h.score }}</span>
             </div>
-            <div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px;">
+            <div class="cg-sr-pricebox" style="display:flex;flex-direction:column;align-items:flex-end;gap:2px;">
               <sc-if value="{{ h.offPct }}" hint-placeholder-val="">
                 <span class="cg-sr-off" style="background:#1d9e55;color:#fff;font-weight:900;font-size:11.5px;padding:4px 10px;border-radius:999px;margin-bottom:4px;">{{ h.offPct }} off</span>
               </sc-if>
               <span style="display:flex;align-items:baseline;gap:8px;">
                 <sc-if value="{{ h.strike }}" hint-placeholder-val=""><span style="text-decoration:line-through;color:#5d6478;font-size:13px;font-weight:700;">{{ h.strike }}</span></sc-if>
                 <strong style="font-size:21px;color:#0e1556;font-weight:900;">{{ h.price }}</strong>
-                <span class="cg-sr-per" style="font-size:11.5px;color:#52586b;font-weight:600;">/ night</span>
+                <sc-if value="{{ h.hasPrice }}" hint-placeholder-val="{{ true }}"><span class="cg-sr-per" style="font-size:11.5px;color:#52586b;font-weight:600;">/ night</span></sc-if>
               </span>
-              <span class="cg-sr-staynote" style="font-size:11px;color:#52586b;font-weight:600;">{{ h.stayNote }}</span>
+              <sc-if value="{{ h.taxLine }}" hint-placeholder-val="">
+                <span class="cg-sr-taxnote" style="font-size:11.5px;color:#52586b;font-weight:700;text-align:right;">{{ h.taxLine }}</span>
+              </sc-if>
+              <sc-if value="{{ h.propFeeLine }}" hint-placeholder-val="">
+                <span class="cg-sr-propfee" style="font-size:11.5px;color:#b74800;font-weight:700;text-align:right;">{{ h.propFeeLine }}</span>
+              </sc-if>
+              <span class="cg-sr-staynote" style="font-size:11px;color:#52586b;font-weight:600;text-align:right;">{{ h.stayNote }}</span>
               <a href="{{ h.href }}" class="cg-sr-cta" style="margin-top:8px;background:#38b6ff;color:#0e1556;font-weight:800;font-size:13px;padding:9px 20px;border-radius:999px;display:flex;align-items:center;gap:7px;" style-hover="background:#2da1e6;color:#fff;">See availability <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round"><polyline points="9 5 16 12 9 19"></polyline></svg></a>
             </div>
           </div>
@@ -795,15 +803,26 @@ class Component extends DCLogic {
   }
 
   demoResults() {
-    const mk = (id, name, address, city, img, rating, stars, reviews, total, ssp, rfn) => ({
+    const mk = (id, name, address, city, img, rating, stars, reviews, total, ssp, rfn, taxesAndFees) => ({
       hotelId: id, hotelData: { name, address, city_name: city, main_photo: img, rating, stars, review_count: reviews },
-      roomTypes: [{ rates: [{ retailRate: { total: [{ amount: total, currency: 'USD' }], suggestedSellingPrice: [{ amount: ssp, currency: 'USD' }] }, cancellationPolicies: { refundableTag: rfn ? 'RFN' : 'NRFN' } }] }]
+      roomTypes: [{ rates: [{ retailRate: { total: [{ amount: total, currency: 'USD' }], suggestedSellingPrice: [{ amount: ssp, currency: 'USD' }], taxesAndFees: taxesAndFees || [] }, cancellationPolicies: { refundableTag: rfn ? 'RFN' : 'NRFN' } }] }]
     });
     return [
-      mk('lp1a278', 'Downtown Grand Hotel & Casino', '206 N 3rd St', 'Las Vegas', 'assets/weekend-family.webp', 8.6, 4, 2418, 267, 402, true),
-      mk('lp1a7fc', 'The Strip Skyline Resort', 'Las Vegas Blvd S', 'Las Vegas', 'assets/quickvibe-poolside.webp', 9.1, 5, 1104, 341, 512, true),
-      mk('lp1a88f', 'Fremont Corner Stay', 'Fremont St', 'Las Vegas', 'assets/quickvibe-city.webp', 8.2, 3, 664, 129, 188, false),
-      mk('lp194b6', 'Oasis Pool Suites', 'Paradise Rd', 'Las Vegas', 'assets/quickvibe-romantic.webp', 9.4, 5, 351, 428, 655, true)
+      mk('lp1a278', 'Downtown Grand Hotel & Casino', '206 N 3rd St', 'Las Vegas', 'assets/weekend-family.webp', 8.6, 4, 2418, 267, 402, true, [
+        { included: true, description: 'TAX', amount: 31.50, currency: 'USD' },
+        { included: false, description: 'Resort fee', amount: 149.85, currency: 'USD' }
+      ]),
+      mk('lp1a7fc', 'The Strip Skyline Resort', 'Las Vegas Blvd S', 'Las Vegas', 'assets/quickvibe-poolside.webp', 9.1, 5, 1104, 341, 512, true, [
+        { included: true, description: 'TAX', amount: 40.24, currency: 'USD' },
+        { included: false, description: 'Resort fee', amount: 165.00, currency: 'USD' }
+      ]),
+      mk('lp1a88f', 'Fremont Corner Stay', 'Fremont St', 'Las Vegas', 'assets/quickvibe-city.webp', 8.2, 3, 664, 129, 188, false, [
+        { included: true, description: 'TAX', amount: 15.22, currency: 'USD' }
+      ]),
+      mk('lp194b6', 'Oasis Pool Suites', 'Paradise Rd', 'Las Vegas', 'assets/quickvibe-romantic.webp', 9.4, 5, 351, 428, 655, true, [
+        { included: true, description: 'TAX', amount: 50.50, currency: 'USD' },
+        { included: false, description: 'Resort fee', amount: 135.00, currency: 'USD' }
+      ])
     ];
   }
 
@@ -962,20 +981,24 @@ class Component extends DCLogic {
     const S = this.state, P = this._P || this.params(), nights = this.nights(P);
     const rows = S.results.map(x => {
       const hd = x.hotelData || {};
-      const best = cgBestRate(x);
+      const best = (typeof cgBestRateDetailed === 'function') ? cgBestRateDetailed(x) : cgBestRate(x);
       const total = best ? best.total : 0;
       const sspAmt = (best && best.ssp) || 0;
       // Find the specific rate plan matching the chosen cheapest total, so
-      // refundability/board reflect the same rate the price is computed from.
-      const roomTypes = x.roomTypes || [];
-      let rate = null;
-      roomTypes.forEach(rt => (rt.rates || []).forEach(r => {
-        const t = r.retailRate && r.retailRate.total && r.retailRate.total[0];
-        if (t && best && Number(t.amount) === best.total) rate = r;
-      }));
+      // refundability, board, and tax breakdown all reflect the exact same rate.
+      let rate = (best && best.rate) || null;
+      if (!rate) {
+        const roomTypes = x.roomTypes || [];
+        roomTypes.forEach(rt => (rt.rates || []).forEach(r => {
+          const t = r.retailRate && r.retailRate.total && r.retailRate.total[0];
+          if (t && best && Number(t.amount) === best.total) rate = r;
+        }));
+      }
+      const bd = (rate && typeof cgRateBreakdown === 'function') ? cgRateBreakdown(rate, nights) : null;
       const refundable = rate && (!rate.cancellationPolicies || rate.cancellationPolicies.refundableTag !== 'NRFN');
       const board = String((rate && rate.boardName) || '').toLowerCase();
-      return { hd, total, sspAmt, currency: (best && best.currency) || 'USD', refundable, perNight: cgPerNight(total, nights), board,
+      const displayPerNight = bd ? bd.displayPerNight : cgPerNight(total, nights);
+      return { hd, total, sspAmt, bd, currency: (best && best.currency) || 'USD', refundable, perNight: displayPerNight, board,
         lat: Number(hd.latitude || hd.lat) || null, lng: Number(hd.longitude || hd.lng || hd.lon) || null,
         brand: hd.chain || hd.chain_name || '', hood: hd.district || hd.zone || hd.neighborhood || '',
         rating: Number(hd.rating) || 0, stars: Math.max(1, Math.min(5, Math.round(Number(hd.stars) || 4))),
@@ -1020,7 +1043,15 @@ class Component extends DCLogic {
       const proxiedImg = (typeof cgImg === 'function') ? cgImg(img, 640) : img;
       const imgProps = { src: proxiedImg, alt: r.name, loading: 'lazy', decoding: 'async', onError: (e) => { if (e.target.src !== img) { e.target.srcset = ''; e.target.src = img; } }, style: { width: '100%', height: '100%', objectFit: 'cover', display: 'block' } };
       if (isAbsImg) { imgProps.srcSet = [384, 640].map(x => cgImg(img, x) + ' ' + x + 'w').join(', '); imgProps.sizes = '(max-width:480px) 100vw, 240px'; }
-      const off = r.sspAmt > r.total * CG_STRIKE ? Math.round((1 - r.total / r.sspAmt) * 100) : 0;
+      const bd = r.bd;
+      const hasPrice = r.total > 0;
+      const off = bd ? bd.offPct : (r.sspAmt > r.total * CG_STRIKE ? Math.round((1 - r.total / r.sspAmt) * 100) : 0);
+      const strike = bd
+        ? (bd.hasStrike ? cgMoney(bd.sspDisplayPerNight, bd.currency) : '')
+        : (r.sspAmt > r.total * CG_STRIKE ? cgMoney(cgPerNight(r.sspAmt, nights), r.currency) : '');
+      const taxLines = (typeof cgFormatTaxLines === 'function')
+        ? cgFormatTaxLines(bd, nights)
+        : { taxLine: '', propFeeLine: '', stayNote: nights + (nights === 1 ? ' night' : ' nights') + ', 1 room' };
       return {
         showClub: index === 0 && !S.loading,
         name: r.name, stars: '★★★★★'.slice(0, r.stars),
@@ -1029,11 +1060,14 @@ class Component extends DCLogic {
         refundable: r.refundable,
         score: r.rating ? r.rating.toFixed(1) : '—', scoreLabel: r.rating ? this.scoreWord(r.rating) : '',
         reviews: r.hd.review_count ? Number(r.hd.review_count).toLocaleString() + ' reviews' : '',
-        price: r.total > 0 ? cgMoney(r.perNight, r.currency) : 'See dates',
-        strike: r.sspAmt > r.total * CG_STRIKE ? cgMoney(cgPerNight(r.sspAmt, nights), r.currency) : '',
+        hasPrice: hasPrice,
+        price: hasPrice ? cgMoney(r.perNight, r.currency) : 'See dates',
+        strike: strike,
         offPct: off ? off + '%' : '',
         distLabel: r.dist != null ? r.dist.toFixed(1) + ' mi from ' + distFrom : '',
-        stayNote: nights + (nights === 1 ? ' night' : ' nights') + ', 1 room, incl. taxes & fees',
+        taxLine: hasPrice ? taxLines.taxLine : '',
+        propFeeLine: hasPrice ? taxLines.propFeeLine : '',
+        stayNote: taxLines.stayNote,
         href: '/hotel-detail?hotelId=' + encodeURIComponent(r.hotelId) + '&checkin=' + P.checkin + '&checkout=' + P.checkout + '&adults=' + P.adults
       };
     });

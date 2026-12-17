@@ -7,7 +7,9 @@
 // Exposes globals:
 //   cgNights(checkin, checkout)  -> whole nights between two ISO dates, min 1
 //   cgBestRate(rateRow)          -> { total, ssp, currency } | null
-//   cgBestRateDetailed(rateRow)  -> { total, ssp, beforeTax, includedTaxes, excludedTaxes, currency, rate } | null
+//   cgBestRateDetailed(rateRow)  -> { total, ssp, beforeTax, includedTaxes, excludedTaxes, excludedOther, currency, rate } | null
+//   cgRateBreakdown(rate, nights)-> full pre-tax / tax / property-fee / SSP breakdown for a single rate
+//   cgFormatTaxLines(bd, nights) -> { taxLine, propFeeLine, stayNote, fromTaxNote }
 //   cgPerNight(total, nights)    -> number
 //   CG_STRIKE                    -> 1.02 (strike shown only if ssp > total * CG_STRIKE)
 //   cgMoney(amount, currency)    -> formatted display string, e.g. "US$1,234"
@@ -68,6 +70,56 @@
     return best;
   }
 
+  function _extractRateTaxes(rr, totalRounded, curUpper) {
+    let includedSum = 0;
+    let excludedSum = 0;
+    const includedItems = [];
+    const excludedItems = [];
+    const excludedOtherMap = {};
+    const taxes = Array.isArray(rr && rr.taxesAndFees) ? rr.taxesAndFees : [];
+    taxes.forEach(t => {
+      if (!t) return;
+      const ta = Number(t.amount);
+      if (!isFinite(ta) || ta <= 0) return;
+      const tCur = t.currency ? String(t.currency).toUpperCase() : curUpper;
+      const desc = String(t.description || '').trim();
+      if (t.included === true) {
+        if (tCur !== curUpper) return;
+        includedSum += ta;
+        includedItems.push({ description: desc, amount: _round2(ta), currency: tCur });
+      } else if (t.included === false) {
+        if (tCur === curUpper) {
+          excludedSum += ta;
+        } else {
+          excludedOtherMap[tCur] = (excludedOtherMap[tCur] || 0) + ta;
+        }
+        excludedItems.push({ description: desc, amount: _round2(ta), currency: tCur });
+      }
+    });
+    let includedTaxes = _round2(includedSum);
+    const excludedTaxes = _round2(excludedSum);
+    let beforeTax = totalRounded;
+    // Guard against malformed supplier feeds claiming included taxes >= total.
+    if (includedTaxes > 0 && includedTaxes < totalRounded) {
+      beforeTax = _round2(totalRounded - includedTaxes);
+    } else if (includedTaxes >= totalRounded) {
+      includedTaxes = 0;
+      beforeTax = totalRounded;
+    }
+    const excludedOther = Object.keys(excludedOtherMap).map(c => ({
+      currency: c,
+      amount: _round2(excludedOtherMap[c])
+    }));
+    return {
+      beforeTax: beforeTax,
+      includedTaxes: includedTaxes,
+      excludedTaxes: excludedTaxes,
+      excludedOther: excludedOther,
+      includedItems: includedItems,
+      excludedItems: excludedItems
+    };
+  }
+
   // Picks the cheapest positive rate plan and computes exact tax & SSP breakdown
   // from that exact same winning rate plan.
   function cgBestRateDetailed(rateRow) {
@@ -85,27 +137,15 @@
           const sspAmt = sspObj ? Number(sspObj.amount) : NaN;
           const currency = (totalObj && totalObj.currency) || (sspObj && sspObj.currency) || 'USD';
           const curUpper = String(currency).toUpperCase();
-          let includedSum = 0;
-          let excludedSum = 0;
-          const taxes = Array.isArray(rr.taxesAndFees) ? rr.taxesAndFees : [];
-          taxes.forEach(t => {
-            if (!t) return;
-            const ta = Number(t.amount);
-            if (!isFinite(ta) || ta <= 0) return;
-            if (t.currency && String(t.currency).toUpperCase() !== curUpper) return;
-            if (t.included === true) includedSum += ta;
-            else if (t.included === false) excludedSum += ta;
-          });
           const totalRounded = _round2(amt);
-          const includedTaxes = _round2(includedSum);
-          const excludedTaxes = _round2(excludedSum);
-          const beforeTax = totalRounded >= includedTaxes ? _round2(totalRounded - includedTaxes) : totalRounded;
+          const tx = _extractRateTaxes(rr, totalRounded, curUpper);
           best = {
             total: totalRounded,
             ssp: (!isNaN(sspAmt) && isFinite(sspAmt) && sspAmt > 0) ? _round2(sspAmt) : null,
-            beforeTax: beforeTax,
-            includedTaxes: includedTaxes,
-            excludedTaxes: excludedTaxes,
+            beforeTax: tx.beforeTax,
+            includedTaxes: tx.includedTaxes,
+            excludedTaxes: tx.excludedTaxes,
+            excludedOther: tx.excludedOther,
             currency: currency,
             rate: r
           };
@@ -126,6 +166,144 @@
     const n = Math.round(Number(amount) || 0);
     const prefix = (!currency || currency === 'USD') ? 'US$' : (currency + ' ');
     return prefix + n.toLocaleString();
+  }
+
+  function _taxMoney(amount, currency) {
+    const num = Number(amount) || 0;
+    const prefix = (!currency || currency === 'USD') ? 'US$' : (currency + ' ');
+    if (num > 0 && Math.round(num) < 1) {
+      return prefix + num.toFixed(2);
+    }
+    return cgMoney(num, currency);
+  }
+
+  function _classifyExcludedLabel(desc) {
+    const d = String(desc || '').toLowerCase();
+    if (!d) return '';
+    if (/\bresort\b/.test(d)) return 'Resort fee';
+    if (/\bdestination\b/.test(d)) return 'Destination fee';
+    if (/\bamenity\b/.test(d)) return 'Amenity fee';
+    if (/\bfacility\b/.test(d)) return 'Facility fee';
+    if (/\bcity\s*tax\b|\btouris[tm]\s*tax\b|\bmunicipality\b|\blocal\s*council\b/.test(d)) return 'City tax';
+    if (/\bservice\b/.test(d)) return 'Service fee';
+    if (/\bmandatory\b/.test(d)) return 'Property fee';
+    return '';
+  }
+
+  function _excludedSummaryLabel(excludedItems) {
+    if (!Array.isArray(excludedItems) || !excludedItems.length) return '';
+    const labels = [];
+    for (let i = 0; i < excludedItems.length; i++) {
+      const lbl = _classifyExcludedLabel(excludedItems[i] && excludedItems[i].description);
+      if (!lbl) return '';
+      if (labels.indexOf(lbl) === -1) labels.push(lbl);
+    }
+    return labels.length === 1 ? labels[0] : '';
+  }
+
+  // Computes the full separated-tax display breakdown for a single LiteAPI rate.
+  // Headline nightly rate is beforeTax / nights; taxes & fees are broken out separately
+  // into prepaid taxes (included: true) and pay-at-property fees (included: false).
+  // Strikethrough & % off are always evaluated apples-to-apples (total vs SSP), and
+  // scaled proportionally to pre-tax when includedTaxes > 0 so no false tax-gap discount appears.
+  function cgRateBreakdown(rate, nights) {
+    const rr = rate && rate.retailRate;
+    const totalObj = rr && rr.total && rr.total[0];
+    const rawTotal = totalObj ? Number(totalObj.amount) : NaN;
+    if (!isFinite(rawTotal) || rawTotal <= 0) return null;
+    const sspObj = rr.suggestedSellingPrice && rr.suggestedSellingPrice[0];
+    const rawSsp = sspObj ? Number(sspObj.amount) : NaN;
+    const currency = (totalObj && totalObj.currency) || (sspObj && sspObj.currency) || 'USD';
+    const curUpper = String(currency).toUpperCase();
+    const sspCur = (sspObj && sspObj.currency) ? String(sspObj.currency).toUpperCase() : '';
+    const total = _round2(rawTotal);
+    const ssp = (isFinite(rawSsp) && rawSsp > 0 && (!sspCur || sspCur === curUpper)) ? _round2(rawSsp) : null;
+    const tx = _extractRateTaxes(rr, total, curUpper);
+    const n = Number(nights) > 0 ? Number(nights) : 1;
+
+    const hasIncludedTaxes = tx.includedTaxes > 0;
+    const hasExcludedFees = tx.excludedTaxes > 0 || tx.excludedOther.length > 0;
+    const hasStrike = Boolean(ssp && ssp > total * CG_STRIKE);
+    const offPct = hasStrike ? Math.round((1 - total / ssp) * 100) : 0;
+    const sspDisplay = hasStrike ? (hasIncludedTaxes ? _round2(ssp * (tx.beforeTax / total)) : ssp) : null;
+
+    return {
+      total: total,
+      beforeTax: tx.beforeTax,
+      includedTaxes: tx.includedTaxes,
+      excludedTaxes: tx.excludedTaxes,
+      excludedOther: tx.excludedOther,
+      includedItems: tx.includedItems,
+      excludedItems: tx.excludedItems,
+      totalTaxes: _round2(tx.includedTaxes + tx.excludedTaxes),
+      currency: currency,
+      nights: n,
+      displayPerNight: cgPerNight(tx.beforeTax, n),
+      totalPerNight: cgPerNight(total, n),
+      ssp: ssp,
+      hasStrike: hasStrike,
+      offPct: offPct,
+      sspDisplay: sspDisplay,
+      sspDisplayPerNight: sspDisplay ? cgPerNight(sspDisplay, n) : 0,
+      hasIncludedTaxes: hasIncludedTaxes,
+      hasExcludedFees: hasExcludedFees,
+      hasSeparateTaxes: hasIncludedTaxes || hasExcludedFees
+    };
+  }
+
+  // Formats human-readable separated tax/fee/stay lines for search-results and hotel-detail.
+  function cgFormatTaxLines(bd, nights) {
+    const n = Number(nights || (bd && bd.nights)) > 0 ? Number(nights || (bd && bd.nights)) : 1;
+    const stayPrefix = n + (n === 1 ? ' night' : ' nights') + ', 1 room';
+    if (!bd || !(bd.total > 0)) {
+      return { taxLine: '', propFeeLine: '', stayNote: stayPrefix, fromTaxNote: '' };
+    }
+    const cur = bd.currency || 'USD';
+    const taxLine = bd.hasIncludedTaxes
+      ? ('+ ' + _taxMoney(bd.includedTaxes, cur) + ' taxes & fees')
+      : '';
+
+    let propFeeLine = '';
+    if (bd.hasExcludedFees) {
+      const parts = [];
+      if (bd.excludedTaxes > 0) parts.push(_taxMoney(bd.excludedTaxes, cur));
+      (bd.excludedOther || []).forEach(o => {
+        if (o && o.amount > 0) parts.push(_taxMoney(o.amount, o.currency));
+      });
+      const amtText = parts.join(' + ');
+      const singleLabel = _excludedSummaryLabel(bd.excludedItems);
+      if (singleLabel) {
+        propFeeLine = '+ ' + amtText + ' ' + singleLabel + ' due at property';
+      } else {
+        propFeeLine = '+ ' + amtText + (bd.hasIncludedTaxes ? ' due at property' : ' taxes & fees due at property');
+      }
+    }
+
+    let stayNote;
+    if (bd.hasExcludedFees) {
+      stayNote = stayPrefix + ' \u00b7 ' + cgMoney(bd.total, cur) + ' due now';
+    } else if (bd.hasIncludedTaxes) {
+      stayNote = stayPrefix + ' \u00b7 ' + cgMoney(bd.total, cur) + ' total';
+    } else {
+      stayNote = stayPrefix + ' \u00b7 ' + cgMoney(bd.total, cur) + ' total (incl. taxes & fees)';
+    }
+
+    let fromTaxNote = '';
+    if (bd.hasSeparateTaxes) {
+      const hasOtherCur = Array.isArray(bd.excludedOther) && bd.excludedOther.length > 0;
+      if (!hasOtherCur && bd.totalTaxes > 0) {
+        fromTaxNote = '+ ' + _taxMoney(bd.totalTaxes, cur) + (bd.hasIncludedTaxes ? ' taxes & fees' : ' due at property');
+      } else {
+        fromTaxNote = '+ taxes & fees';
+      }
+    }
+
+    return {
+      taxLine: taxLine,
+      propFeeLine: propFeeLine,
+      stayNote: stayNote,
+      fromTaxNote: fromTaxNote
+    };
   }
 
   function cgImg(url, w) {
@@ -360,6 +538,8 @@
   global.cgNights = cgNights;
   global.cgBestRate = cgBestRate;
   global.cgBestRateDetailed = cgBestRateDetailed;
+  global.cgRateBreakdown = cgRateBreakdown;
+  global.cgFormatTaxLines = cgFormatTaxLines;
   global.cgPerNight = cgPerNight;
   global.CG_STRIKE = CG_STRIKE;
   global.cgMoney = cgMoney;

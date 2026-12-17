@@ -8,7 +8,7 @@
 <link rel="preload" as="script" crossorigin href="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js">
 <script src="./support.js?v=116" defer></script>
 <script src="./cg-api.js?v=116" defer></script>
-<script src="./cg-rates.js?v=117" defer></script>
+<script src="./cg-rates.js?v=118" defer></script>
 <script src="./cg-analytics.js?v=1" defer></script>
 <style>x-dc{display:none}</style>
 <!-- Google Fonts live in the real document head, NOT in the x-dc helmet block:
@@ -110,8 +110,9 @@
     .cg-hd-sticky-tabs{top:124px!important;flex-wrap:wrap!important;gap:8px!important;align-items:center!important;}
     .cg-hd-tabs{gap:16px!important;width:100%!important;min-width:0!important;}
     .cg-hd-tabs-cta{width:100%!important;justify-content:space-between!important;padding-bottom:10px;}
-    .cg-hd-tabs-cta .cg-hd-from-price{font-size:13px!important;}
+    .cg-hd-tabs-cta .cg-hd-from-price{align-items:flex-start!important;font-size:13px!important;}
     .cg-hd-tabs-cta .cg-hd-from-price strong{font-size:18px!important;}
+    .cg-hd-tabs-cta .cg-hd-from-tax{font-size:12px!important;}
     .cg-hd-tabs-cta a{padding:10px 16px!important;font-size:13.5px!important;min-height:40px;box-sizing:border-box;}
     .cg-hd-highlights{grid-template-columns:1fr!important;gap:14px!important;}
     .cg-hd-categories{grid-template-columns:1fr!important;gap:16px!important;}
@@ -264,7 +265,10 @@
       </div>
       <sc-if value="{{ showSelectRooms }}" hint-placeholder-val="{{ true }}">
         <div class="cg-hd-tabs-cta" style="display:flex;align-items:center;gap:16px;flex-shrink:0;min-width:0;">
-          <span class="cg-hd-from-price" style="font-size:14px;font-weight:600;color:#5a6a7a;">from <strong style="font-size:22px;font-weight:900;color:#16202c;margin:0 2px;">{{ fromPrice }}</strong> / night</span>
+          <div class="cg-hd-from-price" style="display:flex;flex-direction:column;align-items:flex-end;line-height:1.2;min-width:0;font-size:14px;font-weight:600;color:#5a6a7a;">
+            <span style="white-space:nowrap;">from <strong style="font-size:22px;font-weight:900;color:#16202c;margin:0 2px;">{{ fromPrice }}</strong> / night</span>
+            <sc-if value="{{ fromTaxNote }}" hint-placeholder-val=""><span class="cg-hd-from-tax" style="font-size:11.5px;font-weight:600;color:#5a6a7a;">{{ fromTaxNote }}</span></sc-if>
+          </div>
           <a href="#rooms" class="cg-hd-selectrooms" style="background:#38b6ff;color:#0e1556;font-weight:800;font-size:14.5px;padding:12px 22px;border-radius:999px;display:flex;align-items:center;gap:8px;flex-shrink:0;" style-hover="background:#2da1e6;color:#fff;">Select rooms <svg width="12" height="12" sc-camel-view-box="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><polyline points="6 9 12 15 18 9"></polyline></svg></a>
         </div>
       </sc-if>
@@ -405,13 +409,15 @@
                       <span style="display:flex;align-items:flex-start;gap:8px;font-size:14px;font-weight:600;color:{{ r.mealColor }};">{{ r.mealIcon }}{{ r.mealLine }}</span>
                       <span style="display:flex;align-items:flex-start;gap:8px;font-size:14px;font-weight:600;color:{{ r.refundColor }};">{{ r.refundIcon }}{{ r.refundLine }}</span>
                     </div>
-                    <div class="cg-hd-rate-price" style="display:flex;flex-direction:column;gap:5px;border-left:1px solid #f2f4f7;padding-left:24px;min-width:0;">
+                    <div class="cg-hd-rate-price" style="display:flex;flex-direction:column;gap:4px;border-left:1px solid #f2f4f7;padding-left:24px;min-width:0;">
                       <sc-if value="{{ r.discount }}" hint-placeholder-val="">
                         <span style="align-self:flex-start;display:flex;align-items:center;gap:6px;background:#21a94c;color:#fff;font-size:12.5px;font-weight:800;padding:5px 12px;border-radius:8px;"><svg width="12" height="12" sc-camel-view-box="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M20.6 13.4L12 22 2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8z"></path><circle cx="7.5" cy="7.5" r="1.5" fill="#fff" stroke="none"></circle></svg>{{ r.discount }} OFF</span>
                       </sc-if>
-                      <span style="display:flex;align-items:baseline;gap:4px;margin-top:4px;"><strong style="font-size:25px;color:#16202c;font-weight:900;">{{ r.price }}</strong><span style="font-size:13.5px;color:#7b8794;font-weight:600;">/ night</span></span>
-                      <sc-if value="{{ r.strike }}" hint-placeholder-val=""><span style="text-decoration:line-through;color:#9aa5b1;font-size:15px;font-weight:700;">{{ r.strike }}</span></sc-if>
-                      <span style="font-size:13px;color:#7b8794;font-weight:600;margin-top:4px;">{{ r.stayLine }}</span>
+                      <span style="display:flex;align-items:baseline;gap:4px;margin-top:4px;"><strong style="font-size:25px;color:#16202c;font-weight:900;">{{ r.price }}</strong><span style="font-size:13.5px;color:#5a6a7a;font-weight:600;">/ night</span></span>
+                      <sc-if value="{{ r.strike }}" hint-placeholder-val=""><span style="text-decoration:line-through;color:#7b8794;font-size:15px;font-weight:700;">{{ r.strike }}</span></sc-if>
+                      <sc-if value="{{ r.taxLine }}" hint-placeholder-val=""><span class="cg-hd-taxline" style="font-size:13px;color:#5a6a7a;font-weight:700;">{{ r.taxLine }}</span></sc-if>
+                      <sc-if value="{{ r.propFeeLine }}" hint-placeholder-val=""><span class="cg-hd-propfee" style="font-size:13px;color:#b74800;font-weight:700;">{{ r.propFeeLine }}</span></sc-if>
+                      <span class="cg-hd-stayline" style="font-size:12.5px;color:#5a6a7a;font-weight:600;margin-top:2px;">{{ r.stayLine }}</span>
                     </div>
                     <a href="{{ r.href }}" class="cg-hd-rate-cta" style="background:#FF6B8A;color:#fff;font-weight:800;font-size:14.5px;padding:13px 26px;border-radius:999px;white-space:nowrap;text-align:center;" style-hover="background:#FF87A1;color:#fff;">Choose room</a>
                   </div>
@@ -719,7 +725,14 @@ class Component extends DCLogic {
   demoRates() {
     const mk = (roomId, name, board, amt, ssp, refundable, cancelTime) => ({
       name, boardName: board, mappedRoomId: roomId,
-      retailRate: { total: [{ amount: amt, currency: 'USD' }], suggestedSellingPrice: [{ amount: ssp, currency: 'USD' }] },
+      retailRate: {
+        total: [{ amount: amt, currency: 'USD' }],
+        suggestedSellingPrice: [{ amount: ssp, currency: 'USD' }],
+        taxesAndFees: [
+          { included: true, description: 'TAX', amount: Math.round(amt * 0.118 * 100) / 100, currency: 'USD' },
+          { included: false, description: 'Resort fee', amount: 149.85, currency: 'USD' }
+        ]
+      },
       cancellationPolicies: { refundableTag: refundable ? 'RFN' : 'NRFN', cancelPolicyInfos: refundable ? [{ cancelTime }] : [] }
     });
     const ct = '2026-10-12 01:59:00';
@@ -990,6 +1003,7 @@ class Component extends DCLogic {
       if (!groupsMap[key]) { groupsMap[key] = []; order.push(key); }
       groupsMap[key].push(r);
     });
+    let bestFromBd = null;
     let minNight = Infinity;
     let minCur = 'USD';
     const roomGroups = order.map((key, gi) => {
@@ -999,17 +1013,29 @@ class Component extends DCLogic {
       if (!photos.length) photos.push(imgs[(gi + 1) % n]);
       const pi = (S.roomImg[key] || 0) % photos.length;
       const rateRows = list.map((r, ri) => {
+        const bd = (typeof cgRateBreakdown === 'function') ? cgRateBreakdown(r, nights) : null;
         const totalObj = r.retailRate && r.retailRate.total && r.retailRate.total[0];
-        if (!totalObj) return null;
-        const amt = Number(totalObj.amount);
+        const amt = bd ? bd.total : (totalObj ? Number(totalObj.amount) : NaN);
         if (!isFinite(amt) || amt <= 0) return null;
-        const cur = totalObj.currency || 'USD';
-        const perNight = (typeof cgPerNight === 'function') ? cgPerNight(amt, nights) : (amt / nights);
-        if (perNight < minNight) { minNight = perNight; minCur = cur; }
-        const ssp = r.retailRate.suggestedSellingPrice && r.retailRate.suggestedSellingPrice[0];
-        const sspAmt = ssp ? Number(ssp.amount) : NaN;
-        const sspNight = isFinite(sspAmt) && sspAmt > 0 ? ((typeof cgPerNight === 'function') ? cgPerNight(sspAmt, nights) : (sspAmt / nights)) : 0;
-        const hasStrike = sspNight > perNight * CG_STRIKE;
+        const cur = bd ? bd.currency : ((totalObj && totalObj.currency) || 'USD');
+        const displayNight = bd ? bd.displayPerNight : ((typeof cgPerNight === 'function') ? cgPerNight(amt, nights) : (amt / nights));
+        if (bd) {
+          if (!bestFromBd || bd.total < bestFromBd.total) bestFromBd = bd;
+        } else if (displayNight < minNight) {
+          minNight = displayNight; minCur = cur;
+        }
+        let hasStrike, offPct, sspNight;
+        if (bd) {
+          hasStrike = bd.hasStrike;
+          offPct = bd.offPct;
+          sspNight = bd.sspDisplayPerNight;
+        } else {
+          const ssp = r.retailRate.suggestedSellingPrice && r.retailRate.suggestedSellingPrice[0];
+          const sspAmt = ssp ? Number(ssp.amount) : NaN;
+          sspNight = isFinite(sspAmt) && sspAmt > 0 ? ((typeof cgPerNight === 'function') ? cgPerNight(sspAmt, nights) : (sspAmt / nights)) : 0;
+          hasStrike = sspNight > displayNight * CG_STRIKE;
+          offPct = hasStrike ? Math.round((1 - displayNight / sspNight) * 100) : 0;
+        }
         const board = r.boardName || 'Room only';
         const hasBreakfast = /breakfast|half board|full board|all incl/i.test(board);
         const refundable = !r.cancellationPolicies || r.cancellationPolicies.refundableTag !== 'NRFN';
@@ -1018,6 +1044,9 @@ class Component extends DCLogic {
         if (S.bfOnly && !hasBreakfast) return null;
         if (S.fcOnly && !refundable) return null;
         const fmtMoney = (v) => (typeof cgMoney === 'function') ? cgMoney(v, cur) : this.money(v);
+        const taxLines = (typeof cgFormatTaxLines === 'function')
+          ? cgFormatTaxLines(bd, nights)
+          : { taxLine: '', propFeeLine: '', stayNote: nights + (nights === 1 ? ' night' : ' nights') + ', 1 room', fromTaxNote: '' };
         const infoIcon = React.createElement('svg', { width: 15, height: 15, viewBox: '0 0 24 24', fill: 'none', stroke: '#7b8794', strokeWidth: 1.8, style: { flexShrink: 0, marginTop: 2 } },
           React.createElement('circle', { cx: 12, cy: 12, r: 9 }), React.createElement('path', { d: 'M12 11v5M12 7.5h.01', strokeLinecap: 'round' }));
         const checkIcon = React.createElement('svg', { width: 15, height: 15, viewBox: '0 0 24 24', fill: 'none', stroke: '#0bb060', strokeWidth: 2.4, strokeLinecap: 'round', style: { flexShrink: 0, marginTop: 2 } },
@@ -1031,9 +1060,11 @@ class Component extends DCLogic {
           refundLine: refundable ? ('Free cancellation' + (cancelAt ? ' before ' + cancelAt : '')) : 'Non-Refundable',
           refundColor: refundable ? '#0d7a4d' : '#5a6a7a',
           refundIcon: refundable ? checkIcon : infoIcon,
-          discount: hasStrike ? Math.round((1 - perNight / sspNight) * 100) + '%' : '',
-          price: fmtMoney(perNight), strike: hasStrike ? fmtMoney(sspNight) : '',
-          stayLine: nights + (nights === 1 ? ' night' : ' nights') + ', 1 room',
+          discount: hasStrike && offPct ? offPct + '%' : '',
+          price: fmtMoney(displayNight), strike: hasStrike ? fmtMoney(sspNight) : '',
+          taxLine: taxLines.taxLine,
+          propFeeLine: taxLines.propFeeLine,
+          stayLine: taxLines.stayNote,
           rowBorder: ri === 0 ? 'none' : '1px solid #f2f4f7',
           href: '/checkout?hotelId=' + encodeURIComponent(this._hotelId || '') +
             '&checkin=' + P.checkin + '&checkout=' + P.checkout + '&adults=' + P.adults +
@@ -1058,6 +1089,13 @@ class Component extends DCLogic {
         rateRows
       };
     }).filter(Boolean).sort((a, b) => a._minAmt - b._minAmt);
+
+    const fromLines = (bestFromBd && typeof cgFormatTaxLines === 'function')
+      ? cgFormatTaxLines(bestFromBd, nights)
+      : { fromTaxNote: '' };
+    const fromPriceVal = bestFromBd
+      ? ((typeof cgMoney === 'function') ? cgMoney(bestFromBd.displayPerNight, bestFromBd.currency) : this.money(bestFromBd.displayPerNight))
+      : (isFinite(minNight) ? ((typeof cgMoney === 'function') ? cgMoney(minNight, minCur) : this.money(minNight)) : '—');
 
     // ---- reviews ----
     const sorted = S.reviews.slice().sort((a, b) => {
@@ -1094,7 +1132,8 @@ class Component extends DCLogic {
       lightboxNext: (e) => { e.stopPropagation(); this.setState(s => ({ imgIdx: (s.imgIdx + 1) % n })); },
       hotelName: hotel.name || 'Hotel', starsRow: '★★★★★'.slice(0, stars),
       addressLine: [hotel.address, hotel.city, hotel.country].filter(Boolean).join(', '),
-      fromPrice: isFinite(minNight) ? ((typeof cgMoney === 'function') ? cgMoney(minNight, minCur) : this.money(minNight)) : '—',
+      fromPrice: fromPriceVal,
+      fromTaxNote: fromLines.fromTaxNote,
       score: rating ? rating.toFixed(1) : '—', scoreLabel: this.scoreWord(rating), scoreColor: this.scoreColor(rating),
       reviewCountLabel: reviewCount.toLocaleString() + ' reviews',
       highlights: S.highlights.length ? S.highlights : this.localHighlights(hotel),
