@@ -92,6 +92,17 @@ test('autocompleteGooglePlaces calls Places API (New), normalizes predictions, c
               },
               types: ['country']
             }
+          },
+          {
+            placePrediction: {
+              placeId: 'ChIJ_ashburn_bakery',
+              text: { text: 'Paris Baguette, Ashburn, VA, USA' },
+              structuredFormat: {
+                mainText: { text: 'Paris Baguette' },
+                secondaryText: { text: 'Ashburn, VA, USA' }
+              },
+              types: ['bakery', 'cafe', 'food_store']
+            }
           }
         ]
       })
@@ -108,8 +119,16 @@ test('autocompleteGooglePlaces calls Places API (New), normalizes predictions, c
       assert.equal(fetchCount, 1);
       assert.equal(seenHeaders['X-Goog-Api-Key'], 'test-gmaps-key');
       assert.ok(seenHeaders['X-Goog-FieldMask'].includes('suggestions.placePrediction.placeId'));
-      assert.deepEqual(seenBody, { input: 'Paris', languageCode: 'en' });
+      assert.equal(seenBody.input, 'Paris');
+      assert.equal(seenBody.languageCode, 'en');
+      assert.deepEqual(seenBody.locationBias, {
+        rectangle: {
+          low: { latitude: -85, longitude: -180 },
+          high: { latitude: 85, longitude: 180 }
+        }
+      });
       assert.equal(a.ok, true);
+      // Bakery noise is filtered out because travel destinations exist
       assert.equal(a.data.length, 2);
       assert.deepEqual(a.data[0], {
         placeId: 'ChIJD7fiBh9u5kcRYJSMaMOCCwQ',

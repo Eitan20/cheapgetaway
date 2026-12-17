@@ -239,8 +239,57 @@ function extractNewApiError(resp, apiKey) {
   };
 }
 
+// Global viewport disables Google's default server-IP biasing (Vercel runs in
+// iad1 Ashburn, VA, which otherwise surfaces Ashburn roads/bakeries for queries
+// like "London" or "Paris").
+const GLOBAL_LOCATION_BIAS = {
+  rectangle: {
+    low: { latitude: -85.0, longitude: -180.0 },
+    high: { latitude: 85.0, longitude: 180.0 }
+  }
+};
+
+const TRAVEL_KEEP_TYPES = new Set([
+  'locality', 'sublocality', 'sublocality_level_1', 'neighborhood',
+  'administrative_area_level_1', 'administrative_area_level_2', 'country',
+  'archipelago', 'natural_feature', 'colloquial_area', 'postal_town',
+  'airport', 'international_airport', 'train_station', 'transit_station',
+  'hotel', 'lodging', 'resort_hotel', 'motel', 'bed_and_breakfast',
+  'extended_stay_hotel', 'guest_house', 'hostel', 'inn', 'campground',
+  'cottage', 'cabin', 'farmstay', 'private_guest_room', 'rv_park',
+  'tourist_attraction', 'landmark', 'amusement_park', 'national_park',
+  'beach', 'ski_resort', 'marina', 'casino'
+]);
+
+const NON_TRAVEL_NOISE_TYPES = new Set([
+  'route', 'street_address', 'intersection', 'premise', 'subpremise',
+  'bakery', 'cafe', 'coffee_shop', 'restaurant', 'fast_food_restaurant',
+  'pizza_restaurant', 'bar', 'night_club', 'food_store', 'supermarket',
+  'grocery_store', 'convenience_store', 'store', 'shopping_mall',
+  'finance', 'bank', 'atm', 'accounting', 'insurance_agency', 'consultant',
+  'gas_station', 'car_dealer', 'car_repair', 'gym', 'hospital', 'doctor',
+  'dentist', 'pharmacy', 'school', 'real_estate_agency', 'lawyer'
+]);
+
+function filterAutocompleteTravelNoise(items) {
+  if (!Array.isArray(items) || items.length <= 1) return items || [];
+  const kept = items.filter((item) => {
+    const types = Array.isArray(item.types) ? item.types : [];
+    if (!types.length) return true;
+    if (types.some((t) => TRAVEL_KEEP_TYPES.has(t))) return true;
+    return !types.some((t) => NON_TRAVEL_NOISE_TYPES.has(t));
+  });
+  // Only drop noise when at least one travel-relevant prediction remains
+  // (keeps full street-address lookups working if the user typed an address).
+  return kept.length ? kept : items;
+}
+
 async function runAutocompleteUncached(q, lang, apiKey, fetchImpl, sessionToken) {
-  const body = { input: q, languageCode: lang };
+  const body = {
+    input: q,
+    languageCode: lang,
+    locationBias: GLOBAL_LOCATION_BIAS
+  };
   if (sessionToken) body.sessionToken = sessionToken;
 
   const resp = await fetchJsonWithRetry(
@@ -262,7 +311,7 @@ async function runAutocompleteUncached(q, lang, apiKey, fetchImpl, sessionToken)
   if (resp.ok && resp.json && typeof resp.json === 'object') {
     return {
       ok: true,
-      data: normalizeAutocompleteNew(resp.json),
+      data: filterAutocompleteTravelNoise(normalizeAutocompleteNew(resp.json)),
       status: 200,
       provider: 'google-places-new'
     };
@@ -281,7 +330,7 @@ async function runAutocompleteUncached(q, lang, apiKey, fetchImpl, sessionToken)
     if (leg.ok && (legStatus === 'OK' || legStatus === 'ZERO_RESULTS')) {
       return {
         ok: true,
-        data: normalizeAutocompleteLegacy(leg.json),
+        data: filterAutocompleteTravelNoise(normalizeAutocompleteLegacy(leg.json)),
         status: 200,
         provider: 'google-places-legacy'
       };
