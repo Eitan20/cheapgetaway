@@ -12,6 +12,8 @@
 // function always gets invoked, with the original nested path available via
 // req.query.path.
 
+import placesHandler from './places.js';
+
 const LITEAPI_BASE = 'https://api.liteapi.travel/v3.0';
 // Booking-flow endpoints live on a different host. prebook/book/bookings must
 // be routed here; everything else (data/*, hotels/*) stays on LITEAPI_BASE.
@@ -303,6 +305,25 @@ export default async function handler(req, res) {
     }
   }
   const queryString = upstreamParams.toString() ? '?' + upstreamParams.toString() : '';
+
+  // LiteAPI's /data/places wrapper has been removed in favor of our own Google
+  // Places API (/api/places using GOOGLE_MAPS_API_KEY). Never forward any
+  // data/places request to api.liteapi.travel. Serve GET data/places directly
+  // through placesHandler so cached clients stay seamless; reject other
+  // data/places/* subpaths with 410 Gone.
+  if (upstreamPath === 'data/places' || upstreamPath.startsWith('data/places/')) {
+    if (method === 'GET' && upstreamPath === 'data/places') {
+      await placesHandler(req, res);
+      return;
+    }
+    res.status(410);
+    res.setHeader('content-type', 'application/json');
+    res.send(JSON.stringify({
+      error: 'liteapi-places-removed',
+      message: 'LiteAPI /data/places has been removed. Use /api/places instead.'
+    }));
+    return;
+  }
 
   const apiKey = process.env.LITEAPI_KEY;
 

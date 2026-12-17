@@ -46,6 +46,10 @@ upsert; requires `GHL_API_TOKEN` + `GHL_LOCATION_ID`).
    `"framework": null` so Vercel serves the site statically (no Next.js build).
 3. Set the environment variable `LITEAPI_KEY` (Production) to your liteAPI
    production key.
+3a. `GOOGLE_MAPS_API_KEY` (Production) — Google Maps / Places API key used
+   server-side by `api/places.js` (homepage destination autocomplete) and
+   `api/import-url.js` (Tier 2 hotel place lookup). Enable **Places API (New)**
+   on the key in Google Cloud Console; never expose the key in client JS.
 3b. `TYPESAFE_API_KEY` (Production) — TypeSafe / Jev key used by
    `api/search-intent.js` to classify landing search queries as a specific
    hotel name, a place, or an AI vibe before calling LiteAPI rates. Server-side

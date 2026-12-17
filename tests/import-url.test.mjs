@@ -516,21 +516,23 @@ test('Boutique domains, booking engines, URL-encoded wraps & non-hotel fast reje
   }
 });
 
-test('Tier 2 /data/places -> /data/hotels?placeId resolves boutique domains and enforces urlCountry guard', async () => {
+test('Tier 2 Google Places API -> /data/hotels?placeId resolves boutique domains, never calls LiteAPI /data/places, and enforces urlCountry guard', async () => {
   assert.deepEqual(parsePlaceAddress('5th Avenue, New York, NY, USA'), { cityName: 'New York', countryCode: 'US' });
   assert.deepEqual(parsePlaceAddress('Brook Street, London, UK'), { cityName: 'London', countryCode: 'GB' });
 
   const calls = [];
-  const mockFetch = async (url) => {
-    calls.push(url);
-    if (url.includes('/data/places')) {
+  const mockFetch = async (url, init) => {
+    calls.push({ url, init });
+    if (url.includes('places.googleapis.com/v1/places:searchText')) {
+      assert.equal(init && init.method, 'POST');
+      assert.equal(init && init.headers && init.headers['X-Goog-Api-Key'], 'gmaps-test-key');
       return {
         ok: true,
         status: 200,
-        json: async () => ({
-          data: [
-            { placeId: 'p_mall', displayName: 'The Plaza', formattedAddress: 'Staten Island, NY, USA', types: ['shopping_mall'] },
-            { placeId: 'p_claridges', displayName: "Claridge's", formattedAddress: 'Brook Street, London, UK', types: ['lodging', 'hotel'] }
+        text: async () => JSON.stringify({
+          places: [
+            { id: 'p_mall', displayName: { text: 'The Plaza' }, formattedAddress: 'Staten Island, NY, USA', types: ['shopping_mall'] },
+            { id: 'p_claridges', displayName: { text: "Claridge's" }, formattedAddress: 'Brook Street, London, UK', types: ['lodging', 'hotel'] }
           ]
         })
       };
@@ -551,7 +553,12 @@ test('Tier 2 /data/places -> /data/hotels?placeId resolves boutique domains and 
   };
 
   const parsed = P('https://www.claridges.co.uk/dining/');
-  const resolved = await resolveLiteHotel(parsed, { apiKey: 'test', baseUrl: 'https://lite.mock', fetchImpl: mockFetch });
+  const resolved = await resolveLiteHotel(parsed, {
+    apiKey: 'test',
+    googleApiKey: 'gmaps-test-key',
+    baseUrl: 'https://lite.mock',
+    fetchImpl: mockFetch
+  });
   assert.ok(resolved);
   assert.equal(resolved.id, 'lp2a32c');
   assert.equal(resolved.name, "Claridge's");
@@ -560,24 +567,30 @@ test('Tier 2 /data/places -> /data/hotels?placeId resolves boutique domains and 
   assert.equal(resolved.stars, 5);
   assert.equal(resolved.rating, 9.6);
   assert.equal(resolved.photo, 'https://img.example/clar.jpg');
-  assert.ok(calls.some((u) => u.includes('/data/places')));
-  assert.ok(calls.some((u) => u.includes('placeId=p_claridges')));
+  assert.ok(calls.some((c) => c.url.includes('places.googleapis.com/v1/places:searchText')));
+  assert.ok(!calls.some((c) => c.url.includes('/data/places')), 'Must never call LiteAPI /data/places');
+  assert.ok(calls.some((c) => c.url.includes('placeId=p_claridges')));
 
   // Hard urlCountry guard: FR booking URL must NOT accept a GB place!
   const frParsed = P('https://www.booking.com/hotel/fr/kensington.html');
   const gbOnlyFetch = async (url) => {
-    if (url.includes('/data/places')) {
+    if (url.includes('places.googleapis.com/v1/places:searchText')) {
       return {
         ok: true,
         status: 200,
-        json: async () => ({
-          data: [{ placeId: 'p_gb', displayName: 'The Kensington', formattedAddress: 'South Kensington, London, UK', types: ['hotel'] }]
+        text: async () => JSON.stringify({
+          places: [{ id: 'p_gb', displayName: { text: 'The Kensington' }, formattedAddress: 'South Kensington, London, UK', types: ['hotel'] }]
         })
       };
     }
     return { ok: true, status: 200, json: async () => ({ data: [] }) };
   };
-  const rejected = await resolveLiteHotel(frParsed, { apiKey: 'test', baseUrl: 'https://lite.mock', fetchImpl: gbOnlyFetch });
+  const rejected = await resolveLiteHotel(frParsed, {
+    apiKey: 'test',
+    googleApiKey: 'gmaps-test-key',
+    baseUrl: 'https://lite.mock',
+    fetchImpl: gbOnlyFetch
+  });
   assert.equal(rejected, null);
 });
 

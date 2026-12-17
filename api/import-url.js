@@ -2,11 +2,12 @@
 // CheapGetaway search params (hotel + dates + guests + competitor price).
 // Code-first parser for 40+ major OTAs, metasearch engines, luxury collections,
 // direct hotel chains, booking engines, and boutique sites; 3-tier LiteAPI
-// resolver (/data/hotels + Google Places bridge /data/places → /data/hotels?placeId).
+// resolver (/data/hotels + Google Places API → /data/hotels?placeId).
 // Never fetches the competitor page directly (no SSRF).
 
 import WORLD_CITIES from './_cities.js';
 import { needsScrapeFallback, tryCrwHotelFallback } from './_crw-fallback.js';
+import { getGoogleMapsApiKey, searchGooglePlaces } from './_google-places.js';
 import {
   SOURCE_LABELS,
   isNonHotelHost,
@@ -1294,11 +1295,15 @@ async function lookupLite(apiKey, hotelName, countryCode, cityName, baseUrl, fet
   return liteApiGet(baseUrl + '/data/hotels?' + qs.toString(), apiKey, fetchImpl);
 }
 
-async function lookupLitePlaces(apiKey, textQuery, baseUrl, fetchImpl) {
-  if (!textQuery || !String(textQuery).trim()) return [];
-  const qs = new URLSearchParams();
-  qs.set('textQuery', String(textQuery).trim());
-  return liteApiGet(baseUrl + '/data/places?' + qs.toString(), apiKey, fetchImpl);
+async function lookupGooglePlaces(googleApiKey, textQuery, fetchImpl) {
+  if (!googleApiKey || !textQuery || !String(textQuery).trim()) return [];
+  const res = await searchGooglePlaces(String(textQuery).trim(), {
+    apiKey: googleApiKey,
+    language: 'en',
+    pageSize: 5,
+    fetchImpl
+  });
+  return res.ok && Array.isArray(res.data) ? res.data : [];
 }
 
 async function lookupLiteByPlaceId(apiKey, placeId, baseUrl, fetchImpl) {
@@ -1606,6 +1611,7 @@ export async function resolveLiteHotel(parsed, opts = {}) {
   const apiKey = opts.apiKey || process.env.LITEAPI_KEY;
   if (!apiKey || !parsed || !parsed.hotelName || parsed.matchType === 'destination') return null;
 
+  const googleApiKey = getGoogleMapsApiKey(opts.googleApiKey);
   const baseUrl = getLiteApiBase(opts.baseUrl);
   const fetchImpl = opts.fetchImpl || globalThis.fetch;
 
@@ -1657,9 +1663,9 @@ export async function resolveLiteHotel(parsed, opts = {}) {
     results.forEach((rows) => consider(rows, parsed, false, false));
   }
 
-  // --- TIER 2: Google Places bridge (/data/places → /data/hotels?placeId=...) ---
-  // Only 2 API calls — resolves boutique domains, accents, brand nicknames, and unknown countries!
-  if (!best || best.score < 0.85 || !cc) {
+  // --- TIER 2: Google Places API bridge (places:searchText → /data/hotels?placeId=...) ---
+  // Resolves boutique domains, accents, brand nicknames, and unknown countries using GOOGLE_MAPS_API_KEY.
+  if (googleApiKey && (!best || best.score < 0.85 || !cc)) {
     // Only append countryWord when URL had a strong explicit country (never bias Google Places
     // with a soft city-table guess like "Naples Italy" for "Best Western Naples Inn & Suites" in FL!).
     const countryWord = (parsed.urlCountry && CODE_TO_COUNTRY_NAME[parsed.urlCountry]) || '';
@@ -1677,7 +1683,7 @@ export async function resolveLiteHotel(parsed, opts = {}) {
     }
 
     const placeLists = await Promise.all(
-      placeJobs.map((j) => lookupLitePlaces(apiKey, j.q, baseUrl, fetchImpl).then((list) => ({ list, fromDomain: j.fromDomain })))
+      placeJobs.map((j) => lookupGooglePlaces(googleApiKey, j.q, fetchImpl).then((list) => ({ list, fromDomain: j.fromDomain })))
     );
 
     const scoredPlaces = [];
@@ -1699,11 +1705,11 @@ export async function resolveLiteHotel(parsed, opts = {}) {
     for (const r of placeLists) collectPlaces(r.list, r.fromDomain);
 
     if (!scoredPlaces.length && !/\b(?:hotel|resort|inn|suites|hostel|motel|lodge|palace)\b/i.test(parsed.hotelName)) {
-      const hotelList = await lookupLitePlaces(apiKey, primaryQuery + ' hotel', baseUrl, fetchImpl);
+      const hotelList = await lookupGooglePlaces(googleApiKey, primaryQuery + ' hotel', fetchImpl);
       collectPlaces(hotelList, false);
     }
     if (!scoredPlaces.length && parsed.source === 'boutique' && parsed.rawDomainLabel && normKey(parsed.rawDomainLabel) !== normKey(parsed.hotelName)) {
-      const domHotelList = await lookupLitePlaces(apiKey, parsed.rawDomainLabel + ' hotel', baseUrl, fetchImpl);
+      const domHotelList = await lookupGooglePlaces(googleApiKey, parsed.rawDomainLabel + ' hotel', fetchImpl);
       collectPlaces(domHotelList, true);
     }
 

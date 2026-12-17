@@ -46,6 +46,7 @@ const MIME = {
 };
 
 const { default: liteapiHandler } = await import(pathToFileURL(join(ROOT, 'api', 'liteapi.js')).href);
+const { default: placesHandler } = await import(pathToFileURL(join(ROOT, 'api', 'places.js')).href);
 const { default: importUrlHandler } = await import(pathToFileURL(join(ROOT, 'api', 'import-url.js')).href);
 const { default: bookingEmailHandler } = await import(pathToFileURL(join(ROOT, 'api', 'booking-email.js')).href);
 const { default: recommendedHandler } = await import(pathToFileURL(join(ROOT, 'api', 'recommended.js')).href);
@@ -135,6 +136,33 @@ const server = createServer(async (req, res) => {
     req.query = query;
     try { await liteapiHandler(req, makeRes(res)); }
     catch (err) { res.statusCode = 500; res.end(JSON.stringify({ error: 'handler threw', detail: String(err) })); }
+    return;
+  }
+
+  // /api/places -> Google Places autocomplete/text search (GOOGLE_MAPS_API_KEY).
+  if (pathname === '/api/places') {
+    const hasGoogleKey = Boolean(process.env.GOOGLE_MAPS_API_KEY || process.env.GOOGLE_PLACES_API_KEY);
+    if (!hasGoogleKey && LIVE_PROXY) {
+      try {
+        const upstream = await fetch(`https://www.cheapgetaway.com/api/places${url.search || ''}`, {
+          headers: { accept: 'application/json' }
+        });
+        const body = Buffer.from(await upstream.arrayBuffer());
+        res.statusCode = upstream.status;
+        res.setHeader('content-type', upstream.headers.get('content-type') || 'application/json');
+        res.end(body);
+      } catch (err) {
+        res.statusCode = 502;
+        res.setHeader('content-type', 'application/json');
+        res.end(JSON.stringify({ data: [], error: 'live-proxy-failed', detail: String(err) }));
+      }
+      return;
+    }
+    const query = {};
+    for (const [k, v] of url.searchParams) query[k] = v;
+    req.query = query;
+    try { await placesHandler(req, makeRes(res)); }
+    catch (err) { res.statusCode = 500; res.end(JSON.stringify({ data: [], error: 'handler threw', detail: String(err) })); }
     return;
   }
 

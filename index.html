@@ -233,6 +233,7 @@
                   <span style="display:flex;flex-direction:column;min-width:0;"><strong style="font-size:14.5px;color:#0b0f1f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ s.label }}</strong><span style="font-size:12px;color:#52586b;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ s.sub }}</span></span>
                 </button>
               </sc-for>
+              <div translate="no" style="padding:4px 14px 4px;font-size:10.5px;font-weight:700;color:#8a90a2;text-align:right;border-top:1px solid rgba(14,21,86,0.06);margin-top:4px;">Google Maps</div>
             </div>
           </sc-if>
         </div>
@@ -939,9 +940,16 @@ class Component extends DCLogic {
         const q = e.currentTarget.value.trim();
         this.setState({ destPlaceId: '' });
         clearTimeout(this._destTimer);
-        if (q.length < 2) { this.setState({ destSugs: [] }); return; }
+        if (q.length < 2) { this._destSeq = (this._destSeq || 0) + 1; this.setState({ destSugs: [] }); return; }
         this._destTimer = setTimeout(() => {
-          this.apiGet('/data/places?textQuery=' + encodeURIComponent(q) + '&language=en').then(r => {
+          const seq = (this._destSeq = (this._destSeq || 0) + 1);
+          fetch('/api/places?textQuery=' + encodeURIComponent(q) + '&language=en', {
+            headers: { 'accept': 'application/json' }
+          }).then(res => {
+            if (!res.ok) throw new Error('API ' + res.status);
+            return res.json();
+          }).then(r => {
+            if (seq !== this._destSeq) return;
             const sugs = (r.data || []).slice(0, 6).map(p => {
               const label = p.displayName || p.name || p.description || '';
               const placeId = p.placeId || p.place_id || p.id || '';
@@ -953,7 +961,7 @@ class Component extends DCLogic {
                 } };
             }).filter(s => s.label);
             this.setState({ destSugs: sugs });
-          }).catch(() => this.setState({ destSugs: [] }));
+          }).catch(() => { if (seq === this._destSeq) this.setState({ destSugs: [] }); });
         }, 280);
       },
       hasDestSugs: this.state.destSugs.length > 0, destSugs: this.state.destSugs,
