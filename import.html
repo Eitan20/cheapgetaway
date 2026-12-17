@@ -3,9 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="/cg-meta.js?v=1"></script>
 <script src="/cg-analytics.js?v=1" defer></script>
 <title>Finding your hotel — cheapgetaway.com</title>
 <meta name="description" content="Paste any hotel link to unlock lower member rates for the exact same stay and dates on cheapgetaway.com.">
+<meta property="og:site_name" content="cheapgetaway.com">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Finding your hotel — cheapgetaway.com">
+<meta property="og:description" content="Paste any hotel link to unlock lower member rates for the exact same stay and dates on cheapgetaway.com.">
+<meta property="og:image" content="https://www.cheapgetaway.com/assets/hero-stays.webp">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Finding your hotel — cheapgetaway.com">
+<meta name="twitter:description" content="Paste any hotel link to unlock lower member rates for the exact same stay and dates on cheapgetaway.com.">
+<meta name="twitter:image" content="https://www.cheapgetaway.com/assets/hero-stays.webp">
 <meta name="robots" content="noindex">
 <link rel="icon" href="/assets/favicon-32.png" sizes="32x32">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2063,10 +2073,36 @@
     }
   }
 
+  function updateImportMeta(opts) {
+    if (HAS_WIN && typeof window.cgUpdateStayMeta === 'function') {
+      window.cgUpdateStayMeta(Object.assign({ page: 'import' }, opts || {}));
+    }
+  }
+
   /* ==============================================================
      STAGE 3: SAVINGS / LIVE RATE REVEAL RENDERER (3 HONEST MODES)
      ============================================================== */
   function showSavingsReveal(data, savings, srcInfo, effDates, adults, hotelId, rateJson) {
+    updateImportMeta({
+      mode: savings.mode,
+      hotelName: savings.hotelName,
+      cityName: savings.cityName,
+      checkin: effDates.checkin,
+      checkout: effDates.checkout,
+      nights: savings.nights,
+      adults: adults,
+      total: savings.finalTotal,
+      perNight: savings.finalPerNight,
+      currency: savings.currency,
+      savedTotal: savings.savedTotal,
+      pctOff: savings.pctOff,
+      source: (data && data.source) || (srcInfo && srcInfo.key) || '',
+      sourceLabel: (srcInfo && srcInfo.label) || '',
+      stars: savings.stars,
+      rating: savings.rating,
+      hotelDescription: (data && data.hotelDescription) || '',
+      photo: savings.photo
+    });
     var primaryHref = buildDetailHref(data, hotelId, effDates, adults);
     var compareHref = buildSearchHref(data, effDates, adults);
     var nightWord = savings.nights === 1 ? '1 night' : (savings.nights + ' nights');
@@ -2457,6 +2493,19 @@
      STAGE 4A: NOT IN NETWORK YET + LIVE NEARBY ALTERNATIVES
      ============================================================== */
   function showNotInInventory(data, srcInfo, effDates, adults) {
+    updateImportMeta({
+      hotelName: (data && data.hotelName) || '',
+      cityName: (data && data.cityName) || '',
+      checkin: effDates.checkin,
+      checkout: effDates.checkout,
+      nights: effDates.nights,
+      adults: adults,
+      source: (data && data.source) || (srcInfo && srcInfo.key) || '',
+      sourceLabel: (srcInfo && srcInfo.label) || '',
+      competitorPrice: (data && data.competitorPrice) || null,
+      competitorCurrency: (data && data.competitorCurrency) || 'USD',
+      competitorPriceScope: (data && data.competitorPriceScope) || ''
+    });
     var isRental = !!((data && data.isVacationRental) || srcInfo.key === 'airbnb' || srcInfo.key === 'vrbo');
     var city = (data && data.cityName) || '';
     var hotel = (data && data.hotelName) || '';
@@ -2569,6 +2618,18 @@
      ============================================================== */
   function showDestinationMatched(data, effDates, adults) {
     var city = (data && data.cityName) || 'Your destination';
+    updateImportMeta({
+      cityName: (data && data.cityName) || '',
+      checkin: effDates.checkin,
+      checkout: effDates.checkout,
+      nights: effDates.nights,
+      adults: adults,
+      source: (data && data.source) || '',
+      sourceLabel: (data && data.sourceLabel) || '',
+      competitorPrice: (data && data.competitorPrice) || null,
+      competitorCurrency: (data && data.competitorCurrency) || 'USD',
+      competitorPriceScope: (data && data.competitorPriceScope) || ''
+    });
     var destHref = buildSearchHref(data, effDates, adults);
     var bits = [city];
     if (effDates.checkin && effDates.checkout) bits.push(effDates.checkin + ' → ' + effDates.checkout);
@@ -2627,6 +2688,23 @@
     var effDates = resolveDates(data);
     var adults = Math.max(1, Number(data && data.adults) || 2);
     var matchStarted = Date.now();
+    updateImportMeta({
+      hotelName: (data && data.hotelName) || '',
+      cityName: (data && data.cityName) || '',
+      checkin: effDates.checkin,
+      checkout: effDates.checkout,
+      nights: effDates.nights,
+      adults: adults,
+      source: (data && data.source) || (srcInfo && srcInfo.key) || '',
+      sourceLabel: (srcInfo && srcInfo.label) || '',
+      competitorPrice: (data && data.competitorPrice) || null,
+      competitorCurrency: (data && data.competitorCurrency) || 'USD',
+      competitorPriceScope: (data && data.competitorPriceScope) || '',
+      stars: (data && data.hotelStars) || 0,
+      rating: (data && data.hotelRating) || 0,
+      hotelDescription: (data && data.hotelDescription) || '',
+      photo: (data && data.hotelPhoto) || ''
+    });
 
     var bits = [];
     if (data.hotelName) bits.push(data.hotelName);
@@ -2705,6 +2783,12 @@
   }
 
   var initialSrc = detectSourceInfo(raw, '', '');
+  if (HAS_WIN && typeof window.cgParseWrappedStayHint === 'function') {
+    var bootHint = window.cgParseWrappedStayHint(raw);
+    if (bootHint && (bootHint.hotelName || bootHint.cityName)) {
+      updateImportMeta(bootHint);
+    }
+  }
   if (initialSrc.label && initialSrc.label !== 'the hotel site') {
     if (subEl) subEl.textContent = 'Looking up price on ' + initialSrc.label;
     if (sourcePillEl) {

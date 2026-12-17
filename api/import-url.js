@@ -885,6 +885,7 @@ export default async function handler(req, res) {
     hotelPhoto: (resolved && resolved.photo) || '',
     hotelStars: (resolved && resolved.stars != null) ? resolved.stars : null,
     hotelRating: (resolved && resolved.rating != null) ? resolved.rating : null,
+    hotelDescription: (resolved && resolved.description) || '',
     query,
     searchResultsPath: '',
     hotelDetailPath: '',
@@ -1797,6 +1798,15 @@ export async function resolveLiteHotel(parsed, opts = {}) {
   }
   if (!best || best.score < acceptThreshold) return null;
   const row = best.row;
+  const rawDesc = String(row.hotelDescription || row.description || '')
+    .replace(/<(?:\/p|p|\/div|div|br|li|h[1-6])[^>]*>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/\s+/g, ' ')
+    .trim();
   return {
     id: row.id || '',
     name: row.name,
@@ -1805,6 +1815,7 @@ export async function resolveLiteHotel(parsed, opts = {}) {
     score: best.score,
     photo: row.main_photo || row.thumbnail || '',
     stars: row.stars != null && Number.isFinite(Number(row.stars)) ? Number(row.stars) : null,
-    rating: row.rating != null && Number.isFinite(Number(row.rating)) ? Number(row.rating) : null
+    rating: row.rating != null && Number.isFinite(Number(row.rating)) ? Number(row.rating) : null,
+    description: rawDesc.length > 320 ? rawDesc.slice(0, 320).trim() : rawDesc
   };
 }

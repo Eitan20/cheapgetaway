@@ -3,12 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hotel details — cheapgetaway.com</title>
+<meta name="description" content="View photos, amenities, guest reviews, and real-time member pricing for this hotel, then book your discounted stay directly on cheapgetaway.com.">
+<meta property="og:site_name" content="cheapgetaway.com">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Hotel details — cheapgetaway.com">
+<meta property="og:description" content="View photos, amenities, guest reviews, and real-time member pricing for this hotel, then book your discounted stay directly on cheapgetaway.com.">
+<meta property="og:image" content="https://www.cheapgetaway.com/assets/hero-stays.webp">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Hotel details — cheapgetaway.com">
+<meta name="twitter:description" content="View photos, amenities, guest reviews, and real-time member pricing for this hotel, then book your discounted stay directly on cheapgetaway.com.">
+<meta name="twitter:image" content="https://www.cheapgetaway.com/assets/hero-stays.webp">
 <link rel="preconnect" href="https://unpkg.com" crossorigin>
 <link rel="preload" as="script" crossorigin href="https://unpkg.com/react@18.3.1/umd/react.production.min.js">
 <link rel="preload" as="script" crossorigin href="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js">
 <script src="./support.js?v=116" defer></script>
 <script src="./cg-api.js?v=116" defer></script>
 <script src="./cg-rates.js?v=118" defer></script>
+<script src="./cg-meta.js?v=1" defer></script>
 <script src="./cg-analytics.js?v=1" defer></script>
 <style>x-dc{display:none}</style>
 <!-- Google Fonts live in the real document head, NOT in the x-dc helmet block:
@@ -24,8 +36,6 @@
 <body>
 <x-dc>
 <helmet>
-<title>Hotel details — cheapgetaway.com</title>
-<meta name="description" content="View photos, amenities, guest reviews, and real-time member pricing for this hotel, then book your discounted stay directly on cheapgetaway.com.">
 <style>
   @font-face{font-family:'Nunito Fallback';src:local('Arial');ascent-override:101.1%;descent-override:35.3%;line-gap-override:0%;size-adjust:98.4%;}
   html,body{margin:0;padding:0;background:#fff;font-family:'Nunito','Nunito Fallback',sans-serif;color:#1a2b3c;}
@@ -609,6 +619,47 @@ class Component extends DCLogic {
     return this.flatRates(fallback, hotelId).length ? fallback : primary;
   }
 
+  syncPageMeta(hotel, ratesList, P) {
+    if (typeof cgUpdateStayMeta !== 'function') return;
+    const stay = P || this._P || this.params();
+    const nights = (typeof cgNights === 'function') ? cgNights(stay.checkin, stay.checkout) : 1;
+    let minTotal = Infinity;
+    let minCur = 'USD';
+    let bestBd = null;
+    (ratesList || []).forEach(r => {
+      const bd = (typeof cgRateBreakdown === 'function') ? cgRateBreakdown(r, nights) : null;
+      const totalObj = r && r.retailRate && r.retailRate.total && r.retailRate.total[0];
+      const amt = bd ? bd.total : (totalObj ? Number(totalObj.amount) : NaN);
+      if (isFinite(amt) && amt > 0 && amt < minTotal) {
+        minTotal = amt;
+        minCur = (bd && bd.currency) || (totalObj && totalObj.currency) || 'USD';
+        bestBd = bd;
+      }
+    });
+    const perNight = bestBd
+      ? bestBd.displayPerNight
+      : (isFinite(minTotal) ? ((typeof cgPerNight === 'function') ? cgPerNight(minTotal, nights) : (minTotal / nights)) : 0);
+    const imgs = (hotel && hotel.hotelImages || []).map(i => i && (i.urlHd || i.url)).filter(Boolean);
+    const photo = imgs[0] || (hotel && (hotel.main_photo || hotel.thumbnail)) || '';
+    cgUpdateStayMeta({
+      page: 'hotel_detail',
+      hotelName: hotel && hotel.name || '',
+      city: hotel && (hotel.city || hotel.city_name) || '',
+      checkin: stay.checkin,
+      checkout: stay.checkout,
+      nights: nights,
+      adults: stay.adults,
+      perNight: perNight,
+      total: isFinite(minTotal) ? minTotal : 0,
+      currency: minCur,
+      stars: hotel && (hotel.stars || hotel.starRating) || 0,
+      rating: hotel && hotel.rating || 0,
+      reviewCount: hotel && hotel.reviewCount || 0,
+      hotelDescription: hotel && (hotel.hotelDescription || hotel.description) || '',
+      photo: photo
+    });
+  }
+
   async componentDidMount() {
     this._scrollHandler = () => {
       const ids = ['overview', 'facilities', 'rooms', 'ask-ai', 'reviews', 'description'];
@@ -622,6 +673,7 @@ class Component extends DCLogic {
     window.addEventListener('scroll', this._scrollHandler, { passive: true });
 
     const P = this.params(); this._P = P;
+    this.syncPageMeta(null, [], P);
     try {
       let hotelId = P.hotelId;
       if (!hotelId && P.q) {
@@ -644,14 +696,19 @@ class Component extends DCLogic {
         ratesPromise
       ]);
       const hotel = details.data || details;
+      const flatRates = this.flatRates(rates, hotelId);
       this.setState({ loading: false, hotel,
         reviews: Array.isArray(reviews.data) ? reviews.data : [],
         sentiment: reviews.sentimentAnalysis || reviews.sentiment_analysis || (reviews.data && reviews.data.sentimentAnalysis) || null,
-        rates: this.flatRates(rates, hotelId) });
+        rates: flatRates });
+      this.syncPageMeta(hotel, flatRates, P);
       this.fetchHighlights(hotelId, hotel);
     } catch (e) {
-      this.setState({ loading: false, demo: true, hotel: this.demoHotel(), rates: this.demoRates(),
+      const demoHotel = this.demoHotel();
+      const demoRates = this.demoRates();
+      this.setState({ loading: false, demo: true, hotel: demoHotel, rates: demoRates,
         reviews: this.demoReviews(), sentiment: this.demoSentiment(), highlights: this.demoHighlights() });
+      this.syncPageMeta(demoHotel, demoRates, P);
     }
   }
   componentWillUnmount() { window.removeEventListener('scroll', this._scrollHandler); }
@@ -688,10 +745,19 @@ class Component extends DCLogic {
     if (!ci || !co || !ci.value || !co.value) return;
     const P = { ...this._P, checkin: ci.value, checkout: co.value };
     this._P = P;
+    this.syncPageMeta(this.state.hotel, [], P);
     this.setState({ ratesLoading: true });
     this.fetchRatesStable(this._hotelId, P)
-      .then(r => this.setState({ rates: this.flatRates(r, this._hotelId), ratesLoading: false }))
-      .catch(() => this.setState({ rates: this.state.demo ? this.demoRates() : [], ratesLoading: false }));
+      .then(r => {
+        const flatRates = this.flatRates(r, this._hotelId);
+        this.setState({ rates: flatRates, ratesLoading: false });
+        this.syncPageMeta(this.state.hotel, flatRates, P);
+      })
+      .catch(() => {
+        const fallbackRates = this.state.demo ? this.demoRates() : [];
+        this.setState({ rates: fallbackRates, ratesLoading: false });
+        this.syncPageMeta(this.state.hotel, fallbackRates, P);
+      });
   };
 
   ask = (q) => {

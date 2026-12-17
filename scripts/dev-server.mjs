@@ -51,6 +51,7 @@ const { default: importUrlHandler } = await import(pathToFileURL(join(ROOT, 'api
 const { default: bookingEmailHandler } = await import(pathToFileURL(join(ROOT, 'api', 'booking-email.js')).href);
 const { default: recommendedHandler } = await import(pathToFileURL(join(ROOT, 'api', 'recommended.js')).href);
 const { default: searchIntentHandler } = await import(pathToFileURL(join(ROOT, 'api', 'search-intent.js')).href);
+const { buildEdgeStayMeta, injectStayMetaHtml } = await import(pathToFileURL(join(ROOT, 'workers', 'cheapgetaway-expedia-import.mjs')).href);
 
 let competitorPriceHandler = null;
 async function getCompetitorPriceHandler() {
@@ -236,8 +237,16 @@ const server = createServer(async (req, res) => {
       if (!abs.startsWith(resolve(ROOT))) continue;
       try {
         const buf = await readFile(abs);
+        const ext = extname(c);
         res.statusCode = 200;
-        res.setHeader('content-type', MIME[extname(c)] || 'application/octet-stream');
+        res.setHeader('content-type', MIME[ext] || 'application/octet-stream');
+        if (ext === '.html') {
+          const edgeMeta = buildEdgeStayMeta(url);
+          if (edgeMeta) {
+            res.end(injectStayMetaHtml(buf.toString('utf8'), edgeMeta));
+            return;
+          }
+        }
         res.end(buf);
         return;
       } catch { /* try next */ }
@@ -259,10 +268,11 @@ const server = createServer(async (req, res) => {
   // Zero-404 URL-wrap fallback: serve import.html (HTTP 200) for all wrapped URLs
   // (e.g. /https://www.booking.com/..., /trip.com/...) and unknown page paths.
   try {
-    const buf = await readFile(join(ROOT, 'import.html'));
+    const html = await readFile(join(ROOT, 'import.html'), 'utf8');
+    const edgeMeta = buildEdgeStayMeta(url);
     res.statusCode = 200;
     res.setHeader('content-type', 'text/html; charset=utf-8');
-    res.end(buf);
+    res.end(edgeMeta ? injectStayMetaHtml(html, edgeMeta) : html);
   } catch (err) {
     res.statusCode = 500;
     res.setHeader('content-type', 'text/plain; charset=utf-8');

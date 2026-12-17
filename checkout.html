@@ -3,12 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checkout — cheapgetaway.com</title>
+<meta name="description" content="Complete your hotel booking securely. Review your room, dates, and member price before confirming your reservation on cheapgetaway.com.">
+<meta property="og:site_name" content="cheapgetaway.com">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Checkout — cheapgetaway.com">
+<meta property="og:description" content="Complete your hotel booking securely. Review your room, dates, and member price before confirming your reservation on cheapgetaway.com.">
+<meta property="og:image" content="https://www.cheapgetaway.com/assets/hero-stays.webp">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Checkout — cheapgetaway.com">
+<meta name="twitter:description" content="Complete your hotel booking securely. Review your room, dates, and member price before confirming your reservation on cheapgetaway.com.">
+<meta name="twitter:image" content="https://www.cheapgetaway.com/assets/hero-stays.webp">
 <link rel="preconnect" href="https://unpkg.com" crossorigin>
 <link rel="preload" as="script" crossorigin href="https://unpkg.com/react@18.3.1/umd/react.production.min.js">
 <link rel="preload" as="script" crossorigin href="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js">
 <script src="./support.js?v=116" defer></script>
 <script src="./cg-api.js?v=116" defer></script>
 <script src="./cg-rates.js?v=118" defer></script>
+<script src="./cg-meta.js?v=1" defer></script>
 <script src="./cg-analytics.js?v=1" defer></script>
 <style>x-dc{display:none}</style>
 <!-- Google Fonts live in the real document head, NOT in the x-dc helmet block:
@@ -24,8 +36,6 @@
 <body>
 <x-dc>
 <helmet>
-<title>Checkout — cheapgetaway.com</title>
-<meta name="description" content="Complete your hotel booking securely. Review your room, dates, and member price before confirming your reservation on cheapgetaway.com.">
 <style>
   @font-face{font-family:'Nunito Fallback';src:local('Arial');ascent-override:101.1%;descent-override:35.3%;line-gap-override:0%;size-adjust:98.4%;}
   html,body{margin:0;padding:0;background:#f6f7fb;font-family:'Nunito','Nunito Fallback',sans-serif;color:#0b0f1f;}
@@ -223,7 +233,8 @@ class Component extends DCLogic {
     const p = new URLSearchParams(window.location.search);
     const iso = (o) => { const d = new Date(); d.setDate(d.getDate() + o); return d.toISOString().split('T')[0]; };
     return {
-      hotelId: p.get('hotelId') || 'lp1a278', checkin: p.get('checkin') || iso(14), checkout: p.get('checkout') || iso(17),
+      hotelId: p.get('hotelId') || 'lp1a278', hotelName: p.get('hotelName') || '',
+      checkin: p.get('checkin') || iso(14), checkout: p.get('checkout') || iso(17),
       adults: Number(p.get('adults') || 2), room: p.get('room') || 'Room', board: p.get('board') || 'Room only',
       price: Number(p.get('price') || 0), refund: p.get('refund') !== '0'
     };
@@ -234,6 +245,27 @@ class Component extends DCLogic {
       headers: { 'accept': 'application/json', ...(opts && opts.body ? { 'content-type': 'application/json' } : {}) } });
     if (!res.ok) { let detail = ''; try { detail = await res.text(); } catch (e) {} const err = new Error('API ' + res.status); err.status = res.status; err.detail = detail; throw err; }
     return res.json();
+  }
+
+  syncPageMeta(hotel, P) {
+    if (typeof cgUpdateStayMeta !== 'function') return;
+    const stay = P || this._P || this.params();
+    const nights = (typeof cgNights === 'function') ? cgNights(stay.checkin, stay.checkout) : 1;
+    const price = (this.state && this.state.price != null ? this.state.price : null) || stay.price || 0;
+    const photo = this.hotelImg(hotel);
+    cgUpdateStayMeta({
+      page: 'checkout',
+      hotelName: (hotel && hotel.name) || stay.hotelName || '',
+      city: (hotel && (hotel.city || hotel.city_name)) || '',
+      roomName: stay.room,
+      checkin: stay.checkin,
+      checkout: stay.checkout,
+      nights: nights,
+      adults: stay.adults,
+      total: price,
+      currency: (this.state && this.state.currency) || 'USD',
+      photo: photo
+    });
   }
 
   componentDidMount() {
@@ -248,6 +280,7 @@ class Component extends DCLogic {
     document.addEventListener('click', this._navHandler, true);
 
     const P = this.params(); this._P = P;
+    this.syncPageMeta(null, P);
     const qp = new URLSearchParams(window.location.search);
 
     // Return leg: the payment partner redirected the browser back here after a
@@ -259,7 +292,11 @@ class Component extends DCLogic {
 
     // Normal entry: load hotel for the sidebar, then find the matching live offer.
     this.api('/data/hotel?hotelId=' + encodeURIComponent(P.hotelId))
-      .then(r => this.setState({ hotel: r.data || r }))
+      .then(r => {
+        const hotel = r.data || r;
+        this.setState({ hotel });
+        this.syncPageMeta(hotel, P);
+      })
       .catch(() => this.setState({ hotel: { name: 'Your hotel', address: '', city: '', stars: 4, hotelImages: [{ url: 'assets/hotel-fallback-sm.webp' }] } }));
     this.findOffer(P);
   }

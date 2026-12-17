@@ -3,10 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Booking confirmed — cheapgetaway.com</title>
+<meta name="description" content="Your hotel booking is confirmed. Review your stay details, dates, and confirmation number, and manage upcoming trips from your cheapgetaway.com account.">
+<meta property="og:site_name" content="cheapgetaway.com">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Booking confirmed — cheapgetaway.com">
+<meta property="og:description" content="Your hotel booking is confirmed. Review your stay details, dates, and confirmation number, and manage upcoming trips from your cheapgetaway.com account.">
+<meta property="og:image" content="https://www.cheapgetaway.com/assets/hero-stays.webp">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Booking confirmed — cheapgetaway.com">
+<meta name="twitter:description" content="Your hotel booking is confirmed. Review your stay details, dates, and confirmation number, and manage upcoming trips from your cheapgetaway.com account.">
+<meta name="twitter:image" content="https://www.cheapgetaway.com/assets/hero-stays.webp">
 <link rel="preconnect" href="https://unpkg.com" crossorigin>
 <link rel="preload" as="script" crossorigin href="https://unpkg.com/react@18.3.1/umd/react.production.min.js">
 <link rel="preload" as="script" crossorigin href="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js">
 <script src="./support.js?v=116" defer></script>
+<script src="./cg-meta.js?v=1" defer></script>
 <script src="./cg-analytics.js?v=1" defer></script>
 <style>x-dc{display:none}</style>
 <!-- Google Fonts live in the real document head, NOT in the x-dc helmet block:
@@ -22,8 +34,6 @@
 <body>
 <x-dc>
 <helmet>
-<title>Booking confirmed — cheapgetaway.com</title>
-<meta name="description" content="Your hotel booking is confirmed. Review your stay details, dates, and confirmation number, and manage upcoming trips from your cheapgetaway.com account.">
 <style>
   @font-face{font-family:'Nunito Fallback';src:local('Arial');ascent-override:101.1%;descent-override:35.3%;line-gap-override:0%;size-adjust:98.4%;}
   html,body{margin:0;padding:0;background:#f6f7fb;font-family:'Nunito','Nunito Fallback',sans-serif;color:#0b0f1f;}
@@ -118,6 +128,23 @@ class Component extends DCLogic {
       window.location.href = href;
     };
     document.addEventListener('click', this._navHandler, true);
+    if (typeof cgUpdateStayMeta === 'function') {
+      try {
+        const bid = new URLSearchParams(window.location.search).get('bid') || '';
+        const trips = JSON.parse(localStorage.getItem('cg_trips') || '[]');
+        const t = trips.find(x => x.id === bid) || trips[0];
+        if (t && t.hotelName) {
+          cgUpdateStayMeta({
+            page: 'booking_confirmed',
+            hotelName: t.hotelName,
+            checkin: t.checkin,
+            checkout: t.checkout,
+            adults: t.adults,
+            photo: t.image || ''
+          });
+        }
+      } catch (e) {}
+    }
   }
   componentWillUnmount() { document.removeEventListener('click', this._navHandler, true); }
   renderVals() {

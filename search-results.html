@@ -3,12 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Search hotels — cheapgetaway.com</title>
+<meta name="description" content="Browse real-time hotel search results with member-only pricing, filters, and instant availability across 2M+ properties on cheapgetaway.com.">
+<meta property="og:site_name" content="cheapgetaway.com">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Search hotels — cheapgetaway.com">
+<meta property="og:description" content="Browse real-time hotel search results with member-only pricing, filters, and instant availability across 2M+ properties on cheapgetaway.com.">
+<meta property="og:image" content="https://www.cheapgetaway.com/assets/hero-stays.webp">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Search hotels — cheapgetaway.com">
+<meta name="twitter:description" content="Browse real-time hotel search results with member-only pricing, filters, and instant availability across 2M+ properties on cheapgetaway.com.">
+<meta name="twitter:image" content="https://www.cheapgetaway.com/assets/hero-stays.webp">
 <link rel="preconnect" href="https://unpkg.com" crossorigin>
 <link rel="preload" as="script" crossorigin href="https://unpkg.com/react@18.3.1/umd/react.production.min.js">
 <link rel="preload" as="script" crossorigin href="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js">
 <script src="./support.js?v=116" defer></script>
 <script src="./cg-api.js?v=116" defer></script>
 <script src="./cg-rates.js?v=118" defer></script>
+<script src="./cg-meta.js?v=1" defer></script>
 <script src="./cg-analytics.js?v=1" defer></script>
 <style>x-dc{display:none}</style>
 <!-- Google Fonts live in the real document head, NOT in the x-dc helmet block:
@@ -24,8 +36,6 @@
 <body>
 <x-dc>
 <helmet>
-<title>Search hotels — cheapgetaway.com</title>
-<meta name="description" content="Browse real-time hotel search results with member-only pricing, filters, and instant availability across 2M+ properties on cheapgetaway.com.">
 <style>
   @font-face{font-family:'Nunito Fallback';src:local('Arial');ascent-override:101.1%;descent-override:35.3%;line-gap-override:0%;size-adjust:98.4%;}
   html,body{margin:0;padding:0;background:#f6f7fb;font-family:'Nunito','Nunito Fallback',sans-serif;color:#0b0f1f;}
@@ -403,11 +413,98 @@ class Component extends DCLogic {
       hotelId: p.get('hotelId') || '',
       hn: p.get('hn') || '', city: p.get('city') || '', cc: p.get('cc') || '',
       src: p.get('src') || '',
+      srcPrice: Number(p.get('srcPrice') || 0),
+      srcCur: p.get('srcCur') || 'USD',
       checkin: p.get('checkin') || iso(ci), checkout: p.get('checkout') || iso(co),
       adults: Number(p.get('adults') || 2)
     };
   }
   nights(P) { return cgNights(P.checkin, P.checkout); }
+
+  syncPageMeta(P, rows, intentMeta) {
+    if (typeof cgUpdateStayMeta !== 'function') return;
+    const stay = P || this._P || this.params();
+    const nights = this.nights(stay);
+    const list = Array.isArray(rows) ? rows : [];
+    const pinnedRow = stay.hotelId ? list.find(x => x && String(x.hotelId) === String(stay.hotelId)) : null;
+    const rateDisplayNight = (b) => {
+      if (!b || !(b.total > 0)) return 0;
+      const bd = (b.rate && typeof cgRateBreakdown === 'function') ? cgRateBreakdown(b.rate, nights) : null;
+      if (bd && bd.displayPerNight > 0) return bd.displayPerNight;
+      return (typeof cgPerNight === 'function') ? cgPerNight(b.total, nights) : (b.total / nights);
+    };
+    let firstPricedRow = null;
+    let minPerNight = Infinity;
+    let minCur = 'USD';
+    let pricedCount = 0;
+    list.forEach(x => {
+      const b = (typeof cgBestRate === 'function') ? cgBestRate(x) : null;
+      if (b && b.total > 0) {
+        if (!firstPricedRow) firstPricedRow = x;
+        pricedCount += 1;
+        const pn = rateDisplayNight(b);
+        if (pn < minPerNight) {
+          minPerNight = pn;
+          minCur = b.currency || 'USD';
+        }
+      }
+    });
+    const isHotelSearch = Boolean(
+      stay.hotelId ||
+      stay.hn ||
+      (intentMeta && intentMeta.intent === 'hotel_name')
+    );
+    let matchedHotelRow = pinnedRow;
+    if (!matchedHotelRow && isHotelSearch && list.length) {
+      const qName = stay.hn || (intentMeta && intentMeta.hotelName) || stay.q || '';
+      const ranked = list
+        .map(x => ({ row: x, score: this.nameMatchScore((x && x.hotelData && x.hotelData.name) || '', stay.q, qName) }))
+        .filter(x => x.score >= 50)
+        .sort((a, b) => b.score - a.score);
+      if (ranked.length) matchedHotelRow = ranked[0].row;
+    }
+    const topRow = matchedHotelRow || firstPricedRow || list[0] || null;
+    const topHd = (topRow && topRow.hotelData) || {};
+    const hotelName = isHotelSearch
+      ? ((matchedHotelRow && topHd.name) || stay.hn || (intentMeta && intentMeta.hotelName) || '')
+      : '';
+    const cityName = stay.city || (intentMeta && intentMeta.cityHint) || topHd.city || topHd.city_name || (!isHotelSearch && !stay.aiQ ? (stay.q || '').split(',')[0] : '');
+
+    let leadPerNight = 0;
+    let leadCur = 'USD';
+    if (isHotelSearch) {
+      if (matchedHotelRow && typeof cgBestRate === 'function') {
+        const pb = cgBestRate(matchedHotelRow);
+        if (pb && pb.total > 0) {
+          leadPerNight = rateDisplayNight(pb);
+          leadCur = pb.currency || 'USD';
+        }
+      }
+    } else if (isFinite(minPerNight)) {
+      leadPerNight = minPerNight;
+      leadCur = minCur;
+    }
+    const photo = topHd.main_photo || topHd.thumbnail || (topHd.images && topHd.images[0] && topHd.images[0].url) || '';
+    cgUpdateStayMeta({
+      page: 'search_results',
+      hotelName: hotelName,
+      city: cityName,
+      query: stay.q,
+      aiQuery: stay.aiQ,
+      checkin: stay.checkin,
+      checkout: stay.checkout,
+      nights: nights,
+      adults: stay.adults,
+      perNight: leadPerNight,
+      currency: leadCur,
+      resultCount: pricedCount,
+      source: stay.src,
+      competitorPrice: stay.srcPrice > 0 ? stay.srcPrice : null,
+      competitorCurrency: stay.srcCur || 'USD',
+      hotelDescription: isHotelSearch && matchedHotelRow ? (topHd.hotelDescription || topHd.description || '') : '',
+      photo: photo
+    });
+  }
 
   async api(path, opts) {
     const res = await cgApiFetch(path, { ...opts,
@@ -440,6 +537,7 @@ class Component extends DCLogic {
     };
     document.addEventListener('click', this._navHandler, true);
     const P = this.params(); this._P = P;
+    this.syncPageMeta(P, [], null);
     this.setState({ stayCheckin: P.checkin, stayCheckout: P.checkout });
     this._popHandler = (e) => {
       if (e.target && e.target.closest && e.target.closest('[data-cg-pop]')) return;
@@ -791,9 +889,12 @@ class Component extends DCLogic {
         hotelNameQuery: intentMeta.hotelName || '',
         cityHint: intentMeta.cityHint || ''
       });
+      this.syncPageMeta(P, rows, intentMeta);
     } catch (e) {
-      this.setState({ loading: false, demo: true, results: this.demoResults(),
+      const demoRows = this.demoResults();
+      this.setState({ loading: false, demo: true, results: demoRows,
         searchIntent: 'place', hotelNameQuery: '', cityHint: '' });
+      this.syncPageMeta(P, demoRows, { intent: 'place' });
     }
   }
   componentWillUnmount() {
