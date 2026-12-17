@@ -88,7 +88,7 @@ test('cg-meta.js parses Booking.com and Hotels.com example URLs into accurate st
   const b = ctx.cgParseWrappedStayHint(BOOKING_EXAMPLE);
   assert.equal(b.source, 'booking');
   assert.equal(b.sourceLabel, 'Booking.com');
-  assert.equal(b.hotelName, 'Sacher');
+  assert.equal(b.hotelName, 'Sacher Wien');
   assert.equal(b.cityName, 'Vienna');
   assert.equal(b.checkin, '2027-02-12');
   assert.equal(b.checkout, '2027-02-15');
@@ -130,7 +130,7 @@ test('cg-meta.js builds Booking.com-style hotel stay meta descriptions <= 160 ch
     hotelDescription: SACHER_LITE_DESC,
     photo: 'https://static.cupid.travel/hotels/26951784.jpg'
   });
-  assert.equal(hd.title, 'Hotel Sacher Wien, Vienna (Feb 12\u201315, 2027) \u2014 cheapgetaway.com');
+  assert.equal(hd.title, 'Hotel Sacher Wien (updated prices 2027)');
   assert.ok(hd.description.includes('Hotel Sacher Wien, Vienna'), hd.description);
   assert.ok(hd.description.includes('Feb 12\u201315, 2027'), hd.description);
   assert.ok(hd.description.includes('3 nights, 2 adults'), hd.description);
@@ -149,7 +149,7 @@ test('cg-meta.js builds Booking.com-style hotel stay meta descriptions <= 160 ch
     checkout: '2027-03-03',
     adults: 2
   });
-  assert.equal(plaza.title, 'The Plaza New York (Feb 28\u2013Mar 3, 2027) \u2014 cheapgetaway.com');
+  assert.equal(plaza.title, 'The Plaza New York (updated prices 2027)');
   assert.ok(!plaza.description.includes('New York, New York'), plaza.description);
 
   // 3. import.html savings reveal (verified_competitor)
@@ -170,7 +170,7 @@ test('cg-meta.js builds Booking.com-style hotel stay meta descriptions <= 160 ch
     source: 'booking',
     sourceLabel: 'Booking.com'
   });
-  assert.equal(saveMeta.title, 'Save $640 on Hotel Sacher Wien, Vienna (Feb 12\u201315, 2027) \u2014 cheapgetaway.com');
+  assert.equal(saveMeta.title, 'Hotel Sacher Wien (updated prices 2027)');
   assert.ok(saveMeta.description.includes('Save $640 (19% off Booking.com)'), saveMeta.description);
   assert.ok(saveMeta.description.includes('$2,659 total'), saveMeta.description);
   assert.ok(saveMeta.description.length <= 160, saveMeta.description);
@@ -189,7 +189,7 @@ test('cg-meta.js builds Booking.com-style hotel stay meta descriptions <= 160 ch
     source: 'hotels',
     competitorPrice: 898
   });
-  assert.equal(punta.title, 'Punta Cana Hotels (Dec 31, 2026\u2013Jan 1, 2027) \u2014 cheapgetaway.com');
+  assert.equal(punta.title, 'Punta Cana Hotels (updated prices 2026)');
   assert.ok(punta.description.includes('24 hotels in Punta Cana'), punta.description);
   assert.ok(punta.description.includes('Dec 31, 2026\u2013Jan 1, 2027 (1 night, 2 adults)'), punta.description);
   assert.ok(punta.description.includes('$189/nt'), punta.description);
@@ -207,7 +207,7 @@ test('cg-meta.js builds Booking.com-style hotel stay meta descriptions <= 160 ch
     adults: 2,
     total: 2659
   });
-  assert.equal(co.title, 'Checkout: Hotel Sacher Wien (Feb 12\u201315, 2027) \u2014 cheapgetaway.com');
+  assert.equal(co.title, 'Hotel Sacher Wien (updated prices 2027)');
   assert.ok(co.description.includes('Deluxe Double Room'), co.description);
   assert.ok(co.description.includes('$2,659 total'), co.description);
   assert.ok(co.description.length <= 160, co.description);
@@ -248,8 +248,8 @@ test('hotel-detail.html dynamically updates meta description on hotel load and d
   const doc = makeMockDocument([
     { name: 'description', content: 'Initial static description' }
   ]);
-  let checkinInput = '2027-04-10';
-  let checkoutInput = '2027-04-14';
+  let checkinInput = '2028-04-10';
+  let checkoutInput = '2028-04-14';
   doc.getElementById = (id) => {
     if (id === 'cg-checkin') return { value: checkinInput };
     if (id === 'cg-checkout') return { value: checkoutInput };
@@ -304,7 +304,7 @@ test('hotel-detail.html dynamically updates meta description on hotel load and d
       }
       if (path === '/hotels/rates') {
         const body = JSON.parse(init.body);
-        const totalAmt = body.checkin === '2027-04-10' ? 4400 : 2670;
+        const totalAmt = body.checkin === '2028-04-10' ? 4400 : 2670;
         return {
           ok: true,
           status: 200,
@@ -338,30 +338,30 @@ test('hotel-detail.html dynamically updates meta description on hotel load and d
   const inst = new Comp();
 
   await inst.componentDidMount();
-  assert.equal(doc.title, 'Hotel Sacher Wien, Vienna (Feb 12\u201315, 2027) \u2014 cheapgetaway.com');
+  assert.equal(doc.title, 'Hotel Sacher Wien (updated prices 2027)');
   const desc1 = doc._getMeta('name', 'description');
   assert.ok(desc1.includes('Hotel Sacher Wien, Vienna'), desc1);
   assert.ok(desc1.includes('Feb 12\u201315, 2027 (3 nights, 2 adults)'), desc1);
   assert.ok(desc1.includes('$890/nt'), desc1);
   assert.ok(desc1.includes('The traditional Hotel Sacher'), desc1);
 
-  // Change dates -> meta description & title must update to the new stay!
+  // Change dates -> meta description & title year must update to the new stay!
   inst.changeSearch();
   await new Promise((r) => setTimeout(r, 20));
-  assert.equal(doc.title, 'Hotel Sacher Wien, Vienna (Apr 10\u201314, 2027) \u2014 cheapgetaway.com');
+  assert.equal(doc.title, 'Hotel Sacher Wien (updated prices 2028)');
   const desc2 = doc._getMeta('name', 'description');
-  assert.ok(desc2.includes('Apr 10\u201314, 2027 (4 nights, 2 adults)'), desc2);
+  assert.ok(desc2.includes('Apr 10\u201314, 2028 (4 nights, 2 adults)'), desc2);
   assert.ok(desc2.includes('$1,100/nt'), desc2);
   assert.notEqual(desc2, desc1);
 });
 
 test('stay HTML pages place title & meta description in real <head> (not <helmet>) and load cg-meta.js', () => {
   for (const [name, html, scriptRe] of [
-    ['import.html', importHtml, /src="\/cg-meta\.js\?v=1"/],
-    ['hotel-detail.html', hotelDetailHtml, /src="\.\/cg-meta\.js\?v=1"/],
-    ['search-results.html', searchResultsHtml, /src="\.\/cg-meta\.js\?v=1"/],
-    ['checkout.html', checkoutHtml, /src="\.\/cg-meta\.js\?v=1"/],
-    ['booking-confirmed.html', bookingConfirmedHtml, /src="\.\/cg-meta\.js\?v=1"/]
+    ['import.html', importHtml, /src="\/cg-meta\.js\?v=2"/],
+    ['hotel-detail.html', hotelDetailHtml, /src="\.\/cg-meta\.js\?v=2"/],
+    ['search-results.html', searchResultsHtml, /src="\.\/cg-meta\.js\?v=2"/],
+    ['checkout.html', checkoutHtml, /src="\.\/cg-meta\.js\?v=2"/],
+    ['booking-confirmed.html', bookingConfirmedHtml, /src="\.\/cg-meta\.js\?v=2"/]
   ]) {
     const headMatch = html.match(/<head>([\s\S]*?)<\/head>/i);
     assert.ok(headMatch, `${name} must have <head>`);
@@ -420,10 +420,10 @@ test('Cloudflare Worker injects stay-specific meta tags into HTML for Booking.co
   const resBooking = await worker.fetch(new Request('https://www.cheapgetaway.com/' + BOOKING_EXAMPLE));
   assert.equal(resBooking.status, 200);
   const htmlBooking = await resBooking.text();
-  assert.match(htmlBooking, /<title>Sacher, Vienna \(Feb 12\u201315, 2027\) \u2014 cheapgetaway\.com<\/title>/);
+  assert.match(htmlBooking, /<title>Sacher Wien \(updated prices 2027\)<\/title>/);
   const bookingDescMatch = htmlBooking.match(/<meta name="description" content="([^"]+)">/);
   assert.ok(bookingDescMatch, 'must keep meta description tag');
-  assert.ok(bookingDescMatch[1].includes('Sacher, Vienna'), bookingDescMatch[1]);
+  assert.ok(bookingDescMatch[1].includes('Sacher Wien, Vienna'), bookingDescMatch[1]);
   assert.ok(bookingDescMatch[1].includes('Feb 12\u201315, 2027 (3 nights, 2 adults)'), bookingDescMatch[1]);
   assert.ok(bookingDescMatch[1].includes('Booking.com ($3,299)'), bookingDescMatch[1]);
   assert.ok(bookingDescMatch[1].length <= 160, bookingDescMatch[1]);
@@ -433,7 +433,7 @@ test('Cloudflare Worker injects stay-specific meta tags into HTML for Booking.co
   const resHotels = await worker.fetch(new Request('https://www.cheapgetaway.com/' + HOTELS_EXAMPLE));
   assert.equal(resHotels.status, 200);
   const htmlHotels = await resHotels.text();
-  assert.match(htmlHotels, /<title>Punta Cana Hotels \(Dec 31, 2026\u2013Jan 1, 2027\) \u2014 cheapgetaway\.com<\/title>/);
+  assert.match(htmlHotels, /<title>Punta Cana Hotels \(updated prices 2026\)<\/title>/);
   const hotelsDescMatch = htmlHotels.match(/<meta name="description" content="([^"]+)">/);
   assert.ok(hotelsDescMatch);
   assert.ok(hotelsDescMatch[1].includes('Punta Cana'), hotelsDescMatch[1]);
@@ -443,7 +443,7 @@ test('Cloudflare Worker injects stay-specific meta tags into HTML for Booking.co
 
   // Direct helper checks for /search-results and /hotel-detail
   const srMeta = buildEdgeStayMeta('https://www.cheapgetaway.com/search-results?q=Hotel+Sacher+Wien+Vienna&hotelId=lp1f59a&hn=Hotel+Sacher+Wien&city=Vienna&adults=2&checkin=2027-02-12&checkout=2027-02-15&src=booking&srcPrice=3299&srcCur=USD');
-  assert.equal(srMeta.title, 'Hotel Sacher Wien, Vienna (Feb 12\u201315, 2027) \u2014 cheapgetaway.com');
+  assert.equal(srMeta.title, 'Hotel Sacher Wien (updated prices 2027)');
   assert.ok(srMeta.description.includes('Booking.com ($3,299)'), srMeta.description);
 
   const injectedDetail = injectStayMetaHtml(hotelDetailHtml, buildEdgeStayMeta('https://www.cheapgetaway.com/hotel-detail?hotelId=lp1f59a&checkin=2027-02-12&checkout=2027-02-15&adults=2'));

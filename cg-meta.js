@@ -405,13 +405,9 @@
         var lastTok = parts[parts.length - 1].toLowerCase();
         if (CITY_ALIASES[lastTok]) {
           cityName = cityName || CITY_ALIASES[lastTok];
-          hotelName = titleCaseWords(parts.slice(0, -1).join(' '));
-        } else {
-          hotelName = titleCaseWords(slug);
         }
-      } else {
-        hotelName = titleCaseWords(slug);
       }
+      hotelName = titleCaseWords(slug);
     }
 
     // Hotels.com /ho<id>/<slug>
@@ -519,10 +515,11 @@
 
     var title = '';
     var description = '';
+    var updatedPricesTag = '(updated prices ' + yearHint + ')';
 
     if (page === 'hotel_detail') {
       if (place) {
-        title = place + ' (' + (dateStr || 'updated prices ' + yearHint) + ') \u2014 ' + SITE_NAME;
+        title = (hotelName || place) + ' ' + updatedPricesTag;
         var hdLead = place;
         if (staySpan) hdLead += ' \u2014 ' + staySpan;
         if (perNightStr) hdLead += ' from ' + perNightStr + '/nt';
@@ -537,7 +534,7 @@
 
         description = appendDescriptionOrFallback(hdLead, hotelDescription, hdFallback, MAX_DESC_LEN);
       } else {
-        title = 'Hotel details' + (dateStr ? ' (' + dateStr + ')' : '') + ' \u2014 ' + SITE_NAME;
+        title = 'Hotel details ' + updatedPricesTag;
         description = staySpan
           ? 'View photos, amenities, guest reviews, and live member pricing for ' + staySpan + ' on ' + SITE_NAME + '.'
           : 'View photos, amenities, guest reviews, and real-time member pricing for this hotel, then book your discounted stay directly on ' + SITE_NAME + '.';
@@ -545,7 +542,7 @@
     } else if (page === 'import') {
       var mode = String(o.mode || '').toLowerCase();
       if (place && (mode === 'verified_competitor' || mode === 'verified_public') && savedStr) {
-        title = 'Save ' + savedStr + ' on ' + place + (dateStr ? ' (' + dateStr + ')' : '') + ' \u2014 ' + SITE_NAME;
+        title = (hotelName || place) + ' ' + updatedPricesTag;
         var vsWho = mode === 'verified_competitor' && srcLabel ? ('off ' + srcLabel) : 'off public rates';
         var saveLead = 'Save ' + savedStr + (pctOff ? ' (' + pctOff + '% ' + vsWho + ')' : '') + ' at ' + place;
         if (staySpan) saveLead += ' \u2014 ' + staySpan;
@@ -554,11 +551,11 @@
           : 'Book member rates on ' + SITE_NAME + '.';
         description = appendDescriptionOrFallback(saveLead, '', saveTail, MAX_DESC_LEN);
       } else if (place && mode === 'live_rate' && totalStr) {
-        title = place + ' (' + (dateStr || 'updated prices ' + yearHint) + ') \u2014 ' + SITE_NAME;
+        title = (hotelName || place) + ' ' + updatedPricesTag;
         var liveLead = place + (staySpan ? ' \u2014 ' + staySpan : '') + ': live rate ' + totalStr + ' total' + (perNightStr ? ' (' + perNightStr + '/nt)' : '');
         description = appendDescriptionOrFallback(liveLead, hotelDescription, 'Taxes included on ' + SITE_NAME + '.', MAX_DESC_LEN);
       } else if (hotelName) {
-        title = place + ' (' + (dateStr || 'updated prices ' + yearHint) + ') \u2014 ' + SITE_NAME;
+        title = hotelName + ' ' + updatedPricesTag;
         var vsPart = srcLabel
           ? (' vs. ' + srcLabel + (compPriceStr ? ' (' + compPriceStr + compSuffix + ')' : ''))
           : '';
@@ -572,7 +569,7 @@
           description = trimToBoundary(impDesc, MAX_DESC_LEN, false);
         }
       } else if (city) {
-        title = city + ' Hotels' + (dateStr ? ' (' + dateStr + ')' : '') + ' \u2014 ' + SITE_NAME;
+        title = city + ' Hotels ' + updatedPricesTag;
         var destDesc = 'Compare member hotel rates in ' + city;
         if (staySpan) destDesc += ' for ' + staySpan;
         if (srcLabel) destDesc += ' vs. ' + srcLabel + (compPriceStr ? ' (' + compPriceStr + compSuffix + ')' : '');
@@ -584,7 +581,7 @@
       }
     } else if (page === 'search_results') {
       if (hotelName) {
-        title = place + (dateStr ? ' (' + dateStr + ')' : '') + ' \u2014 ' + SITE_NAME;
+        title = hotelName + ' ' + updatedPricesTag;
         var srHotelLead = place + (staySpan ? ' \u2014 ' + staySpan : '') + (perNightStr ? ' from ' + perNightStr + '/nt' : '');
         var srHotelTail = srcLabel
           ? ('Compare member rates vs. ' + srcLabel + (city ? ' and nearby ' + city + ' stays.' : ' on ' + SITE_NAME + '.'))
@@ -592,7 +589,7 @@
         description = appendDescriptionOrFallback(srHotelLead, hotelDescription, srHotelTail, MAX_DESC_LEN);
       } else if (aiQuery) {
         var capAi = aiQuery.charAt(0).toUpperCase() + aiQuery.slice(1);
-        title = capAi + (dateStr ? ' (' + dateStr + ')' : '') + ' \u2014 ' + SITE_NAME;
+        title = capAi + ' ' + updatedPricesTag;
         var aiDesc = 'Compare ' + (resultCount ? resultCount + ' ' : '') + 'member-priced stays for "' + aiQuery + '"';
         if (staySpan) aiDesc += ' \u2014 ' + staySpan;
         if (perNightStr) aiDesc += ' from ' + perNightStr + '/nt';
@@ -601,7 +598,7 @@
       } else {
         var destName = city || prettyCity(query.split(',')[0]);
         if (destName) {
-          title = destName + ' Hotels' + (dateStr ? ' (' + dateStr + ')' : '') + ' \u2014 ' + SITE_NAME;
+          title = destName + ' Hotels ' + updatedPricesTag;
           var srCityDesc = 'Compare ' + (resultCount ? resultCount + ' hotels' : 'live member hotel rates') + ' in ' + destName;
           if (staySpan) srCityDesc += ' for ' + staySpan;
           if (perNightStr) srCityDesc += ' \u2014 member rates from ' + perNightStr + '/nt';
@@ -609,13 +606,13 @@
           srCityDesc += ' on ' + SITE_NAME + '.';
           description = trimToBoundary(srCityDesc, MAX_DESC_LEN, false);
         } else {
-          title = 'Search hotels' + (dateStr ? ' (' + dateStr + ')' : '') + ' \u2014 ' + SITE_NAME;
+          title = 'Search hotels ' + updatedPricesTag;
           description = 'Browse real-time hotel search results with member-only pricing, filters, and instant availability across 2M+ properties on ' + SITE_NAME + '.';
         }
       }
     } else if (page === 'checkout') {
       if (hotelName) {
-        title = 'Checkout: ' + hotelName + (dateStr ? ' (' + dateStr + ')' : '') + ' \u2014 ' + SITE_NAME;
+        title = hotelName + ' ' + updatedPricesTag;
         var coDesc = 'Complete your booking at ' + place;
         var coParts = [];
         if (roomName && roomName.toLowerCase() !== 'room') coParts.push(roomName);
@@ -625,7 +622,7 @@
         coDesc += ' on ' + SITE_NAME + '.';
         description = trimToBoundary(coDesc, MAX_DESC_LEN, false);
       } else {
-        title = 'Checkout' + (dateStr ? ' (' + dateStr + ')' : '') + ' \u2014 ' + SITE_NAME;
+        title = 'Checkout ' + updatedPricesTag;
         description = 'Complete your hotel booking securely. Review your room, dates, and member price before confirming your reservation on ' + SITE_NAME + '.';
       }
     } else if (page === 'booking_confirmed') {

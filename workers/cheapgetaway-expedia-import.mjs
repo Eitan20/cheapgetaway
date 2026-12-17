@@ -306,10 +306,8 @@ function parseWrappedStayUrl(rawUrl) {
     const parts = slug.split('-').filter(Boolean);
     if (parts.length >= 2 && CITY_ALIASES[parts[parts.length - 1].toLowerCase()]) {
       cityName = cityName || CITY_ALIASES[parts[parts.length - 1].toLowerCase()];
-      hotelName = titleCaseWords(parts.slice(0, -1).join(' '));
-    } else {
-      hotelName = titleCaseWords(slug);
     }
+    hotelName = titleCaseWords(slug);
   }
   if (!hotelName) {
     const hoMatch = path.match(/\/ho\d+\/([^/?#]+)/i);
@@ -345,6 +343,11 @@ function parseWrappedStayUrl(rawUrl) {
   };
 }
 
+function formatYearHint(checkin, checkout) {
+  const src = isValidIso(checkin) ? checkin : (isValidIso(checkout) ? checkout : '');
+  return src ? src.slice(0, 4) : String(new Date().getUTCFullYear());
+}
+
 export function buildEdgeStayMeta(reqUrl) {
   const url = reqUrl instanceof URL ? reqUrl : new URL(String(reqUrl));
   const pathname = url.pathname || '/';
@@ -363,20 +366,21 @@ export function buildEdgeStayMeta(reqUrl) {
     if (!hint || (!hint.hotelName && !hint.cityName)) return null;
 
     const place = formatHotelPlace(hint.hotelName, hint.cityName);
-    const dateStr = formatStayDates(hint.checkin, hint.checkout);
+    const yearHint = formatYearHint(hint.checkin, hint.checkout);
+    const updatedPricesTag = `(updated prices ${yearHint})`;
     const staySpan = buildStaySpan(hint.checkin, hint.checkout, hint.nights, hint.adults);
     const compStr = hint.competitorPrice > 0 ? formatMoney(hint.competitorPrice, hint.competitorCurrency) : '';
     const compSuffix = hint.competitorPriceScope === 'per_night' ? '/nt' : '';
     const vsPart = hint.sourceLabel ? ` vs. ${hint.sourceLabel}${compStr ? ` (${compStr}${compSuffix})` : ''}` : '';
 
     if (hint.hotelName) {
-      const title = `${place}${dateStr ? ` (${dateStr})` : ''} \u2014 ${SITE_NAME}`;
+      const title = `${hint.hotelName} ${updatedPricesTag}`;
       const description = trimDesc(
         `Compare member rates for ${place}${staySpan ? ` \u2014 ${staySpan}` : ''}${vsPart} on ${SITE_NAME}.`
       );
       return { title, description, url: url.toString() };
     }
-    const title = `${hint.cityName} Hotels${dateStr ? ` (${dateStr})` : ''} \u2014 ${SITE_NAME}`;
+    const title = `${hint.cityName} Hotels ${updatedPricesTag}`;
     const description = trimDesc(
       `Compare member hotel rates in ${hint.cityName}${staySpan ? ` for ${staySpan}` : ''}${vsPart} on ${SITE_NAME}.`
     );
@@ -388,7 +392,8 @@ export function buildEdgeStayMeta(reqUrl) {
   const checkout = isValidIso(qs.get('checkout') || '') ? qs.get('checkout') : '';
   const nights = calcNights(checkin, checkout);
   const adults = Number(qs.get('adults') || 0) || (checkin && checkout ? 2 : 0);
-  const dateStr = formatStayDates(checkin, checkout);
+  const yearHint = formatYearHint(checkin, checkout);
+  const updatedPricesTag = `(updated prices ${yearHint})`;
   const staySpan = buildStaySpan(checkin, checkout, nights, adults);
 
   if (pathname === '/search-results' || pathname === '/search-results.html') {
@@ -403,7 +408,7 @@ export function buildEdgeStayMeta(reqUrl) {
     if (hn) {
       const place = formatHotelPlace(hn, city);
       return {
-        title: `${place}${dateStr ? ` (${dateStr})` : ''} \u2014 ${SITE_NAME}`,
+        title: `${hn} ${updatedPricesTag}`,
         description: trimDesc(`${place}${staySpan ? ` \u2014 ${staySpan}` : ''}. Compare member rates${src ? ` vs. ${src}${compStr ? ` (${compStr})` : ''}` : ''} on ${SITE_NAME}.`),
         url: url.toString()
       };
@@ -411,7 +416,7 @@ export function buildEdgeStayMeta(reqUrl) {
     if (ai) {
       const cap = ai.charAt(0).toUpperCase() + ai.slice(1);
       return {
-        title: `${cap}${dateStr ? ` (${dateStr})` : ''} \u2014 ${SITE_NAME}`,
+        title: `${cap} ${updatedPricesTag}`,
         description: trimDesc(`Compare member-priced stays for "${ai}"${staySpan ? ` \u2014 ${staySpan}` : ''} on ${SITE_NAME}.`),
         url: url.toString()
       };
@@ -419,7 +424,7 @@ export function buildEdgeStayMeta(reqUrl) {
     const dest = city || prettyCity(q.split(',')[0]);
     if (dest) {
       return {
-        title: `${dest} Hotels${dateStr ? ` (${dateStr})` : ''} \u2014 ${SITE_NAME}`,
+        title: `${dest} Hotels ${updatedPricesTag}`,
         description: trimDesc(`Compare live member hotel rates in ${dest}${staySpan ? ` for ${staySpan}` : ''}${src ? ` vs. ${src}${compStr ? ` (${compStr})` : ''}` : ''} on ${SITE_NAME}.`),
         url: url.toString()
       };
@@ -433,14 +438,14 @@ export function buildEdgeStayMeta(reqUrl) {
     if (hn) {
       const place = formatHotelPlace(hn, city);
       return {
-        title: `${place}${dateStr ? ` (${dateStr})` : ''} \u2014 ${SITE_NAME}`,
+        title: `${hn} ${updatedPricesTag}`,
         description: trimDesc(`${place}${staySpan ? ` \u2014 ${staySpan}` : ''}. View photos, guest reviews, and live member rates on ${SITE_NAME}.`),
         url: url.toString()
       };
     }
     if (staySpan) {
       return {
-        title: `Hotel details${dateStr ? ` (${dateStr})` : ''} \u2014 ${SITE_NAME}`,
+        title: `Hotel details ${updatedPricesTag}`,
         description: trimDesc(`View photos, amenities, guest reviews, and live member pricing for ${staySpan} on ${SITE_NAME}.`),
         url: url.toString()
       };
@@ -449,14 +454,16 @@ export function buildEdgeStayMeta(reqUrl) {
   }
 
   if (pathname === '/checkout' || pathname === '/checkout.html') {
+    const hn = (qs.get('hotelName') || qs.get('hn') || '').trim();
     const room = (qs.get('room') || '').trim();
+    const cleanRoom = room && room.toLowerCase() !== 'room' ? room : '';
     const price = Number(qs.get('price') || 0);
     const priceStr = price > 0 ? formatMoney(price, 'USD') : '';
-    if (staySpan || room) {
-      const bits = [room, staySpan, priceStr ? `${priceStr} total` : ''].filter(Boolean).join(', ');
+    if (hn || staySpan || cleanRoom) {
+      const bits = [cleanRoom, staySpan, priceStr ? `${priceStr} total` : ''].filter(Boolean).join(', ');
       return {
-        title: `Checkout${dateStr ? ` (${dateStr})` : ''} \u2014 ${SITE_NAME}`,
-        description: trimDesc(`Complete your hotel booking securely \u2014 ${bits} on ${SITE_NAME}.`),
+        title: `${hn || 'Checkout'} ${updatedPricesTag}`,
+        description: trimDesc(`Complete your booking${hn ? ` at ${hn}` : ' securely'}${bits ? ` \u2014 ${bits}` : ''} on ${SITE_NAME}.`),
         url: url.toString()
       };
     }
