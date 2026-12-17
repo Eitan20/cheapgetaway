@@ -306,7 +306,12 @@ test('rewrite ordering keeps LiteAPI first, explicit schemes next, expanded OTAs
   ]) {
     assert.ok(wraps.some((r) => r.source === requiredScheme), `missing scheme rewrite: ${requiredScheme}`);
   }
-  for (const rule of wraps) assert.equal(rule.destination, '/import.html');
+  for (const rule of wraps) assert.equal(rule.destination, '/import');
+  // Under cleanUrls: true, Vercel strips .html at build time, so rewrite
+  // destinations must omit .html or edge rewrites return 404.
+  for (const rule of config.rewrites) {
+    assert.ok(!rule.destination.endsWith('.html'), `rewrite destination "${rule.destination}" must omit .html under cleanUrls: true`);
+  }
 
   // Legacy explicit rules preserved
   assert.ok(config.rewrites.some((r) => r.source === '/www.booking.com/:path*'));
@@ -325,14 +330,14 @@ test('rewrite ordering keeps LiteAPI first, explicit schemes next, expanded OTAs
   ];
   for (const brand of requiredBrands) {
     assert.ok(
-      config.rewrites.some((r) => r.source.includes(`*${brand}\\.`) && r.destination === '/import.html'),
+      config.rewrites.some((r) => r.source.includes(`*${brand}\\.`) && r.destination === '/import'),
       `missing explicit host rewrite for brand: ${brand}`
     );
   }
 
-  // Last rewrite must be the zero-404 universal catch-all to /import.html
+  // Last rewrite must be the zero-404 universal catch-all to /import
   const last = config.rewrites.at(-1);
-  assert.equal(last.destination, '/import.html');
+  assert.equal(last.destination, '/import');
   assert.match(last.source, /^\/\(\(\?!/);
 
   // Sanity-check that our Vercel compiler rejects known deploy-breaking patterns
@@ -474,7 +479,7 @@ test('35+ wrapped URL forms and arbitrary unknown paths rewrite to /import.html 
   for (const pathname of mustRewriteToImport) {
     const matched = matchRewrite(pathname);
     assert.ok(matched, `expected "${pathname}" to match a rewrite, got null (would 404!)`);
-    assert.equal(matched.destination, '/import.html', `"${pathname}" matched unexpected dest: ${matched.destination}`);
+    assert.equal(matched.destination, '/import', `"${pathname}" matched unexpected dest: ${matched.destination}`);
   }
 });
 
