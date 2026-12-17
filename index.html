@@ -38,6 +38,27 @@
   /* 12.7 phone-only copy swap: .cg-m-only shows only at <=768px,
      .cg-d-only is hidden there. Desktop DOM/copy is unchanged. */
   .cg-m-only{display:none;}
+  .cg-search-widget{border:2px solid transparent;transition:border-color .22s ease,box-shadow .22s ease;}
+  .cg-search-widget.cg-dest-expanded{border-color:#38b6ff;box-shadow:0 24px 64px rgba(14,21,86,0.28),0 0 0 4px rgba(56,182,255,0.2)!important;}
+  .cg-search-field{min-width:0;transition:flex-grow .26s cubic-bezier(.22,1,.36,1),flex-basis .26s cubic-bezier(.22,1,.36,1),min-width .26s cubic-bezier(.22,1,.36,1),max-width .26s cubic-bezier(.22,1,.36,1),padding .26s ease;}
+  .cg-field-dest{cursor:text;}
+  .cg-dest-clear{flex-shrink:0;width:26px;height:26px;border-radius:50%;border:none;background:transparent;color:#52586b;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-size:19px;line-height:1;padding:0;transition:background .15s ease,color .15s ease;}
+  .cg-dest-clear:hover{background:rgba(14,21,86,0.08);color:#0e1556;}
+  .cg-field-dates-btn,.cg-field-guests-btn{height:100%;justify-content:center;transition:padding .22s ease;}
+  .cg-dates-txt,.cg-guests-txt{display:inline-block;max-width:240px;white-space:nowrap;overflow:hidden;transition:max-width .24s cubic-bezier(.22,1,.36,1),opacity .18s ease;}
+  .cg-field-dates .cg-field-label,.cg-field-guests .cg-field-label{max-height:20px;overflow:hidden;white-space:nowrap;transition:max-height .22s ease,opacity .18s ease,margin .22s ease;}
+  .cg-dest-sugs{position:absolute;top:calc(100% + 16px);left:0;z-index:60;width:max(100%,340px);max-width:560px;background:#fff;border-radius:18px;box-shadow:0 24px 64px rgba(11,15,31,0.3);padding:8px;display:flex;flex-direction:column;text-align:left;}
+  @media (min-width: 769px) {
+    .cg-search-widget{flex-wrap:nowrap!important;}
+    .cg-search-widget.cg-dest-expanded .cg-field-dest{flex:1 1 auto!important;padding-right:12px!important;}
+    .cg-search-widget.cg-dest-expanded .cg-field-dates{flex:0 0 58px!important;min-width:58px!important;max-width:58px!important;}
+    .cg-search-widget.cg-dest-expanded .cg-field-guests{flex:0 0 68px!important;min-width:68px!important;max-width:68px!important;}
+    .cg-search-widget.cg-dest-expanded .cg-field-dates-btn,.cg-search-widget.cg-dest-expanded .cg-field-guests-btn{padding:12px 0!important;align-items:center!important;justify-content:center!important;gap:0!important;}
+    .cg-search-widget.cg-dest-expanded .cg-field-dates .cg-field-label,.cg-search-widget.cg-dest-expanded .cg-field-guests .cg-field-label{max-height:0!important;opacity:0!important;margin:0!important;}
+    .cg-search-widget.cg-dest-expanded .cg-dates-txt,.cg-search-widget.cg-dest-expanded .cg-guests-txt{max-width:0!important;opacity:0!important;}
+    .cg-search-widget.cg-dest-expanded .cg-field-dates-row{gap:0!important;justify-content:center!important;}
+    .cg-search-widget.cg-dest-expanded .cg-field-guests-row{gap:4px!important;justify-content:center!important;}
+  }
 
   @media (max-width: 768px) {
     /* Header nav row (11.17): compact single row, no wrap — logo left,
@@ -69,6 +90,7 @@
     .cg-search-widget { border-radius: 24px !important; background: #fff !important; padding: 8px !important; flex-direction: column !important; align-items: stretch !important; gap: 0 !important; }
     .cg-search-field { width: 100% !important; flex: 1 1 auto !important; padding: 14px 18px !important; border-right: none !important; border-bottom: 1px solid rgba(14,21,86,0.08) !important; }
     .cg-search-field:last-of-type { border-bottom: none !important; }
+    .cg-dest-sugs { width: 100% !important; max-width: 100% !important; }
     .cg-search-btn { align-self: stretch !important; width: 100% !important; height: 52px !important; border-radius: 999px !important; margin-top: 8px !important; gap: 8px !important; }
     .cg-search-btn svg { stroke: #0e1556 !important; }
     .cg-search-btn-label { display: inline-block !important; color: #0e1556 !important; font-weight: 800 !important; font-size: 16px !important; }
@@ -218,17 +240,20 @@
       </sc-if>
 
       <sc-if value="{{ staysMode }}" hint-placeholder-val="{{ true }}">
-      <div class="cg-search-widget" style="background:#fff;border-radius:999px;box-shadow:0 24px 64px rgba(14,21,86,0.22);padding:6px;display:flex;align-items:stretch;gap:0;flex-wrap:wrap;">
-        <div data-cg-pop="" class="cg-search-field cg-field-dest" style="position:relative;flex:2 1 240px;display:flex;flex-direction:column;justify-content:center;gap:2px;padding:10px 14px 10px 22px;text-align:left;border-right:1.5px solid rgba(14,21,86,0.1);">
-          <label class="cg-field-label" style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#52586b;">{{ searchLabel }}</label>
-          <div style="display:flex;align-items:center;gap:8px;">
+      <div data-cg-search-bar="" class="cg-search-widget {{ destExpandedClass }}" style="background:#fff;border-radius:999px;box-shadow:0 24px 64px rgba(14,21,86,0.22);padding:6px;display:flex;align-items:stretch;gap:0;flex-wrap:wrap;">
+        <div data-cg-pop="" class="cg-search-field cg-field-dest" onClick="{{ focusDest }}" style="position:relative;flex:2 1 240px;display:flex;flex-direction:column;justify-content:center;gap:2px;padding:10px 14px 10px 22px;text-align:left;border-right:1.5px solid rgba(14,21,86,0.1);">
+          <label for="cg-dest" class="cg-field-label" style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#52586b;">{{ searchLabel }}</label>
+          <div style="display:flex;align-items:center;gap:8px;min-width:0;">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#52586b" stroke-width="2.2" stroke-linecap="round" style="flex-shrink:0;"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.5" y2="16.5"></line></svg>
-            <input id="cg-dest" type="text" placeholder="{{ searchPlaceholder }}" autocomplete="off" onInput="{{ onDestInput }}" style="border:none;width:100%;font-size:16px;font-weight:700;color:#0b0f1f;background:transparent;">
+            <input id="cg-dest" type="text" placeholder="{{ searchPlaceholder }}" autocomplete="off" onFocus="{{ openDestExpand }}" onInput="{{ onDestInput }}" onKeyDown="{{ onDestKeyDown }}" style="border:none;width:100%;min-width:0;flex:1;font-size:16px;font-weight:700;color:#0b0f1f;background:transparent;">
+            <sc-if value="{{ hasDestText }}" hint-placeholder-val="">
+              <button type="button" class="cg-dest-clear" aria-label="Clear destination" onMouseDown="{{ keepDestFocus }}" onClick="{{ clearDest }}">×</button>
+            </sc-if>
           </div>
           <sc-if value="{{ hasDestSugs }}" hint-placeholder-val="">
-            <div style="position:absolute;top:calc(100% + 16px);left:0;z-index:60;width:340px;background:#fff;border-radius:18px;box-shadow:0 24px 64px rgba(11,15,31,0.3);padding:8px;display:flex;flex-direction:column;text-align:left;">
+            <div class="cg-dest-sugs">
               <sc-for list="{{ destSugs }}" as="s" hint-placeholder-count="4">
-                <button onClick="{{ s.pick }}" style="display:flex;align-items:center;gap:11px;border:none;background:transparent;cursor:pointer;padding:11px 14px;border-radius:12px;text-align:left;width:100%;" style-hover="background:#f6f7fb;">
+                <button type="button" onClick="{{ s.pick }}" style="display:flex;align-items:center;gap:11px;border:none;background:transparent;cursor:pointer;padding:11px 14px;border-radius:12px;text-align:left;width:100%;" style-hover="background:#f6f7fb;">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#52586b" stroke-width="2.2" style="flex-shrink:0;"><path d="M12 21s-7-6.1-7-11a7 7 0 0 1 14 0c0 4.9-7 11-7 11z"></path><circle cx="12" cy="10" r="2.5"></circle></svg>
                   <span style="display:flex;flex-direction:column;min-width:0;"><strong style="font-size:14.5px;color:#0b0f1f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ s.label }}</strong><span style="font-size:12px;color:#52586b;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ s.sub }}</span></span>
                 </button>
@@ -238,11 +263,11 @@
           </sc-if>
         </div>
         <div data-cg-pop="" class="cg-search-field cg-field-dates" style="position:relative;flex:1.6 1 220px;display:flex;flex-direction:column;justify-content:center;border-right:1.5px solid rgba(14,21,86,0.1);">
-          <button onClick="{{ toggleDates }}" style="border:none;background:transparent;cursor:pointer;display:flex;flex-direction:column;gap:2px;padding:12px 18px;text-align:left;width:100%;">
+          <button type="button" class="cg-field-dates-btn" onClick="{{ toggleDates }}" title="{{ stayDatesLabel }}" aria-label="{{ datesAriaLabel }}" style="border:none;background:transparent;cursor:pointer;display:flex;flex-direction:column;gap:2px;padding:12px 18px;text-align:left;width:100%;">
             <span class="cg-field-label" style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#52586b;">Dates</span>
-            <span style="display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;color:#0b0f1f;">
+            <span class="cg-field-dates-row" style="display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;color:#0b0f1f;">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#52586b" stroke-width="2.2" stroke-linecap="round" style="flex-shrink:0;"><rect x="3" y="5" width="18" height="16" rx="2"></rect><line x1="3" y1="10" x2="21" y2="10"></line><line x1="8" y1="3" x2="8" y2="7"></line><line x1="16" y1="3" x2="16" y2="7"></line></svg>
-              {{ stayDatesLabel }}
+              <span class="cg-dates-txt">{{ stayDatesLabel }}</span>
             </span>
           </button>
           <sc-if value="{{ datesOpen }}" hint-placeholder-val="">
@@ -253,16 +278,17 @@
               <label style="display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#52586b;">Check-out
                 <input type="date" defaultValue="{{ stayCheckout }}" onChange="{{ setStayCheckout }}" style="border:1.5px solid rgba(14,21,86,0.15);border-radius:12px;padding:11px 14px;font-size:14.5px;font-weight:700;color:#0b0f1f;background:#f6f7fb;" style-focus="border-color:#38b6ff;background:#fff;">
               </label>
-              <button onClick="{{ toggleDates }}" style="align-self:flex-end;background:#0e1556;color:#fff;border:none;cursor:pointer;font-weight:800;font-size:13.5px;padding:10px 24px;border-radius:999px;" style-hover="background:#1a2470;">Done</button>
+              <button type="button" onClick="{{ toggleDates }}" style="align-self:flex-end;background:#0e1556;color:#fff;border:none;cursor:pointer;font-weight:800;font-size:13.5px;padding:10px 24px;border-radius:999px;" style-hover="background:#1a2470;">Done</button>
             </div>
           </sc-if>
         </div>
-        <div data-cg-pop="" class="cg-search-field cg-field-guests" style="position:relative;flex:1 1 130px;display:flex;flex-direction:column;justify-content:center;">
-          <button onClick="{{ toggleGuests }}" style="border:none;background:transparent;cursor:pointer;display:flex;flex-direction:column;gap:2px;padding:12px 18px;text-align:left;width:100%;">
+        <div data-cg-pop="" class="cg-search-field cg-field-guests" style="position:relative;flex:1 1 140px;display:flex;flex-direction:column;justify-content:center;">
+          <button type="button" class="cg-field-guests-btn" onClick="{{ toggleGuests }}" title="{{ stayGuestsLabel }}" aria-label="{{ guestsAriaLabel }}" style="border:none;background:transparent;cursor:pointer;display:flex;flex-direction:column;gap:2px;padding:12px 18px;text-align:left;width:100%;">
             <span class="cg-field-label" style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#52586b;">Guests</span>
-            <span style="display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;color:#0b0f1f;">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#52586b" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"></path></svg>
-              {{ stayGuestsLabel }}
+            <span class="cg-field-guests-row" style="display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;color:#0b0f1f;">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#52586b" stroke-width="2.2" stroke-linecap="round" style="flex-shrink:0;"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"></path></svg>
+              <span class="cg-guests-txt">{{ stayGuestsLabel }}</span>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#52586b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><polyline points="6 9 12 15 18 9"></polyline></svg>
             </span>
           </button>
           <sc-if value="{{ guestsOpen }}" hint-placeholder-val="">
@@ -270,16 +296,16 @@
               <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
                 <span style="font-size:16px;font-weight:900;color:#0b0f1f;">Guests</span>
                 <span style="display:flex;align-items:center;gap:12px;">
-                  <button onClick="{{ stayGuestsMinus }}" style="width:38px;height:38px;border-radius:50%;border:1.5px solid rgba(14,21,86,0.15);background:#fff;color:#52586b;font-size:17px;font-weight:800;cursor:pointer;" style-hover="border-color:#38b6ff;color:#38b6ff;">−</button>
+                  <button type="button" onClick="{{ stayGuestsMinus }}" style="width:38px;height:38px;border-radius:50%;border:1.5px solid rgba(14,21,86,0.15);background:#fff;color:#52586b;font-size:17px;font-weight:800;cursor:pointer;" style-hover="border-color:#38b6ff;color:#38b6ff;">−</button>
                   <span style="min-width:20px;text-align:center;font-size:16px;font-weight:900;color:#0b0f1f;">{{ stayGuests }}</span>
-                  <button onClick="{{ stayGuestsPlus }}" style="width:38px;height:38px;border-radius:50%;border:1.5px solid rgba(14,21,86,0.15);background:#fff;color:#52586b;font-size:17px;font-weight:800;cursor:pointer;" style-hover="border-color:#38b6ff;color:#38b6ff;">+</button>
+                  <button type="button" onClick="{{ stayGuestsPlus }}" style="width:38px;height:38px;border-radius:50%;border:1.5px solid rgba(14,21,86,0.15);background:#fff;color:#52586b;font-size:17px;font-weight:800;cursor:pointer;" style-hover="border-color:#38b6ff;color:#38b6ff;">+</button>
                 </span>
               </div>
-              <button onClick="{{ toggleGuests }}" style="align-self:flex-end;background:#0e1556;color:#fff;border:none;cursor:pointer;font-weight:800;font-size:13.5px;padding:10px 24px;border-radius:999px;" style-hover="background:#1a2470;">Done</button>
+              <button type="button" onClick="{{ toggleGuests }}" style="align-self:flex-end;background:#0e1556;color:#fff;border:none;cursor:pointer;font-weight:800;font-size:13.5px;padding:10px 24px;border-radius:999px;" style-hover="background:#1a2470;">Done</button>
             </div>
           </sc-if>
         </div>
-        <button class="cg-search-btn" onClick="{{ doSearch }}" aria-label="Search" style="flex:0 0 auto;align-self:center;width:52px;height:52px;border-radius:50%;background:#38b6ff;color:#fff;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(56,182,255,0.4);" style-hover="background:#2da1e6;">
+        <button type="button" class="cg-search-btn" onClick="{{ doSearch }}" aria-label="Search" style="flex:0 0 auto;align-self:center;width:52px;height:52px;border-radius:50%;background:#38b6ff;color:#fff;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(56,182,255,0.4);" style-hover="background:#2da1e6;">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.5" y2="16.5"></line></svg>
           <span class="cg-search-btn-label" style="display:none;">Search</span>
         </button>
@@ -682,7 +708,7 @@ const LUX_POOL = [
 class Component extends DCLogic {
   state = { recPage: 0, mode: 'standard',
     datesOpen: false, guestsOpen: false, stayCheckin: '', stayCheckout: '', stayGuests: 2,
-    destSugs: [], destPlaceId: '',
+    destExpanded: false, destText: '', destSugs: [], destPlaceId: '',
     ratesReady: false,
     luxOk: false, luxRateMap: {}, luxCheckin: '', luxCheckout: '',
     wkOk: false, wkRateMap: {}, wkCheckin: '', wkCheckout: '' };
@@ -837,12 +863,26 @@ class Component extends DCLogic {
     document.addEventListener('click', this._navHandler, true);
     this.fetchHomeRates();
     this._popHandler = (e) => {
-      if (e.target && e.target.closest && e.target.closest('[data-cg-pop]')) return;
+      const inPop = e.target && e.target.closest && e.target.closest('[data-cg-pop]');
+      const inBar = e.target && e.target.closest && e.target.closest('[data-cg-search-bar]');
       const S = this.state;
-      if (S.datesOpen || S.guestsOpen || S.destSugs.length)
-        this.setState({ datesOpen: false, guestsOpen: false, destSugs: [] });
+      const patch = {};
+      if (!inPop && (S.datesOpen || S.guestsOpen || S.destSugs.length)) {
+        patch.datesOpen = false;
+        patch.guestsOpen = false;
+        patch.destSugs = [];
+      }
+      if (!inBar && S.destExpanded) patch.destExpanded = false;
+      if (Object.keys(patch).length) this.setState(patch);
+    };
+    this._focusHandler = (e) => {
+      const inBar = e.target && e.target.closest && e.target.closest('[data-cg-search-bar]');
+      if (!inBar && (this.state.destExpanded || this.state.destSugs.length)) {
+        this.setState({ destExpanded: false, destSugs: [] });
+      }
     };
     document.addEventListener('click', this._popHandler);
+    document.addEventListener('focusin', this._focusHandler);
     this._scrollHandler = () => {
       const logo = document.getElementById('cg-nav-logo');
       if (logo) logo.style.height = window.scrollY > 40 ? '36px' : '54px';
@@ -852,6 +892,7 @@ class Component extends DCLogic {
   componentWillUnmount() {
     document.removeEventListener('click', this._navHandler, true);
     document.removeEventListener('click', this._popHandler);
+    if (this._focusHandler) document.removeEventListener('focusin', this._focusHandler);
     window.removeEventListener('scroll', this._scrollHandler);
   }
   renderVals() {
@@ -908,6 +949,26 @@ class Component extends DCLogic {
       widths: [384, 640], sizes: '(max-width:768px) 50vw, 300px',
       style: abs ? { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' } : { width: '100%', height: '100%', objectFit: 'cover', display: 'block' }
     }) }));
+    const stayDatesLabel = (() => {
+      const f = (s) => { try { return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(new Date(s + 'T12:00:00')); } catch (e) { return s; } };
+      return f(this.state.stayCheckin || this.iso(1)) + ' – ' + f(this.state.stayCheckout || this.iso(3));
+    })();
+    const stayGuestsLabel = this.state.stayGuests + (this.state.stayGuests === 1 ? ' Guest' : ' Guests');
+    const doSearch = () => {
+      const el = document.getElementById('cg-dest');
+      const q = (el && el.value.trim()) || 'Las Vegas';
+      const __u = String(q || '').trim();
+      if (/^(https?:\/\/|(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+\/\S)/i.test(__u) && !/\s/.test(__u)) {
+        window.location.href = '/' + (/^https?:\/\//i.test(__u) ? __u : 'https://' + __u);
+        return;
+      }
+      const S = this.state;
+      const p = new URLSearchParams({ q, adults: String(S.stayGuests) });
+      if (S.destPlaceId) p.set('placeId', S.destPlaceId);
+      p.set('checkin', S.stayCheckin || this.iso(1));
+      p.set('checkout', S.stayCheckout || this.iso(3));
+      window.location.href = '/search-results?' + p.toString();
+    };
     return {
       staysMode: std, aiMode: ai, recsMode: std || ai,
       heroTitle: 'Same Stays. Better Prices.',
@@ -932,21 +993,38 @@ class Component extends DCLogic {
         if (u) { localStorage.removeItem('cg_user'); this.forceUpdate(); }
         else window.location.href = '/sign-in';
       },
-      doSearch: () => {
+      doSearch,
+      destExpandedClass: this.state.destExpanded ? 'cg-dest-expanded' : '',
+      hasDestText: Boolean(this.state.destText && this.state.destText.trim()),
+      focusDest: (e) => {
+        if (e && e.target && e.target.closest && e.target.closest('button')) return;
         const el = document.getElementById('cg-dest');
-        const q = (el && el.value.trim()) || 'Las Vegas';
-        const S = this.state;
-        const p = new URLSearchParams({ q, adults: String(S.stayGuests) });
-        if (S.destPlaceId) p.set('placeId', S.destPlaceId);
-        p.set('checkin', S.stayCheckin || this.iso(1));
-        p.set('checkout', S.stayCheckout || this.iso(3));
-        window.location.href = '/search-results?' + p.toString();
+        if (el) el.focus();
+        this.setState({ destExpanded: true, datesOpen: false, guestsOpen: false });
+      },
+      openDestExpand: () => this.setState({ destExpanded: true, datesOpen: false, guestsOpen: false }),
+      keepDestFocus: (e) => { if (e && e.preventDefault) e.preventDefault(); },
+      clearDest: (e) => {
+        if (e && e.stopPropagation) e.stopPropagation();
+        const el = document.getElementById('cg-dest');
+        if (el) { el.value = ''; el.focus(); }
+        this._destSeq = (this._destSeq || 0) + 1;
+        clearTimeout(this._destTimer);
+        this.setState({ destText: '', destPlaceId: '', destSugs: [], destExpanded: true });
+      },
+      onDestKeyDown: (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); doSearch(); }
+        else if (e.key === 'Escape') {
+          this.setState({ destExpanded: false, destSugs: [] });
+          if (e.currentTarget && e.currentTarget.blur) e.currentTarget.blur();
+        }
       },
       onDestInput: (e) => {
-        const q = e.currentTarget.value.trim();
-        this.setState({ destPlaceId: '' });
+        const raw = e.currentTarget.value;
+        const q = raw.trim();
+        this.setState({ destText: raw, destPlaceId: '', destExpanded: true });
         clearTimeout(this._destTimer);
-        if (q.length < 2) { this._destSeq = (this._destSeq || 0) + 1; this.setState({ destSugs: [] }); return; }
+        if (q.length < 2 || /^https?:\/\//i.test(q)) { this._destSeq = (this._destSeq || 0) + 1; this.setState({ destSugs: [] }); return; }
         this._destTimer = setTimeout(() => {
           const seq = (this._destSeq = (this._destSeq || 0) + 1);
           fetch('/api/places?textQuery=' + encodeURIComponent(q) + '&language=en', {
@@ -963,7 +1041,7 @@ class Component extends DCLogic {
                 pick: () => {
                   const el = document.getElementById('cg-dest');
                   if (el) el.value = label;
-                  this.setState({ destSugs: [], destPlaceId: placeId });
+                  this.setState({ destText: label, destSugs: [], destPlaceId: placeId, destExpanded: false });
                 } };
             }).filter(s => s.label);
             this.setState({ destSugs: sugs });
@@ -971,18 +1049,17 @@ class Component extends DCLogic {
         }, 280);
       },
       hasDestSugs: this.state.destSugs.length > 0, destSugs: this.state.destSugs,
-      toggleDates: () => this.setState(s => ({ datesOpen: !s.datesOpen, guestsOpen: false })),
-      toggleGuests: () => this.setState(s => ({ guestsOpen: !s.guestsOpen, datesOpen: false })),
+      toggleDates: () => this.setState(s => ({ datesOpen: !s.datesOpen, guestsOpen: false, destExpanded: false, destSugs: [] })),
+      toggleGuests: () => this.setState(s => ({ guestsOpen: !s.guestsOpen, datesOpen: false, destExpanded: false, destSugs: [] })),
       datesOpen: this.state.datesOpen, guestsOpen: this.state.guestsOpen,
       stayCheckin: this.state.stayCheckin || this.iso(1), stayCheckout: this.state.stayCheckout || this.iso(3),
       setStayCheckin: (e) => this.setState({ stayCheckin: e.currentTarget.value }),
       setStayCheckout: (e) => this.setState({ stayCheckout: e.currentTarget.value }),
-      stayDatesLabel: (() => {
-        const f = (s) => { try { return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(new Date(s + 'T12:00:00')); } catch (e) { return s; } };
-        return f(this.state.stayCheckin || this.iso(1)) + ' – ' + f(this.state.stayCheckout || this.iso(3));
-      })(),
+      stayDatesLabel,
+      datesAriaLabel: 'Edit dates: ' + stayDatesLabel,
       stayGuests: this.state.stayGuests,
-      stayGuestsLabel: this.state.stayGuests + (this.state.stayGuests === 1 ? ' Guest' : ' Guests'),
+      stayGuestsLabel,
+      guestsAriaLabel: 'Edit guests: ' + stayGuestsLabel,
       stayGuestsMinus: this.step('stayGuests', -1, 1, 8), stayGuestsPlus: this.step('stayGuests', 1, 1, 8),
       setModeStandard: () => this.setState({ mode: 'standard' }),
       setModeAi: () => this.setState({ mode: 'ai' }),

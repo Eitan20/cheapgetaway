@@ -49,9 +49,32 @@
   .cg-sr-filters-btn{display:none;}
   .cg-sr-filters-backdrop{display:none;}
   .cg-sr-filters-close{display:none;}
-  .cg-sr-dates{position:relative;display:flex;align-items:center;}
-  .cg-sr-dates-btn{border:none;background:transparent;cursor:pointer;padding:0;font:inherit;color:inherit;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;}
+  .cg-sr-dates{position:relative;display:flex;align-items:center;flex-shrink:0;}
+  .cg-sr-dates-btn{border:none;background:transparent;cursor:pointer;padding:4px 2px;font:inherit;color:inherit;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;}
   .cg-sr-dates-pop{position:absolute;top:calc(100% + 14px);left:50%;transform:translateX(-50%);z-index:70;width:320px;background:#fff;border-radius:22px;box-shadow:0 24px 64px rgba(11,15,31,0.3);padding:22px;display:flex;flex-direction:column;gap:14px;text-align:left;}
+  .cg-sr-guests{position:relative;display:flex;align-items:center;flex-shrink:0;}
+  .cg-sr-guests-btn{border:none;background:transparent;cursor:pointer;padding:4px 2px;font:inherit;color:inherit;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;}
+  .cg-sr-guests-pop{position:absolute;top:calc(100% + 14px);right:0;z-index:70;width:280px;background:#fff;border-radius:22px;box-shadow:0 24px 64px rgba(11,15,31,0.3);padding:22px;display:flex;flex-direction:column;gap:16px;text-align:left;}
+  .cg-sr-navform{transition:flex-basis .26s cubic-bezier(.22,1,.36,1),max-width .26s cubic-bezier(.22,1,.36,1),border-color .2s ease,box-shadow .2s ease;}
+  .cg-sr-navform.cg-dest-expanded{border-color:#38b6ff!important;box-shadow:0 6px 24px rgba(56,182,255,0.18),0 0 0 3px rgba(56,182,255,0.12)!important;}
+  .cg-sr-qwrap{position:relative;flex:1 1 160px;min-width:0;display:flex;align-items:center;gap:8px;cursor:text;}
+  .cg-sr-navq{flex:1 1 auto;min-width:0;width:100%;border:none;background:transparent;font-size:13.5px;font-weight:800;color:#0e1556;text-overflow:ellipsis;}
+  .cg-sr-clear{flex-shrink:0;width:24px;height:24px;border-radius:50%;border:none;background:transparent;color:#52586b;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-size:17px;line-height:1;padding:0;transition:background .15s ease,color .15s ease;}
+  .cg-sr-clear:hover{background:rgba(14,21,86,0.08);color:#0e1556;}
+  .cg-sr-sugs{position:absolute;top:calc(100% + 14px);left:-14px;z-index:75;width:max(calc(100% + 28px),340px);max-width:min(540px,92vw);background:#fff;border-radius:18px;box-shadow:0 24px 64px rgba(11,15,31,0.28);padding:8px;display:flex;flex-direction:column;text-align:left;}
+  .cg-sr-dates-txt,.cg-sr-guests-txt{display:inline-block;max-width:200px;white-space:nowrap;overflow:hidden;transition:max-width .24s cubic-bezier(.22,1,.36,1),opacity .18s ease;}
+  .cg-sr-navdiv{flex-shrink:0;transition:margin .24s ease;}
+  @media (min-width: 769px) {
+    .cg-sr-navrow{flex-wrap:nowrap!important;}
+    .cg-sr-logo,.cg-sr-navjoin{flex-shrink:0;}
+  }
+  @media (min-width: 481px) {
+    .cg-sr-navform.cg-dest-expanded{flex:1 1 700px!important;max-width:760px!important;}
+    .cg-sr-navform.cg-dest-expanded .cg-sr-navdiv{margin:0 8px!important;}
+    .cg-sr-navform.cg-dest-expanded .cg-sr-dates-btn{gap:0!important;padding:6px 4px;}
+    .cg-sr-navform.cg-dest-expanded .cg-sr-guests-btn{gap:3px!important;padding:6px 4px;}
+    .cg-sr-navform.cg-dest-expanded .cg-sr-dates-txt,.cg-sr-navform.cg-dest-expanded .cg-sr-guests-txt{max-width:0!important;opacity:0!important;}
+  }
   @media (max-width: 1050px) {
     .cg-club-card{grid-template-columns:minmax(0,1fr)!important;gap:20px!important;}
   }
@@ -74,7 +97,7 @@
     .cg-sr-logo{min-height:44px;}
     .cg-sr-navq{font-size:16px!important;min-height:44px!important;}
     .cg-sr-navbtn{width:44px!important;height:44px!important;}
-    .cg-sr-dates-btn{min-height:44px;font-size:13.5px;}
+    .cg-sr-dates-btn,.cg-sr-guests-btn{min-height:44px;font-size:13.5px;}
     .cg-sr-navseg{font-size:13px;}
     .cg-sr-navjoin{min-height:44px!important;display:inline-flex!important;align-items:center!important;}
     .cg-sr-name{display:flex;align-items:center;min-height:44px;}
@@ -112,13 +135,16 @@
        dates to 78px ("Jan 14 - Ja") and shrank its text to 11px. */
     .cg-sr-navform{display:grid!important;grid-template-columns:1fr auto;align-items:center;gap:8px 10px!important;border-radius:20px!important;padding:8px 8px 10px 14px!important;flex:1 1 100%!important;width:100%!important;min-width:0!important;}
     .cg-sr-navdiv{display:none!important;}
-    .cg-sr-navq{grid-column:1;grid-row:1;width:auto!important;min-width:0!important;}
+    .cg-sr-qwrap{grid-column:1;grid-row:1;min-width:0!important;}
+    .cg-sr-navq{width:auto!important;min-width:0!important;}
     .cg-sr-navbtn{grid-column:2;grid-row:1;margin-left:0!important;}
     .cg-sr-dates{grid-column:1;grid-row:2;min-width:0;}
-    .cg-sr-navguests{grid-column:2;grid-row:2;justify-self:end;white-space:nowrap;}
+    .cg-sr-guests{grid-column:2;grid-row:2;justify-self:end;white-space:nowrap;}
     .cg-sr-navseg{max-width:none!important;overflow:visible!important;}
-    .cg-sr-dates-btn{max-width:none;overflow:visible;}
+    .cg-sr-dates-btn,.cg-sr-guests-btn{max-width:none;overflow:visible;}
     .cg-sr-dates-pop{left:0!important;right:auto!important;width:min(300px,calc(100vw - 40px))!important;}
+    .cg-sr-guests-pop{right:0!important;left:auto!important;width:min(280px,calc(100vw - 40px))!important;}
+    .cg-sr-sugs{left:-14px!important;width:calc(100vw - 28px)!important;max-width:calc(100vw - 28px)!important;}
     /* Results toolbar: the heading, the Filters button and the sort
        select did not fit on one row (page went to 324px at 320px). */
     .cg-sr-toolbar{flex-direction:column!important;align-items:stretch!important;gap:10px!important;}
@@ -133,13 +159,30 @@
 <nav class="cg-sr-nav" style="position:sticky;top:0;z-index:50;background:rgba(255,255,255,0.94);backdrop-filter:blur(12px);border-bottom:1px solid rgba(14,21,86,0.08);">
   <div class="cg-sr-navrow" style="max-width:1280px;margin:0 auto;padding:12px 24px;display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;">
     <a class="cg-sr-logo" href="/" style="display:flex;align-items:center;"><img src="assets/cg-logo.png" alt="cheapgetaway.com" width="2000" height="500" style="height:34px; width:auto;display:block;"></a>
-    <form onSubmit="{{ navSearch }}" class="cg-sr-navform" style="display:flex;align-items:center;gap:2px;background:#fff;border:1.5px solid rgba(14,21,86,0.14);border-radius:999px;padding:6px 6px 6px 18px;font-size:13.5px;font-weight:800;color:#0e1556;box-shadow:0 2px 8px rgba(14,21,86,0.04);flex:0 1 460px;">
-      <input id="cg-nav-q" type="text" defaultValue="{{ queryVal }}" placeholder="Where to?" class="cg-sr-navq" style="border:none;background:transparent;font-size:13.5px;font-weight:800;color:#0e1556;width:110px;flex:1;">
+    <form onSubmit="{{ navSearch }}" data-cg-search-bar="" class="cg-sr-navform {{ destExpandedClass }}" style="display:flex;align-items:center;gap:2px;background:#fff;border:1.5px solid rgba(14,21,86,0.14);border-radius:999px;padding:6px 6px 6px 16px;font-size:13.5px;font-weight:800;color:#0e1556;box-shadow:0 2px 8px rgba(14,21,86,0.04);flex:0 1 560px;min-width:0;">
+      <div data-cg-pop="" class="cg-sr-qwrap" onClick="{{ focusNavDest }}">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#52586b" stroke-width="2.2" stroke-linecap="round" style="flex-shrink:0;"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.5" y2="16.5"></line></svg>
+        <input id="cg-nav-q" type="text" defaultValue="{{ queryVal }}" placeholder="City, hotel, or link" autocomplete="off" class="cg-sr-navq" onFocus="{{ openNavExpand }}" onInput="{{ onNavInput }}" onKeyDown="{{ onNavKeyDown }}">
+        <sc-if value="{{ hasNavText }}" hint-placeholder-val="">
+          <button type="button" class="cg-sr-clear" aria-label="Clear search" onMouseDown="{{ keepNavFocus }}" onClick="{{ clearNavDest }}">×</button>
+        </sc-if>
+        <sc-if value="{{ hasDestSugs }}" hint-placeholder-val="">
+          <div class="cg-sr-sugs">
+            <sc-for list="{{ destSugs }}" as="s" hint-placeholder-count="4">
+              <button type="button" onClick="{{ s.pick }}" style="display:flex;align-items:center;gap:11px;border:none;background:transparent;cursor:pointer;padding:10px 12px;border-radius:12px;text-align:left;width:100%;" style-hover="background:#f6f7fb;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#52586b" stroke-width="2.2" style="flex-shrink:0;"><path d="M12 21s-7-6.1-7-11a7 7 0 0 1 14 0c0 4.9-7 11-7 11z"></path><circle cx="12" cy="10" r="2.5"></circle></svg>
+                <span style="display:flex;flex-direction:column;min-width:0;"><strong style="font-size:14px;color:#0b0f1f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ s.label }}</strong><span style="font-size:12px;color:#52586b;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ s.sub }}</span></span>
+              </button>
+            </sc-for>
+            <div translate="no" style="padding:4px 12px 4px;font-size:10.5px;font-weight:700;color:#8a90a2;text-align:right;border-top:1px solid rgba(14,21,86,0.06);margin-top:4px;">Google Maps</div>
+          </div>
+        </sc-if>
+      </div>
       <span class="cg-sr-navdiv" style="width:1px;height:16px;background:rgba(14,21,86,0.14);margin:0 12px;"></span>
       <div data-cg-pop="" class="cg-sr-dates cg-sr-navseg">
-        <button type="button" class="cg-sr-dates-btn" onClick="{{ toggleDates }}" aria-label="Edit dates" aria-expanded="{{ datesOpen }}">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#52586b" stroke-width="2.2" stroke-linecap="round" style="flex-shrink:0;"><rect x="3" y="5" width="18" height="16" rx="2"></rect><line x1="3" y1="10" x2="21" y2="10"></line><line x1="8" y1="3" x2="8" y2="7"></line><line x1="16" y1="3" x2="16" y2="7"></line></svg>
-          {{ navDates }}
+        <button type="button" class="cg-sr-dates-btn" onClick="{{ toggleDates }}" title="{{ navDates }}" aria-label="{{ datesAriaLabel }}" aria-expanded="{{ datesOpen }}">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#52586b" stroke-width="2.2" stroke-linecap="round" style="flex-shrink:0;"><rect x="3" y="5" width="18" height="16" rx="2"></rect><line x1="3" y1="10" x2="21" y2="10"></line><line x1="8" y1="3" x2="8" y2="7"></line><line x1="16" y1="3" x2="16" y2="7"></line></svg>
+          <span class="cg-sr-dates-txt">{{ navDates }}</span>
         </button>
         <sc-if value="{{ datesOpen }}" hint-placeholder-val="">
           <div class="cg-sr-dates-pop">
@@ -154,8 +197,27 @@
         </sc-if>
       </div>
       <span class="cg-sr-navdiv" style="width:1px;height:16px;background:rgba(14,21,86,0.14);margin:0 12px;"></span>
-      <span class="cg-sr-navseg cg-sr-navguests" style="white-space:nowrap;">{{ guestsLabel }}</span>
-      <button class="cg-sr-navbtn" type="submit" aria-label="Search" style="margin-left:12px;width:32px;height:32px;border-radius:50%;background:#38b6ff;border:none;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.5" y2="16.5"></line></svg></button>
+      <div data-cg-pop="" class="cg-sr-guests cg-sr-navseg">
+        <button type="button" class="cg-sr-guests-btn" onClick="{{ toggleGuests }}" title="{{ guestsLabel }}" aria-label="{{ guestsAriaLabel }}" aria-expanded="{{ guestsOpen }}">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#52586b" stroke-width="2.2" stroke-linecap="round" style="flex-shrink:0;"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"></path></svg>
+          <span class="cg-sr-guests-txt">{{ guestsLabel }}</span>
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#52586b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><polyline points="6 9 12 15 18 9"></polyline></svg>
+        </button>
+        <sc-if value="{{ guestsOpen }}" hint-placeholder-val="">
+          <div class="cg-sr-guests-pop">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+              <span style="font-size:16px;font-weight:900;color:#0b0f1f;">Guests</span>
+              <span style="display:flex;align-items:center;gap:12px;">
+                <button type="button" onClick="{{ stayGuestsMinus }}" style="width:38px;height:38px;border-radius:50%;border:1.5px solid rgba(14,21,86,0.15);background:#fff;color:#52586b;font-size:17px;font-weight:800;cursor:pointer;" style-hover="border-color:#38b6ff;color:#38b6ff;">−</button>
+                <span style="min-width:20px;text-align:center;font-size:16px;font-weight:900;color:#0b0f1f;">{{ stayGuests }}</span>
+                <button type="button" onClick="{{ stayGuestsPlus }}" style="width:38px;height:38px;border-radius:50%;border:1.5px solid rgba(14,21,86,0.15);background:#fff;color:#52586b;font-size:17px;font-weight:800;cursor:pointer;" style-hover="border-color:#38b6ff;color:#38b6ff;">+</button>
+              </span>
+            </div>
+            <button type="button" onClick="{{ applyGuests }}" style="align-self:flex-end;background:#0e1556;color:#fff;border:none;cursor:pointer;font-weight:800;font-size:13.5px;padding:10px 24px;border-radius:999px;" style-hover="background:#1a2470;">Done</button>
+          </div>
+        </sc-if>
+      </div>
+      <button class="cg-sr-navbtn" type="submit" aria-label="Search" style="margin-left:10px;width:34px;height:34px;border-radius:50%;background:#38b6ff;border:none;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.5" y2="16.5"></line></svg></button>
     </form>
     <a href="/webinar-optin" class="cg-sr-navjoin" style="background:#FF6B8A;color:#fff;font-weight:800;font-size:14px;padding:9px 20px;border-radius:999px;box-shadow:0 8px 24px rgba(255,107,138,0.28);" style-hover="background:#FF87A1;color:#fff;">Join the club</a>
   </div>
@@ -385,7 +447,8 @@
 class Component extends DCLogic {
   state = { loading: true, results: [], demo: false, sort: 'top',
     searchIntent: 'place', hotelNameQuery: '', cityHint: '',
-    datesOpen: false, filtersOpen: false, stayCheckin: '', stayCheckout: '',
+    datesOpen: false, guestsOpen: false, filtersOpen: false, stayCheckin: '', stayCheckout: '', stayGuests: 2,
+    destExpanded: false, destSugs: [], destPlaceId: '', navText: null,
     fName: '', fPriceCap: 1000, fRefundable: false, fStar5: false, fStar4: false, fStar3: false, fRating9: false, fRating8: false,
     fParking: false, fBreakfast: false, fPool: false, fFitness: false, fTypeHotel: false, fTypeApartment: false,
     fDistance: 'any', fPolicy: 'any', fMeal: 'any', fBrands: {}, fHoods: {},
@@ -536,12 +599,30 @@ class Component extends DCLogic {
     document.addEventListener('click', this._navHandler, true);
     const P = this.params(); this._P = P;
     this.syncPageMeta(P, [], null);
-    this.setState({ stayCheckin: P.checkin, stayCheckout: P.checkout });
+    this.setState({ stayCheckin: P.checkin, stayCheckout: P.checkout, stayGuests: P.adults, navText: P.hn || P.q || '' });
     this._popHandler = (e) => {
-      if (e.target && e.target.closest && e.target.closest('[data-cg-pop]')) return;
-      if (this.state.datesOpen) this.setState({ datesOpen: false });
+      const inPop = e.target && e.target.closest && e.target.closest('[data-cg-pop]');
+      const inBar = e.target && e.target.closest && e.target.closest('[data-cg-search-bar]');
+      const S = this.state;
+      const patch = {};
+      if (!inPop && (S.datesOpen || S.guestsOpen || S.destSugs.length)) {
+        patch.datesOpen = false;
+        patch.guestsOpen = false;
+        patch.destSugs = [];
+      }
+      if (!inBar && S.destExpanded) patch.destExpanded = false;
+      if (Object.keys(patch).length) this.setState(patch);
     };
-    document.addEventListener('click', this._popHandler);
+    this._focusHandler = (e) => {
+      const inBar = e.target && e.target.closest && e.target.closest('[data-cg-search-bar]');
+      if (!inBar && (this.state.destExpanded || this.state.destSugs.length)) {
+        this.setState({ destExpanded: false, destSugs: [] });
+      }
+    };
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('click', this._popHandler);
+      document.addEventListener('focusin', this._focusHandler);
+    }
     this.api('/data/facilities').then(r => {
       (r.data || []).forEach(f => { this.facMap[String(f.facility || f.name || '').toLowerCase()] = f.facility_id || f.facilityId || f.id; });
     }).catch(() => {});
@@ -898,6 +979,7 @@ class Component extends DCLogic {
   componentWillUnmount() {
     if (this._navHandler) document.removeEventListener('click', this._navHandler, true);
     if (this._popHandler) document.removeEventListener('click', this._popHandler);
+    if (this._focusHandler) document.removeEventListener('focusin', this._focusHandler);
     document.body.style.overflow = '';
   }
 
@@ -1172,16 +1254,87 @@ class Component extends DCLogic {
         href: '/hotel-detail?hotelId=' + encodeURIComponent(r.hotelId) + '&checkin=' + P.checkin + '&checkout=' + P.checkout + '&adults=' + P.adults
       };
     });
+    const navDates = this.fmtDate(S.stayCheckin || P.checkin) + ' – ' + this.fmtDate(S.stayCheckout || P.checkout);
+    const stayGuests = S.stayGuests || P.adults;
+    const guestsLabel = stayGuests + (stayGuests === 1 ? ' Guest' : ' Guests');
+    const queryVal = P.hn || P.q;
+    const currentNavText = S.navText != null ? S.navText : queryVal;
     return {
       ...this.buildClubCard(P, S, f[0], nights),
       loading: S.loading,
       demoBanner: S.demo ? 'Demo results shown — live LiteAPI results load automatically when the API is reachable.' : '',
-      queryVal: P.q, navDates: this.fmtDate(S.stayCheckin || P.checkin) + ' – ' + this.fmtDate(S.stayCheckout || P.checkout),
-      guestsLabel: P.adults + (P.adults === 1 ? ' Guest' : ' Guests'),
+      queryVal,
+      destExpandedClass: S.destExpanded ? 'cg-dest-expanded' : '',
+      hasNavText: Boolean(String(currentNavText || '').trim()),
+      focusNavDest: (e) => {
+        if (e && e.target && e.target.closest && e.target.closest('button')) return;
+        const el = document.getElementById('cg-nav-q');
+        if (el) el.focus();
+        this.setState({ destExpanded: true, datesOpen: false, guestsOpen: false });
+      },
+      openNavExpand: () => this.setState({ destExpanded: true, datesOpen: false, guestsOpen: false }),
+      keepNavFocus: (e) => { if (e && e.preventDefault) e.preventDefault(); },
+      clearNavDest: (e) => {
+        if (e && e.stopPropagation) e.stopPropagation();
+        const el = document.getElementById('cg-nav-q');
+        if (el) { el.value = ''; el.focus(); }
+        this._destSeq = (this._destSeq || 0) + 1;
+        clearTimeout(this._destTimer);
+        this.setState({ navText: '', destPlaceId: '', destSugs: [], destExpanded: true });
+      },
+      onNavInput: (e) => {
+        const raw = e.currentTarget.value;
+        const q = raw.trim();
+        this.setState({ navText: raw, destPlaceId: '', destExpanded: true });
+        clearTimeout(this._destTimer);
+        if (q.length < 2 || /^https?:\/\//i.test(q)) {
+          this._destSeq = (this._destSeq || 0) + 1;
+          this.setState({ destSugs: [] });
+          return;
+        }
+        this._destTimer = setTimeout(() => {
+          const seq = (this._destSeq = (this._destSeq || 0) + 1);
+          fetch('/api/places?textQuery=' + encodeURIComponent(q) + '&language=en', {
+            headers: { 'accept': 'application/json' }
+          }).then(res => {
+            if (!res.ok) throw new Error('API ' + res.status);
+            return res.json();
+          }).then(r => {
+            if (seq !== this._destSeq) return;
+            const sugs = (r.data || []).slice(0, 6).map(p => {
+              const label = p.displayName || p.name || p.description || '';
+              const placeId = p.placeId || p.place_id || p.id || '';
+              return { label, sub: p.formattedAddress || p.address || p.type || '',
+                pick: () => {
+                  const el = document.getElementById('cg-nav-q');
+                  if (el) el.value = label;
+                  this.setState({ navText: label, destSugs: [], destPlaceId: placeId, destExpanded: false });
+                } };
+            }).filter(s => s.label);
+            this.setState({ destSugs: sugs });
+          }).catch(() => { if (seq === this._destSeq) this.setState({ destSugs: [] }); });
+        }, 280);
+      },
+      onNavKeyDown: (e) => {
+        if (e.key === 'Escape') {
+          this.setState({ destExpanded: false, destSugs: [] });
+          if (e.currentTarget && e.currentTarget.blur) e.currentTarget.blur();
+        }
+      },
+      hasDestSugs: S.destSugs.length > 0, destSugs: S.destSugs,
+      navDates,
+      datesAriaLabel: 'Edit dates: ' + navDates,
+      guestsLabel,
+      guestsAriaLabel: 'Edit guests: ' + guestsLabel,
       datesOpen: S.datesOpen,
+      guestsOpen: S.guestsOpen,
+      stayGuests,
       stayCheckin: S.stayCheckin || P.checkin,
       stayCheckout: S.stayCheckout || P.checkout,
-      toggleDates: (e) => { if (e && e.preventDefault) e.preventDefault(); if (e && e.stopPropagation) e.stopPropagation(); this.setState(s => ({ datesOpen: !s.datesOpen })); },
+      toggleDates: (e) => { if (e && e.preventDefault) e.preventDefault(); if (e && e.stopPropagation) e.stopPropagation(); this.setState(s => ({ datesOpen: !s.datesOpen, guestsOpen: false, destExpanded: false, destSugs: [] })); },
+      toggleGuests: (e) => { if (e && e.preventDefault) e.preventDefault(); if (e && e.stopPropagation) e.stopPropagation(); this.setState(s => ({ guestsOpen: !s.guestsOpen, datesOpen: false, destExpanded: false, destSugs: [] })); },
+      stayGuestsMinus: () => this.setState(s => ({ stayGuests: Math.max(1, (s.stayGuests || P.adults) - 1) })),
+      stayGuestsPlus: () => this.setState(s => ({ stayGuests: Math.min(8, (s.stayGuests || P.adults) + 1) })),
       setStayCheckin: (e) => this.setState({ stayCheckin: e.currentTarget.value }),
       setStayCheckout: (e) => this.setState({ stayCheckout: e.currentTarget.value }),
       applyDates: (e) => {
@@ -1192,17 +1345,28 @@ class Component extends DCLogic {
         params.set('checkin', checkin);
         params.set('checkout', checkout);
         if (!params.get('q') && P.q) params.set('q', P.q);
-        if (!params.get('adults')) params.set('adults', String(P.adults));
+        params.set('adults', String(stayGuests));
+        window.location.href = '/search-results?' + params.toString();
+      },
+      applyGuests: (e) => {
+        if (e && e.preventDefault) e.preventDefault();
+        const params = new URLSearchParams(window.location.search);
+        params.set('adults', String(stayGuests));
+        if (!params.get('q') && P.q) params.set('q', P.q);
+        if (!params.get('checkin')) params.set('checkin', S.stayCheckin || P.checkin);
+        if (!params.get('checkout')) params.set('checkout', S.stayCheckout || P.checkout);
         window.location.href = '/search-results?' + params.toString();
       },
       filtersOpenClass: S.filtersOpen ? 'cg-sr-filters-open' : '',
-      openFilters: () => { document.body.style.overflow = 'hidden'; this.setState({ filtersOpen: true, datesOpen: false }); },
+      openFilters: () => { document.body.style.overflow = 'hidden'; this.setState({ filtersOpen: true, datesOpen: false, guestsOpen: false, destExpanded: false }); },
       closeFilters: () => { document.body.style.overflow = ''; this.setState({ filtersOpen: false }); },
       navSearch: (e) => { e.preventDefault(); const el = document.getElementById('cg-nav-q');
-        const q = (el && el.value.trim()) || P.q;
+        const q = (el && el.value.trim()) || queryVal;
         const __u = String(q || '').trim(); if (/^(https?:\/\/|(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+\/\S)/i.test(__u) && !/\s/.test(__u)) { window.location.href = '/' + (/^https?:\/\//i.test(__u) ? __u : 'https://' + __u); return; }
         const checkin = S.stayCheckin || P.checkin, checkout = S.stayCheckout || P.checkout;
-        window.location.href = '/search-results?q=' + encodeURIComponent(q) + '&checkin=' + checkin + '&checkout=' + checkout + '&adults=' + P.adults; },
+        const qs = new URLSearchParams({ q, checkin, checkout, adults: String(stayGuests) });
+        if (S.destPlaceId) qs.set('placeId', S.destPlaceId);
+        window.location.href = '/search-results?' + qs.toString(); },
       resultsTitle: S.loading ? 'Searching ' + P.q + '…' : (P.aiQ ? cards.length + ' properties · ✦ “' + P.aiQ + '”' : (S.searchIntent === 'hotel_name' ? cards.length + ' results for ' + P.q : cards.length + ' properties in ' + P.q)),
       setSort: (e) => this.setState({ sort: e.currentTarget.value }),
       setNameFilter: this.set('fName'), setPriceCap: this.set('fPriceCap'),
