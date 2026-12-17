@@ -254,10 +254,22 @@ export async function resolveCompetitorPrice(input = {}, deps = {}) {
         confidence = jevRes.confidence || 0;
         method = 'jev';
       } else if (jevRes && !jevRes.upstreamError) {
-        // Jev evaluated the candidates and explicitly rejected (e.g., low noul, 'none', wrong hotel, unclear)
-        // Respect Jev's anti-hallucination veto!
-        jevRejected = true;
-        jevRejectReason = jevRes.reason || 'jev-rejected';
+        const urlCandidate = urlPrice != null ? candidates.find((c) => c && c.origin === 'url') : null;
+        const multiCandidateWithExplicitUrl = Boolean(urlCandidate && candidates.length > 1);
+        if (multiCandidateWithExplicitUrl) {
+          // Explicit OTA URL price (e.g. Booking sr_pri_blocks or Expedia top_dp) must not be
+          // discarded because a multi-room FastCRW scrape split Jev's choice softmax or had noisy page prices.
+          chosen = urlCandidate;
+          basis = urlPriceScope === 'per_night' ? 'per_night_excl_tax' : 'total_incl_tax';
+          taxAmount = 0;
+          confidence = 0.85;
+          method = 'url_param';
+        } else {
+          // Jev evaluated the candidates and explicitly rejected (e.g., low noul, 'none', wrong hotel, unclear)
+          // Respect Jev's anti-hallucination veto!
+          jevRejected = true;
+          jevRejectReason = jevRes.reason || 'jev-rejected';
+        }
       }
       // If jevRes.upstreamError === true (HTTP 5xx / timeout / network), fall through to deterministic fallback below.
     }

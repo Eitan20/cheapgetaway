@@ -1957,8 +1957,14 @@
       }
     }
 
-    // Fallback to parsed URL price ONLY when Jev did not explicitly veto it, currency matches, and scope is valid
-    var jevVetoed = !!(compResp && compResp.meta && compResp.meta.jevUsed && !compResp.competitor);
+    // Fallback to parsed URL price ONLY when Jev did not explicitly veto that URL candidate itself
+    var jevVetoed = !!(
+      compResp &&
+      compResp.meta &&
+      compResp.meta.jevUsed &&
+      !compResp.competitor &&
+      Number(compResp.meta.candidatesCount) <= 1
+    );
     if (!verifiedComp && !jevVetoed && data) {
       var rawComp = Number(data.competitorPrice);
       var compCur = String(data.competitorCurrency || 'USD').toUpperCase();

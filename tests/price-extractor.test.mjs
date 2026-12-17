@@ -594,3 +594,58 @@ test('api/competitor-price.js: caches 10 min, respects Jev veto, falls back on J
   assert.equal(emptyBodyRes._out.body.ok, false);
   assert.equal(emptyBodyRes._out.body.meta.reason, 'missing-url-and-price');
 });
+
+test('api/competitor-price.js: preserves explicit Booking sr_pri_blocks URL price when multi-room scrape splits Jev softmax confidence', async () => {
+  _resetCompetitorPriceCache();
+  _resetPriceScrapeState();
+
+  const fetchImpl = async (url) => {
+    if (String(url).includes('/v1/scrape')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          success: true,
+          data: {
+            metadata: { title: 'Park Terrace Hotel, New York – Booking.com' },
+            markdown: 'King Room: **$1,620 total** includes taxes & fees\nDeluxe Queen: **$1,790 total** includes taxes & fees'
+          }
+        })
+      };
+    }
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        answers: {
+          has_valid_room_price: { type: 'noul', noul: 0.94 },
+          best_candidate: { type: 'choice', choice: 'c0', confidence: 0.48 },
+          price_basis: { type: 'choice', choice: 'total_incl_tax', confidence: 0.91 }
+        }
+      })
+    };
+  };
+
+  const r = await resolveCompetitorPrice({
+    url: 'https://www.booking.com/hotel/us/park-terrace.html?checkin=2026-12-18&checkout=2026-12-20&sr_pri_blocks=219025201_0_2_0_0__154142',
+    hotelName: 'Park Terrace Hotel',
+    source: 'booking',
+    sourceLabel: 'Booking.com',
+    checkin: '2026-12-18',
+    checkout: '2026-12-20',
+    nights: 2,
+    adults: 2,
+    urlPrice: 1541.42,
+    urlCurrency: 'USD',
+    urlPriceScope: 'total'
+  }, {
+    env: { CRW_API_URL: 'https://crw.example', CRW_API_KEY: 'ck', TYPESAFE_API_KEY: 'tk' },
+    fetchImpl
+  });
+
+  assert.equal(r.ok, true);
+  assert.equal(r.competitor.total, 1541.42);
+  assert.equal(r.competitor.perNight, 770.71);
+  assert.equal(r.competitor.method, 'url_param');
+});
+
