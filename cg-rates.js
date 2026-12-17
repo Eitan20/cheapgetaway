@@ -10,9 +10,11 @@
 //   cgBestRateDetailed(rateRow)  -> { total, ssp, beforeTax, includedTaxes, excludedTaxes, excludedOther, currency, rate } | null
 //   cgRateBreakdown(rate, nights)-> full pre-tax / tax / property-fee / SSP breakdown for a single rate
 //   cgFormatTaxLines(bd, nights) -> { taxLine, propFeeLine, stayNote, fromTaxNote }
+//   cgFormatCheckoutBreakdown(bd, nights) -> checkout summary rows (room subtotal, taxes & fees, total, due at property)
 //   cgPerNight(total, nights)    -> number
 //   CG_STRIKE                    -> 1.02 (strike shown only if ssp > total * CG_STRIKE)
 //   cgMoney(amount, currency)    -> formatted display string, e.g. "US$1,234"
+//   cgMoneyExact(amount, currency)-> exact 2-decimal display string, e.g. "US$1,234.56"
 //   cgImg(url, w)                -> Vercel Image Optimization proxy URL for
 //                                    absolute http(s) URLs (dynamic hotel
 //                                    photos); local asset paths pass through
@@ -168,6 +170,12 @@
     return prefix + n.toLocaleString();
   }
 
+  function cgMoneyExact(amount, currency) {
+    const num = _round2(Number(amount) || 0);
+    const prefix = (!currency || currency === 'USD') ? 'US$' : (currency + ' ');
+    return prefix + num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
   function _taxMoney(amount, currency) {
     const num = Number(amount) || 0;
     const prefix = (!currency || currency === 'USD') ? 'US$' : (currency + ' ');
@@ -303,6 +311,53 @@
       propFeeLine: propFeeLine,
       stayNote: stayNote,
       fromTaxNote: fromTaxNote
+    };
+  }
+
+  // Formats exact penny-accurate room subtotal, taxes & fees, online total, and
+  // pay-at-property fees strictly for checkout.html.
+  function cgFormatCheckoutBreakdown(bd, nights) {
+    if (!bd || !(bd.total > 0)) return null;
+    const n = Number(nights || bd.nights) > 0 ? Number(nights || bd.nights) : 1;
+    const cur = bd.currency || 'USD';
+    const roomLabel = 'Room (' + n + (n === 1 ? ' night' : ' nights') + ')';
+    const roomAmount = cgMoneyExact(bd.beforeTax, cur);
+    const taxesLabel = (!bd.hasIncludedTaxes && bd.hasExcludedFees) ? 'Prepaid taxes & fees' : 'Taxes & fees';
+    const taxesAmount = bd.hasIncludedTaxes ? cgMoneyExact(bd.includedTaxes, cur) : 'Included';
+
+    let propFeeLabel = '';
+    let propFeeAmount = '';
+    let propFeeNote = '';
+    if (bd.hasExcludedFees) {
+      const parts = [];
+      if (bd.excludedTaxes > 0) parts.push(cgMoneyExact(bd.excludedTaxes, cur));
+      (bd.excludedOther || []).forEach(o => {
+        if (o && o.amount > 0) parts.push(cgMoneyExact(o.amount, o.currency));
+      });
+      propFeeAmount = parts.join(' + ');
+      const singleLabel = _excludedSummaryLabel(bd.excludedItems);
+      propFeeLabel = singleLabel || 'Taxes & fees';
+      propFeeNote = 'Due at property \u00b7 paid directly to the hotel at check-in';
+    }
+
+    const hasSameCurExcluded = Boolean(bd.excludedTaxes > 0 && (!bd.excludedOther || !bd.excludedOther.length));
+
+    return {
+      hasBreakdown: true,
+      roomLabel: roomLabel,
+      roomAmount: roomAmount,
+      taxesLabel: taxesLabel,
+      taxesAmount: taxesAmount,
+      totalLabel: bd.hasExcludedFees ? 'Total due now' : 'Total',
+      totalSubLabel: bd.hasExcludedFees ? 'incl. prepaid taxes' : 'incl. taxes & fees',
+      totalAmount: cgMoneyExact(bd.total, cur),
+      hasPropFees: Boolean(bd.hasExcludedFees && propFeeAmount),
+      propFeeLabel: propFeeLabel,
+      propFeeAmount: propFeeAmount,
+      propFeeNote: propFeeNote,
+      hasGrandTotal: hasSameCurExcluded,
+      grandTotalLabel: hasSameCurExcluded ? 'Est. total stay cost' : '',
+      grandTotalAmount: hasSameCurExcluded ? cgMoneyExact(_round2(bd.total + bd.excludedTaxes), cur) : ''
     };
   }
 
@@ -540,9 +595,11 @@
   global.cgBestRateDetailed = cgBestRateDetailed;
   global.cgRateBreakdown = cgRateBreakdown;
   global.cgFormatTaxLines = cgFormatTaxLines;
+  global.cgFormatCheckoutBreakdown = cgFormatCheckoutBreakdown;
   global.cgPerNight = cgPerNight;
   global.CG_STRIKE = CG_STRIKE;
   global.cgMoney = cgMoney;
+  global.cgMoneyExact = cgMoneyExact;
   global.cgImg = cgImg;
   global.cgRateCacheKey = cgRateCacheKey;
   global.cgSaveRateSnapshot = cgSaveRateSnapshot;

@@ -19,7 +19,7 @@
 <link rel="preload" as="script" crossorigin href="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js">
 <script src="./support.js?v=116" defer></script>
 <script src="./cg-api.js?v=116" defer></script>
-<script src="./cg-rates.js?v=118" defer></script>
+<script src="./cg-rates.js?v=119" defer></script>
 <script src="./cg-meta.js?v=2" defer></script>
 <script src="./cg-analytics.js?v=1" defer></script>
 <style>x-dc{display:none}</style>
@@ -48,49 +48,84 @@
   @keyframes cg-spin{to{transform:rotate(360deg);}}
   #cg-payment-target{width:100%;min-height:220px;}
   #cg-payment-target iframe{width:100%!important;max-width:100%!important;}
-  @media (max-width:720px){
-    main.cg-checkout-main{padding:16px 16px 64px;}
-    #cg-payment-target{width:100%;}
+  .cg-co-grid{display:flex;gap:24px;align-items:flex-start;}
+  .cg-co-maincol{flex:1.55 1 420px;min-width:0;display:flex;flex-direction:column;gap:18px;}
+  .cg-co-aside{flex:1 1 320px;min-width:0;position:sticky;top:80px;display:flex;flex-direction:column;gap:16px;}
+  .cg-co-photo{height:150px;background:#e8eaf2;overflow:hidden;}
+  .cg-co-hotelmeta{padding:18px 20px 0;}
+  .cg-co-summary-body{padding:14px 20px 20px;display:flex;flex-direction:column;gap:12px;}
+  .cg-co-steps{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12.5px;font-weight:800;}
+  .cg-co-step-sep{width:20px;height:1.5px;background:rgba(14,21,86,0.16);display:inline-block;}
+  @media (max-width:860px){
+    .cg-co-grid{flex-direction:column;gap:16px;}
+    .cg-co-grid.cg-co-grid-details{flex-direction:column-reverse;}
+    .cg-co-maincol,.cg-co-aside{flex:1 1 auto;width:100%;position:static;}
   }
   @media (max-width:768px){
+    .cg-co-navwrap{padding:10px 16px!important;}
+    main.cg-checkout-main{padding:14px 16px 64px!important;}
+    #cg-payment-target{width:100%;}
     /* 16px keeps iOS from zooming the viewport when a guest field gets focus */
     #cg-co-first,#cg-co-last,#cg-co-email,#cg-co-phone{font-size:16px!important;}
     .cg-co-logo{min-height:44px;}
-    .cg-co-back{min-height:44px!important;padding:6px 0!important;}
+    .cg-co-logo img{height:34px!important;}
+    .cg-co-back{min-height:44px!important;padding:4px 0!important;}
     .cg-co-backbtn{min-height:44px!important;display:inline-flex!important;align-items:center!important;}
-    .cg-co-tax{font-size:12px!important;}
+    .cg-co-h1{font-size:22px!important;}
+    .cg-co-steps{font-size:12px!important;gap:6px!important;}
+    .cg-co-step-sep{width:12px!important;}
+    .cg-co-card{padding:20px 18px!important;}
+    .cg-co-summary-head{display:flex;align-items:center;gap:12px;padding:16px 16px 0;}
+    .cg-co-photo{width:76px;height:76px;border-radius:12px;flex-shrink:0;}
+    .cg-co-hotelmeta{padding:0!important;min-width:0;flex:1;}
+    .cg-co-summary-body{padding:12px 16px 16px!important;}
+    .cg-co-cta{width:100%!important;justify-content:center;text-align:center;min-height:52px;font-size:16px!important;padding:15px 20px!important;}
+    .cg-co-tax,.cg-co-propnote,.cg-co-pricesub{font-size:12px!important;}
+    .cg-co-trust{padding:12px 14px!important;}
   }
 </style>
 </helmet>
 
-<nav style="position:sticky;top:0;z-index:50;background:rgba(255,255,255,0.94);backdrop-filter:blur(12px);">
-  <div style="max-width:1100px;margin:0 auto;padding:12px 24px;display:flex;align-items:center;justify-content:space-between;gap:20px;">
+<nav style="position:sticky;top:0;z-index:50;background:rgba(255,255,255,0.94);backdrop-filter:blur(12px);border-bottom:1px solid rgba(14,21,86,0.06);">
+  <div class="cg-co-navwrap" style="max-width:1100px;margin:0 auto;padding:12px 24px;display:flex;align-items:center;justify-content:space-between;gap:16px;">
     <a href="/" class="cg-co-logo" style="display:flex;align-items:center;"><img src="assets/cg-logo.png" alt="cheapgetaway.com" width="2000" height="500" style="height:40px; width:auto;display:block;"></a>
-    <div style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:800;color:#52586b;">
-      <span style="color:#1d9e55;display:flex;align-items:center;gap:6px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1d9e55" stroke-width="2.4" stroke-linecap="round"><rect x="4" y="10" width="16" height="11" rx="2.5"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg>Secure checkout</span>
+    <div style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:800;color:#0d7a4d;">
+      <span style="display:flex;align-items:center;gap:6px;white-space:nowrap;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0d7a4d" stroke-width="2.4" stroke-linecap="round"><rect x="4" y="10" width="16" height="11" rx="2.5"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg>Secure checkout</span>
     </div>
   </div>
 </nav>
 
-<main class="cg-checkout-main" style="max-width:1100px;margin:0 auto;padding:24px 24px 80px;display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap;">
-  <section style="flex:1.6 1 420px;min-width:0;display:flex;flex-direction:column;gap:18px;">
+<main class="cg-checkout-main" style="max-width:1100px;margin:0 auto;padding:20px 24px 80px;display:flex;flex-direction:column;gap:16px;">
+  <div style="display:flex;flex-direction:column;gap:8px;">
     <a href="{{ backHref }}" class="cg-co-back" style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:800;color:#52586b;width:fit-content;" style-hover="color:#38b6ff;">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><polyline points="14 6 8 12 14 18"></polyline></svg>
       Back to hotel
     </a>
-    <h1 style="margin:0;font-size:26px;font-weight:900;color:#0e1556;">{{ heading }}</h1>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+      <h1 class="cg-co-h1" style="margin:0;font-size:26px;font-weight:900;color:#0e1556;">{{ heading }}</h1>
+      <div class="cg-co-steps" aria-label="Checkout progress">
+        <span style="color:#0d7a4d;display:inline-flex;align-items:center;gap:5px;"><span style="width:22px;height:22px;border-radius:50%;background:rgba(13,122,77,0.12);color:#0d7a4d;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;">✓</span>Your room</span>
+        <span class="cg-co-step-sep"></span>
+        <span style="color:{{ step2Color }};display:inline-flex;align-items:center;gap:5px;"><span style="width:22px;height:22px;border-radius:50%;background:{{ step2Bg }};color:{{ step2NumColor }};display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;">{{ step2Badge }}</span>Your details</span>
+        <span class="cg-co-step-sep"></span>
+        <span style="color:{{ step3Color }};display:inline-flex;align-items:center;gap:5px;"><span style="width:22px;height:22px;border-radius:50%;background:{{ step3Bg }};color:{{ step3NumColor }};display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;">{{ step3Badge }}</span>Payment</span>
+      </div>
+    </div>
+  </div>
 
+  <div class="{{ gridClass }}">
+  <section class="cg-co-maincol">
     <sc-if value="{{ rateNote }}" hint-placeholder-val="">
-      <div style="background:{{ rateNoteBg }};border:1.5px solid {{ rateNoteBorder }};border-radius:12px;padding:11px 16px;font-size:13px;font-weight:700;color:#0e1556;">{{ rateNote }}</div>
+      <div style="background:{{ rateNoteBg }};border:1.5px solid {{ rateNoteBorder }};border-radius:12px;padding:11px 16px;font-size:13px;font-weight:700;color:#0e1556;line-height:1.45;">{{ rateNote }}</div>
     </sc-if>
 
     <sc-if value="{{ priceUpdatedNote }}" hint-placeholder-val="">
-      <div style="background:rgba(255,180,0,0.12);border:1.5px solid rgba(255,180,0,0.4);border-radius:12px;padding:11px 16px;font-size:12.5px;font-weight:700;color:#8a6a00;">{{ priceUpdatedNote }}</div>
+      <div style="background:rgba(255,180,0,0.12);border:1.5px solid rgba(255,180,0,0.4);border-radius:12px;padding:11px 16px;font-size:12.5px;font-weight:700;color:#8a6a00;line-height:1.45;">{{ priceUpdatedNote }}</div>
     </sc-if>
 
     <!-- ===================== DETAILS STATE ===================== -->
     <sc-if value="{{ detailsPhase }}" hint-placeholder-val="{{ true }}">
-      <div style="background:#fff;border-radius:20px;padding:26px;box-shadow:0 8px 24px rgba(14,21,86,0.06);display:flex;flex-direction:column;gap:16px;">
+      <div class="cg-co-card" style="background:#fff;border-radius:20px;padding:26px;box-shadow:0 8px 24px rgba(14,21,86,0.06);display:flex;flex-direction:column;gap:16px;">
         <h2 style="margin:0;font-size:17px;font-weight:900;color:#0e1556;">Guest details</h2>
         <div style="display:flex;gap:14px;flex-wrap:wrap;">
           <label style="flex:1 1 200px;display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#52586b;">First name
@@ -108,13 +143,13 @@
         </label>
       </div>
 
-      <div style="background:rgba(56,182,255,0.07);border:1.5px solid rgba(56,182,255,0.25);border-radius:16px;padding:16px 18px;display:flex;align-items:flex-start;gap:12px;font-size:12.5px;font-weight:700;color:#0e1556;line-height:1.55;">
+      <div style="background:rgba(56,182,255,0.07);border:1.5px solid rgba(56,182,255,0.25);border-radius:16px;padding:14px 16px;display:flex;align-items:flex-start;gap:12px;font-size:12.5px;font-weight:700;color:#0e1556;line-height:1.55;">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#38b6ff" stroke-width="2.4" stroke-linecap="round" style="flex-shrink:0;margin-top:1px;"><rect x="4" y="10" width="16" height="11" rx="2.5"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg>
         <span>You'll enter your card on the next step, in a secure form hosted by our payment partner. No card details ever touch cheapgetaway.com.</span>
       </div>
 
       <sc-if value="{{ fullyBooked }}" hint-placeholder-val="">
-        <div style="background:#fff;border-radius:20px;padding:24px;box-shadow:0 8px 24px rgba(14,21,86,0.06);display:flex;flex-direction:column;gap:10px;">
+        <div class="cg-co-card" style="background:#fff;border-radius:20px;padding:24px;box-shadow:0 8px 24px rgba(14,21,86,0.06);display:flex;flex-direction:column;gap:10px;">
           <p style="margin:0;font-size:15px;font-weight:800;color:#0e1556;">This room just sold out for your dates.</p>
           <p style="margin:0;font-size:13.5px;font-weight:600;color:#52586b;line-height:1.55;">Live availability changed while you were checking out. Head back to the hotel page to pick another room or adjust your dates.</p>
           <a href="{{ backHref }}" class="cg-co-backbtn" style="margin-top:6px;background:#38b6ff;color:#0e1556;font-weight:800;font-size:14px;padding:11px 22px;border-radius:999px;width:fit-content;" style-hover="background:#2da1e6;color:#fff;">Back to the hotel</a>
@@ -122,21 +157,21 @@
       </sc-if>
 
       <sc-if value="{{ errorMsg }}" hint-placeholder-val="">
-        <div style="font-size:13.5px;font-weight:800;color:#e2554f;">{{ errorMsg }}</div>
+        <div style="font-size:13.5px;font-weight:800;color:#d63638;">{{ errorMsg }}</div>
       </sc-if>
 
       <sc-if value="{{ continueReady }}" hint-placeholder-val="{{ true }}">
-        <button onClick="{{ onContinue }}" style="background:#FF6B8A;color:#fff;border:none;cursor:pointer;font-weight:900;font-size:17px;padding:16px 32px;border-radius:999px;box-shadow:0 12px 32px rgba(255,107,138,0.35);width:fit-content;opacity:{{ continueOpacity }};" style-hover="background:#FF87A1;">{{ continueLabel }}</button>
+        <button class="cg-co-cta" onClick="{{ onContinue }}" style="background:#FF6B8A;color:#fff;border:none;cursor:pointer;font-weight:900;font-size:17px;padding:16px 32px;border-radius:999px;box-shadow:0 12px 32px rgba(255,107,138,0.35);width:fit-content;opacity:{{ continueOpacity }};" style-hover="background:#FF87A1;">{{ continueLabel }}</button>
       </sc-if>
 
       <sc-if value="{{ rateChecking }}" hint-placeholder-val="">
-        <button style="background:#c7ccdb;color:#fff;border:none;cursor:default;font-weight:900;font-size:17px;padding:16px 32px;border-radius:999px;width:fit-content;">Checking live rate…</button>
+        <button class="cg-co-cta" style="background:#c7ccdb;color:#fff;border:none;cursor:default;font-weight:900;font-size:17px;padding:16px 32px;border-radius:999px;width:fit-content;">Checking live rate…</button>
       </sc-if>
     </sc-if>
 
     <!-- ===================== PAYMENT STATE ===================== -->
     <sc-if value="{{ paymentPhase }}" hint-placeholder-val="">
-      <div style="background:#fff;border-radius:20px;padding:26px;box-shadow:0 8px 24px rgba(14,21,86,0.06);display:flex;flex-direction:column;gap:16px;">
+      <div class="cg-co-card" style="background:#fff;border-radius:20px;padding:26px;box-shadow:0 8px 24px rgba(14,21,86,0.06);display:flex;flex-direction:column;gap:16px;">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
           <h2 style="margin:0;font-size:17px;font-weight:900;color:#0e1556;">Secure payment</h2>
           <div style="display:flex;gap:6px;align-items:center;">
@@ -150,7 +185,7 @@
 
         <sc-if value="{{ sdkError }}" hint-placeholder-val="">
           <div style="display:flex;flex-direction:column;gap:12px;">
-            <div style="font-size:13.5px;font-weight:800;color:#e2554f;">{{ sdkError }}</div>
+            <div style="font-size:13.5px;font-weight:800;color:#d63638;">{{ sdkError }}</div>
             <button onClick="{{ onRetryPayment }}" style="background:#0e1556;color:#fff;border:none;cursor:pointer;font-weight:800;font-size:14px;padding:11px 22px;border-radius:999px;width:fit-content;" style-hover="background:#1a2470;">Retry secure payment</button>
           </div>
         </sc-if>
@@ -159,7 +194,7 @@
 
     <!-- ===================== RETURN / BOOKING STATE ===================== -->
     <sc-if value="{{ confirming }}" hint-placeholder-val="">
-      <div style="background:#fff;border-radius:20px;padding:36px 26px;box-shadow:0 8px 24px rgba(14,21,86,0.06);display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center;">
+      <div class="cg-co-card" style="background:#fff;border-radius:20px;padding:36px 26px;box-shadow:0 8px 24px rgba(14,21,86,0.06);display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center;">
         <span style="width:44px;height:44px;border-radius:50%;border:4px solid rgba(56,182,255,0.25);border-top-color:#38b6ff;display:block;animation:cg-spin 0.8s linear infinite;"></span>
         <p style="margin:0;font-size:16px;font-weight:800;color:#0e1556;">Confirming your booking…</p>
         <p style="margin:0;font-size:13px;font-weight:600;color:#52586b;">Please don't close this window — this only takes a moment.</p>
@@ -167,8 +202,8 @@
     </sc-if>
 
     <sc-if value="{{ bookError }}" hint-placeholder-val="">
-      <div style="background:#fff;border-radius:20px;padding:26px;box-shadow:0 8px 24px rgba(14,21,86,0.06);display:flex;flex-direction:column;gap:12px;border:1.5px solid rgba(226,85,79,0.35);">
-        <h2 style="margin:0;font-size:18px;font-weight:900;color:#e2554f;">We couldn't complete this booking</h2>
+      <div class="cg-co-card" style="background:#fff;border-radius:20px;padding:26px;box-shadow:0 8px 24px rgba(14,21,86,0.06);display:flex;flex-direction:column;gap:12px;border:1.5px solid rgba(226,85,79,0.35);">
+        <h2 style="margin:0;font-size:18px;font-weight:900;color:#d63638;">We couldn't complete this booking</h2>
         <p style="margin:0;font-size:13.5px;font-weight:600;color:#52586b;line-height:1.6;">{{ bookErrorDetail }}</p>
         <p style="margin:0;font-size:13.5px;font-weight:600;color:#52586b;line-height:1.6;">If your card was charged, the hold is released automatically within 1–2 business days — you were not booked, so nothing further is owed.</p>
         <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:4px;">
@@ -179,33 +214,52 @@
     </sc-if>
   </section>
 
-  <aside style="flex:1 1 300px;position:sticky;top:80px;display:flex;flex-direction:column;gap:16px;">
+  <aside class="cg-co-aside">
     <div style="background:#fff;border-radius:20px;overflow:hidden;box-shadow:0 8px 24px rgba(14,21,86,0.06);">
-      <div style="height:150px;background:#e8eaf2;">{{ hotelImgEl }}</div>
-      <div style="padding:20px;display:flex;flex-direction:column;gap:10px;">
-        <div>
+      <div class="cg-co-summary-head">
+        <div class="cg-co-photo">{{ hotelImgEl }}</div>
+        <div class="cg-co-hotelmeta">
           <div style="color:#ffb400;font-size:12px;letter-spacing:1.5px;">{{ starsRow }}</div>
-          <h3 style="margin:4px 0 0;font-size:16px;font-weight:900;color:#0e1556;line-height:1.3;">{{ hotelName }}</h3>
-          <p style="margin:4px 0 0;font-size:12.5px;color:#52586b;font-weight:600;">{{ addressLine }}</p>
+          <h3 style="margin:3px 0 0;font-size:16px;font-weight:900;color:#0e1556;line-height:1.3;">{{ hotelName }}</h3>
+          <p style="margin:3px 0 0;font-size:12.5px;color:#52586b;font-weight:600;line-height:1.35;">{{ addressLine }}</p>
         </div>
+      </div>
+      <div class="cg-co-summary-body">
         <div style="border-top:1.5px solid rgba(14,21,86,0.08);padding-top:12px;display:flex;flex-direction:column;gap:7px;font-size:13.5px;font-weight:700;">
-          <div style="display:flex;justify-content:space-between;gap:10px;"><span style="color:#52586b;">Room</span><span style="text-align:right;">{{ roomName }}</span></div>
-          <div style="display:flex;justify-content:space-between;gap:10px;"><span style="color:#52586b;">Board</span><span>{{ board }}</span></div>
-          <div style="display:flex;justify-content:space-between;gap:10px;"><span style="color:#52586b;">Check-in</span><span>{{ checkinLabel }}</span></div>
-          <div style="display:flex;justify-content:space-between;gap:10px;"><span style="color:#52586b;">Check-out</span><span>{{ checkoutLabel }}</span></div>
-          <div style="display:flex;justify-content:space-between;gap:10px;"><span style="color:#52586b;">Guests</span><span>{{ guestsLabel }}</span></div>
-          <div style="display:flex;justify-content:space-between;gap:10px;"><span style="color:#52586b;">Policy</span><span style="color:{{ refundColor }};">{{ refundLabel }}</span></div>
+          <div style="display:flex;justify-content:space-between;gap:12px;"><span style="color:#52586b;flex-shrink:0;">Room</span><span style="text-align:right;color:#0b0f1f;">{{ roomName }}</span></div>
+          <div style="display:flex;justify-content:space-between;gap:12px;"><span style="color:#52586b;flex-shrink:0;">Board</span><span style="text-align:right;">{{ board }}</span></div>
+          <div style="display:flex;justify-content:space-between;gap:12px;"><span style="color:#52586b;flex-shrink:0;">Check-in</span><span style="white-space:nowrap;">{{ checkinLabel }}</span></div>
+          <div style="display:flex;justify-content:space-between;gap:12px;"><span style="color:#52586b;flex-shrink:0;">Check-out</span><span style="white-space:nowrap;">{{ checkoutLabel }}</span></div>
+          <div style="display:flex;justify-content:space-between;gap:12px;"><span style="color:#52586b;flex-shrink:0;">Guests</span><span style="white-space:nowrap;">{{ guestsLabel }}</span></div>
+          <div style="display:flex;justify-content:space-between;gap:12px;"><span style="color:#52586b;flex-shrink:0;">Policy</span><span style="color:{{ refundColor }};white-space:nowrap;">{{ refundLabel }}</span></div>
         </div>
-        <div style="border-top:1.5px solid rgba(14,21,86,0.08);padding-top:12px;display:flex;justify-content:space-between;align-items:baseline;gap:10px;">
-          <span style="font-size:14px;font-weight:900;color:#0e1556;">Total <span class="cg-co-tax" style="font-weight:600;color:#52586b;font-size:11.5px;">incl. taxes</span></span>
-          <strong style="font-size:24px;font-weight:900;color:#0e1556;">{{ priceLabel }}</strong>
+        <div style="border-top:1.5px solid rgba(14,21,86,0.08);padding-top:12px;display:flex;flex-direction:column;gap:8px;">
+          <div class="cg-co-pricesub" style="font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#52586b;">Your price summary</div>
+          <sc-if value="{{ hasBreakdown }}" hint-placeholder-val="">
+            <div class="cg-co-row" style="display:flex;justify-content:space-between;gap:10px;font-size:13.5px;font-weight:700;"><span style="color:#52586b;">{{ roomSubtotalLabel }}</span><span style="color:#0b0f1f;white-space:nowrap;">{{ roomSubtotalValue }}</span></div>
+            <div class="cg-co-row" style="display:flex;justify-content:space-between;gap:10px;font-size:13.5px;font-weight:700;"><span style="color:#52586b;">{{ taxesLabel }}</span><span style="color:#0b0f1f;white-space:nowrap;">{{ taxesValue }}</span></div>
+          </sc-if>
+          <div class="cg-co-totalband" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;border-radius:12px;background:#f0f4ff;margin-top:2px;">
+            <span style="font-size:14px;font-weight:900;color:#0e1556;line-height:1.25;">{{ totalLabel }}<span class="cg-co-tax" style="display:block;font-weight:600;color:#52586b;font-size:11.5px;margin-top:1px;">{{ totalSubLabel }}</span></span>
+            <strong style="font-size:23px;font-weight:900;color:#0e1556;white-space:nowrap;">{{ priceLabel }}</strong>
+          </div>
+          <sc-if value="{{ hasPropFees }}" hint-placeholder-val="">
+            <div class="cg-co-propbox" style="margin-top:2px;padding:11px 13px;border-radius:12px;background:rgba(192,76,0,0.08);border:1px solid rgba(192,76,0,0.25);display:flex;flex-direction:column;gap:3px;">
+              <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:13.5px;font-weight:800;color:#b74800;"><span>{{ propFeeLabel }}</span><span style="white-space:nowrap;">{{ propFeeValue }}</span></div>
+              <span class="cg-co-propnote" style="font-size:11.5px;font-weight:600;color:#52586b;line-height:1.35;">{{ propFeeNote }}</span>
+              <sc-if value="{{ hasGrandTotal }}" hint-placeholder-val="">
+                <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:6px;padding-top:7px;border-top:1px dashed rgba(192,76,0,0.28);font-size:13px;font-weight:800;color:#0e1556;"><span>{{ grandTotalLabel }}</span><span style="white-space:nowrap;">{{ grandTotalAmount }}</span></div>
+              </sc-if>
+            </div>
+          </sc-if>
         </div>
       </div>
     </div>
-    <div style="background:rgba(29,158,85,0.08);border:1.5px solid rgba(29,158,85,0.3);border-radius:16px;padding:14px 18px;font-size:12.5px;font-weight:700;color:#1d9e55;line-height:1.5;">
+    <div class="cg-co-trust" style="background:rgba(13,122,77,0.08);border:1.5px solid rgba(13,122,77,0.28);border-radius:16px;padding:14px 18px;font-size:12.5px;font-weight:700;color:#0d7a4d;line-height:1.5;">
       {{ trustLine }}
     </div>
   </aside>
+  </div>
 </main>
 </x-dc>
 <script type="text/x-dc" data-dc-script>
@@ -214,6 +268,7 @@ class Component extends DCLogic {
     hotel: null,
     phase: 'details',        // 'details' | 'payment' | 'return'
     offerId: null,
+    rateBreakdown: null,
     rateChecking: true,
     fullyBooked: false,
     submitting: false,       // prebook request in flight
@@ -268,6 +323,58 @@ class Component extends DCLogic {
     });
   }
 
+  matchRateFromRows(roomTypes, P, requireOfferId) {
+    const norm = (s) => String(s || '').trim().toLowerCase();
+    const targetRoom = norm(P.room);
+    const hasExplicitRoom = Boolean(targetRoom && targetRoom !== 'room');
+    const targetBoard = norm(P.board || 'Room only');
+    const targetHasBf = /breakfast|half board|full board|all incl/i.test(targetBoard);
+    const targetPrice = Number(P.price) || 0;
+    let best = null;
+    let bestScore = -Infinity;
+    let bestAmt = Infinity;
+
+    (roomTypes || []).forEach(rt => {
+      (rt && rt.rates || []).forEach(rate => {
+        if (!rate) return;
+        const offerId = (rt && rt.offerId) || rate.offerId || null;
+        if (requireOfferId && !offerId) return;
+        const rr = rate.retailRate;
+        const amt = rr && rr.total && rr.total[0] ? Number(rr.total[0].amount) : NaN;
+        const validAmt = isFinite(amt) && amt > 0 ? amt : Infinity;
+        let score = 0;
+
+        if (hasExplicitRoom) {
+          const rName = norm(rate.name || rate.roomName);
+          if (rName === targetRoom) score += 1000;
+          else if (rName && (rName.indexOf(targetRoom) !== -1 || targetRoom.indexOf(rName) !== -1)) score += 200;
+
+          const rBoard = norm(rate.boardName || 'Room only');
+          if (rBoard === targetBoard) score += 100;
+          else if (/breakfast|half board|full board|all incl/i.test(rBoard) === targetHasBf) score += 40;
+
+          const isRef = !rate.cancellationPolicies || rate.cancellationPolicies.refundableTag !== 'NRFN';
+          if (isRef === Boolean(P.refund)) score += 80;
+
+          if (targetPrice > 0 && validAmt < Infinity) {
+            if (Math.round(validAmt) === Math.round(targetPrice)) score += 60;
+            else score += Math.max(0, 50 - Math.min(50, Math.abs(validAmt - targetPrice)));
+          }
+        } else if (targetPrice > 0 && validAmt < Infinity) {
+          if (Math.round(validAmt) === Math.round(targetPrice)) score += 60;
+          else score += Math.max(0, 50 - Math.min(50, Math.abs(validAmt - targetPrice)));
+        }
+
+        if (!best || score > bestScore || (score === bestScore && validAmt < bestAmt)) {
+          best = { rate, offerId };
+          bestScore = score;
+          bestAmt = validAmt;
+        }
+      });
+    });
+    return best;
+  }
+
   componentDidMount() {
     this._navHandler = (e) => {
       const a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
@@ -290,6 +397,23 @@ class Component extends DCLogic {
       return;
     }
 
+    // Hydrate the itemized taxes & fees breakdown immediately from the hotel-detail
+    // sessionStorage snapshot while the live offer lookup confirms availability.
+    this._snapOfferId = null;
+    if (typeof cgLoadRateSnapshot === 'function' && typeof cgRateBreakdown === 'function') {
+      const snap = cgLoadRateSnapshot(P.hotelId, P.checkin, P.checkout, P.adults, 'USD');
+      const snapRow = snap && Array.isArray(snap.data)
+        ? (snap.data.find(row => row && String(row.hotelId) === String(P.hotelId)) || snap.data[0])
+        : null;
+      const snapMatch = snapRow && snapRow.roomTypes ? this.matchRateFromRows(snapRow.roomTypes, P, false) : null;
+      if (snapMatch && snapMatch.rate) {
+        if (snapMatch.offerId) this._snapOfferId = snapMatch.offerId;
+        const nights = (typeof cgNights === 'function') ? cgNights(P.checkin, P.checkout) : 1;
+        const bd = cgRateBreakdown(snapMatch.rate, nights);
+        if (bd) this.setState({ rateBreakdown: bd, price: bd.total, currency: bd.currency || 'USD' });
+      }
+    }
+
     // Normal entry: load hotel for the sidebar, then find the matching live offer.
     this.api('/data/hotel?hotelId=' + encodeURIComponent(P.hotelId))
       .then(r => {
@@ -310,17 +434,43 @@ class Component extends DCLogic {
   // ---- Details state: locate the offerId (no prebook on load) ----
   async findOffer(P) {
     try {
-      const r = await this.api('/hotels/rates', { method: 'POST', body: JSON.stringify({
+      const baseBody = {
         hotelIds: [P.hotelId], checkin: P.checkin, checkout: P.checkout,
-        occupancies: [{ adults: P.adults }], currency: 'USD', guestNationality: 'US', roomMapping: true }) });
-      const roomTypes = (r.data && r.data[0] && r.data[0].roomTypes) || [];
-      let match = null;
-      roomTypes.forEach(rt => (rt.rates || []).forEach(rate => {
-        if (!match && (rate.name || rate.roomName || '') === P.room) match = { rate, offerId: rt.offerId || rate.offerId };
-      }));
-      if (!match) { roomTypes.forEach(rt => { if (!match && rt.rates && rt.rates[0]) match = { rate: rt.rates[0], offerId: rt.offerId || rt.rates[0].offerId }; }); }
-      if (!match || !match.offerId) throw new Error('no offer');
-      this.setState({ offerId: match.offerId, rateChecking: false, fullyBooked: false });
+        occupancies: [{ adults: P.adults }], currency: 'USD', guestNationality: 'US',
+        timeout: 10
+      };
+      const getRow = (res) => (res && Array.isArray(res.data) && (res.data.find(x => x && String(x.hotelId) === String(P.hotelId)) || res.data[0])) || null;
+      let r = null;
+      try {
+        r = await this.api('/hotels/rates', { method: 'POST', body: JSON.stringify({ ...baseBody, roomMapping: true }) });
+      } catch (e) { r = null; }
+      let row = getRow(r);
+      let roomTypes = (row && row.roomTypes) || [];
+      if (!roomTypes.length) {
+        try {
+          r = await this.api('/hotels/rates', { method: 'POST', body: JSON.stringify(baseBody) });
+          row = getRow(r);
+          roomTypes = (row && row.roomTypes) || [];
+        } catch (e) { roomTypes = []; }
+      }
+      const match = this.matchRateFromRows(roomTypes, P, true);
+      if (match && match.offerId) {
+        const nights = (typeof cgNights === 'function') ? cgNights(P.checkin, P.checkout) : 1;
+        const bd = (typeof cgRateBreakdown === 'function') ? cgRateBreakdown(match.rate, nights) : null;
+        const nextState = { offerId: match.offerId, rateChecking: false, fullyBooked: false };
+        if (bd) {
+          nextState.rateBreakdown = bd;
+          nextState.price = bd.total;
+          nextState.currency = bd.currency || 'USD';
+        }
+        this.setState(nextState);
+        return;
+      }
+      if (this._snapOfferId) {
+        this.setState({ offerId: this._snapOfferId, rateChecking: false, fullyBooked: false });
+        return;
+      }
+      throw new Error('no offer');
     } catch (e) {
       this.setState({ offerId: null, rateChecking: false, fullyBooked: true });
     }
@@ -353,10 +503,21 @@ class Component extends DCLogic {
       if (!prebookId || !transactionId) throw new Error('prebook incomplete');
 
       const quoted = P.price;
+      const nights = (typeof cgNights === 'function') ? cgNights(P.checkin, P.checkout) : 1;
+      const pbRate = d && d.roomTypes && d.roomTypes[0] && d.roomTypes[0].rates && d.roomTypes[0].rates[0];
+      const pbBreakdown = (pbRate && typeof cgRateBreakdown === 'function') ? cgRateBreakdown(pbRate, nights) : null;
       const newPrice = this.extractPrebookPrice(d);
-      let price = quoted, priceUpdated = false;
-      if (newPrice) { price = Math.round(newPrice); if (quoted && Math.abs(price - quoted) / quoted > 0.02) priceUpdated = true; }
-      const currency = d.currency || 'USD';
+      let price = (pbBreakdown && pbBreakdown.total) || this.state.price || quoted;
+      let priceUpdated = false;
+      if (newPrice) {
+        price = Math.round(Number(newPrice) * 100) / 100;
+        if (quoted && Math.abs(price - quoted) / quoted > 0.02) priceUpdated = true;
+      }
+      const currency = (pbBreakdown && pbBreakdown.currency) || d.currency || this.state.currency || 'USD';
+      let rateBreakdown = pbBreakdown || this.state.rateBreakdown || null;
+      if (!pbBreakdown && rateBreakdown && newPrice && Math.abs(price - rateBreakdown.total) > 0.01) {
+        rateBreakdown = null;
+      }
 
       const hotel = this.state.hotel || {};
       const img = this.hotelImg(hotel);
@@ -369,12 +530,12 @@ class Component extends DCLogic {
           room: P.room, board: P.board, checkin: P.checkin, checkout: P.checkout,
           adults: P.adults, refundable: P.refund
         },
-        price, currency, createdAt: new Date().toISOString()
+        price, currency, rateBreakdown, createdAt: new Date().toISOString()
       };
       try { localStorage.setItem('cg_pending_booking', JSON.stringify(pending)); } catch (e) {}
 
       this._paymentInit = false;
-      this.setState({ phase: 'payment', prebook: { prebookId, transactionId, secretKey }, price, currency, priceUpdated, submitting: false });
+      this.setState({ phase: 'payment', prebook: { prebookId, transactionId, secretKey }, price, currency, rateBreakdown, priceUpdated, submitting: false });
     } catch (e) {
       this.setState({ submitting: false, error: "We couldn’t lock this rate — it may have just sold out. Go back and pick another room." });
     }
@@ -448,7 +609,8 @@ class Component extends DCLogic {
     this.setState({
       phase: 'return', confirming: true,
       hotel: { name: t.hotelName, address: t.address, city: '', stars: 4, hotelImages: [{ url: t.image }] },
-      price: pending.price, currency: pending.currency || 'USD'
+      price: pending.price, currency: pending.currency || 'USD',
+      rateBreakdown: pending.rateBreakdown || null
     });
 
     const g = pending.guest || {};
@@ -519,6 +681,17 @@ class Component extends DCLogic {
     const stars = Math.max(1, Math.min(5, Math.round(Number(hotel.stars || hotel.starRating) || 4)));
     const fmt = (s) => { try { return new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(s + 'T12:00:00')); } catch (e) { return s; } };
     const price = (S.price != null ? S.price : null) || P.price;
+    const cur = S.currency || 'USD';
+    const nights = (typeof cgNights === 'function') ? cgNights(P.checkin, P.checkout) : 1;
+    const cb = (S.rateBreakdown && typeof cgFormatCheckoutBreakdown === 'function')
+      ? cgFormatCheckoutBreakdown(S.rateBreakdown, nights)
+      : null;
+    const fmtExact = (v) => (typeof cgMoneyExact === 'function')
+      ? cgMoneyExact(v, cur)
+      : ('$' + Number(v).toLocaleString());
+    const fallbackPriceLabel = price
+      ? (Number.isInteger(Number(price)) && typeof cgMoney === 'function' ? cgMoney(price, cur) : fmtExact(price))
+      : '—';
 
     const detailsPhase = S.phase === 'details';
     const paymentPhase = S.phase === 'payment';
@@ -535,14 +708,26 @@ class Component extends DCLogic {
       else if (S.offerId) { rateNote = 'Live rate found — your price is confirmed for these dates. Continue to secure payment to lock it in.'; rateNoteBg = 'rgba(29,158,85,0.08)'; rateNoteBorder = 'rgba(29,158,85,0.35)'; }
     }
 
-    const priceUpdatedNote = S.priceUpdated ? 'Heads up: the supplier updated this rate to $' + Number(price).toLocaleString() + ' for your dates. That’s the price you’ll pay.' : '';
+    const priceUpdatedNote = S.priceUpdated ? 'Heads up: the supplier updated this rate to ' + fmtExact(price) + ' for your dates. That’s the price you’ll pay.' : '';
 
     const pendingId = (() => { try { const p = JSON.parse(localStorage.getItem('cg_pending_booking') || 'null'); return p && p.prebookId ? p.prebookId : ''; } catch (e) { return ''; } })();
     const supportMailto = 'mailto:travel@cheapgetaway.com?subject=' + encodeURIComponent('Booking help — prebook ' + pendingId);
 
+    const step2Done = paymentPhase || returnPhase;
+    const step3Done = returnPhase && !S.bookError;
+
     return {
       backHref: '/hotel-detail?hotelId=' + encodeURIComponent(P.hotelId) + '&checkin=' + P.checkin + '&checkout=' + P.checkout + '&adults=' + P.adults,
       heading: heading,
+      gridClass: detailsPhase ? 'cg-co-grid cg-co-grid-details' : 'cg-co-grid',
+      step2Color: step2Done ? '#0d7a4d' : '#0e1556',
+      step2Bg: step2Done ? 'rgba(13,122,77,0.12)' : '#0e1556',
+      step2NumColor: step2Done ? '#0d7a4d' : '#fff',
+      step2Badge: step2Done ? '✓' : '2',
+      step3Color: step3Done ? '#0d7a4d' : (paymentPhase ? '#0e1556' : '#52586b'),
+      step3Bg: step3Done ? 'rgba(13,122,77,0.12)' : (paymentPhase ? '#0e1556' : 'rgba(14,21,86,0.1)'),
+      step3NumColor: step3Done ? '#0d7a4d' : (paymentPhase ? '#fff' : '#52586b'),
+      step3Badge: step3Done ? '✓' : '3',
       detailsPhase: detailsPhase, paymentPhase: paymentPhase,
       confirming: returnPhase && S.confirming, bookError: returnPhase && S.bookError,
       bookErrorDetail: S.bookErrorDetail,
@@ -570,8 +755,22 @@ class Component extends DCLogic {
       checkinLabel: fmt(P.checkin), checkoutLabel: fmt(P.checkout),
       guestsLabel: P.adults + (P.adults === 1 ? ' adult' : ' adults'),
       refundLabel: P.refund ? 'Free cancellation' : 'Non-refundable',
-      refundColor: P.refund ? '#1d9e55' : '#52586b',
-      priceLabel: price ? '$' + Number(price).toLocaleString() : '—',
+      refundColor: P.refund ? '#0d7a4d' : '#52586b',
+      hasBreakdown: Boolean(cb && cb.hasBreakdown),
+      roomSubtotalLabel: cb ? cb.roomLabel : '',
+      roomSubtotalValue: cb ? cb.roomAmount : '',
+      taxesLabel: cb ? cb.taxesLabel : '',
+      taxesValue: cb ? cb.taxesAmount : '',
+      totalLabel: cb ? cb.totalLabel : 'Total',
+      totalSubLabel: cb ? cb.totalSubLabel : 'incl. taxes & fees',
+      priceLabel: cb ? cb.totalAmount : fallbackPriceLabel,
+      hasPropFees: Boolean(cb && cb.hasPropFees),
+      propFeeLabel: cb ? cb.propFeeLabel : '',
+      propFeeValue: cb ? cb.propFeeAmount : '',
+      propFeeNote: cb ? cb.propFeeNote : '',
+      hasGrandTotal: Boolean(cb && cb.hasGrandTotal),
+      grandTotalLabel: cb ? cb.grandTotalLabel : '',
+      grandTotalAmount: cb ? cb.grandTotalAmount : '',
       trustLine: P.refund ? '✓ Free cancellation — you can cancel from My Trips at no charge.' : '✓ Instant confirmation — your room is guaranteed the moment you book.'
     };
   }

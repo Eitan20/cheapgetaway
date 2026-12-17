@@ -715,8 +715,8 @@ test('cg-rates.js: cgBestRateDetailed computes exact taxes, beforeTax, and SSP f
 // =========================================================================
 
 test('hotel-detail.html hydrates immediately from import.html sessionStorage snapshot with 0 /hotels/rates calls and renders unmapped rooms', async () => {
-  assert.ok(hotelDetailHtml.includes('cg-rates.js?v=118'), 'hotel-detail.html must cache-bust cg-rates.js');
-  assert.ok(searchResultsHtml.includes('cg-rates.js?v=118'), 'search-results.html must cache-bust cg-rates.js');
+  assert.ok(hotelDetailHtml.includes('cg-rates.js?v=119'), 'hotel-detail.html must cache-bust cg-rates.js');
+  assert.ok(searchResultsHtml.includes('cg-rates.js?v=119'), 'search-results.html must cache-bust cg-rates.js');
 
   const scriptMatch = hotelDetailHtml.match(/<script type="text\/x-dc" data-dc-script>([\s\S]*?)<\/script>/);
   assert.ok(scriptMatch, 'hotel-detail.html must contain x-dc script');
@@ -825,15 +825,15 @@ test('hotel-detail.html hydrates immediately from import.html sessionStorage sna
   const vals = inst.renderVals();
   assert.equal(vals.hasRates, true);
   assert.equal(vals.noRates, false);
-  // 891.19 total - 122.11 included taxes = 769.08 / 3 nights = 256.36 -> US$256/night; taxes shown separately
+  // 891.19 total - 122.11 included taxes = 769.08 / 3 nights = 256.36 -> US$256/night; taxes/fees shown only on checkout
   assert.equal(vals.fromPrice, 'US$256');
-  assert.equal(vals.fromTaxNote, '+ US$122 taxes & fees');
+  assert.equal('fromTaxNote' in vals, false);
   assert.equal(vals.roomGroups.length, 1);
   assert.equal(vals.roomGroups[0].title, '1 x 2 Queen Beds, Nonsmoking');
   assert.equal(vals.roomGroups[0].size, '23 sqm', 'fuzzy room match should still hydrate room size when mappedRoomId is absent');
   assert.equal(vals.roomGroups[0].rateRows[0].price, 'US$256');
-  assert.equal(vals.roomGroups[0].rateRows[0].taxLine, '+ US$122 taxes & fees');
-  assert.equal(vals.roomGroups[0].rateRows[0].stayLine, '3 nights, 1 room · US$891 total');
+  assert.equal('taxLine' in vals.roomGroups[0].rateRows[0], false);
+  assert.equal(vals.roomGroups[0].rateRows[0].stayLine, '3 nights, 1 room');
   assert.match(vals.roomGroups[0].rateRows[0].href, /&price=891&/);
 
   // changeSearch() uses cgFetchStableHotelRates (roomMapping fallback + saves new snapshot)
@@ -843,7 +843,7 @@ test('hotel-detail.html hydrates immediately from import.html sessionStorage sna
   assert.equal(vals2.hasRates, true);
   // 990.00 total - 122.11 included taxes = 867.89 / 3 nights = 289.30 -> US$289/night
   assert.equal(vals2.fromPrice, 'US$289');
-  assert.equal(vals2.fromTaxNote, '+ US$122 taxes & fees');
+  assert.equal('fromTaxNote' in vals2, false);
   assert.ok(ctx.cgLoadRateSnapshot('lp73e9e', '2027-02-01', '2027-02-04', 2, 'USD'), 'changeSearch must save new date snapshot');
 });
 

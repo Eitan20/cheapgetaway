@@ -19,7 +19,7 @@
 <link rel="preload" as="script" crossorigin href="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js">
 <script src="./support.js?v=116" defer></script>
 <script src="./cg-api.js?v=116" defer></script>
-<script src="./cg-rates.js?v=118" defer></script>
+<script src="./cg-rates.js?v=119" defer></script>
 <script src="./cg-meta.js?v=2" defer></script>
 <script src="./cg-analytics.js?v=1" defer></script>
 <style>x-dc{display:none}</style>
@@ -85,7 +85,7 @@
     .cg-sr-aside input[type=range]{font-size:16px;min-height:44px;}
     .cg-sr-aside label{min-height:44px!important;}
     .cg-sr-clearfilters{font-size:12px!important;min-height:44px!important;}
-    .cg-sr-reviewbox,.cg-sr-off,.cg-sr-per,.cg-sr-taxnote,.cg-sr-propfee,.cg-sr-staynote{font-size:12px!important;}
+    .cg-sr-reviewbox,.cg-sr-off,.cg-sr-per,.cg-sr-staynote{font-size:12px!important;}
     .cg-club-eyebrow,.cg-club-note,.cg-club-eglabel,.cg-club-egsub{font-size:12px!important;}
     .cg-club-fine{font-size:12px!important;line-height:1.45!important;}
     .cg-sr-footlink{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;}
@@ -103,7 +103,7 @@
     .cg-sr-info{flex:1 1 auto!important;}
     .cg-sr-price{align-items:flex-start!important;width:100%!important;}
     .cg-sr-pricebox{align-items:flex-start!important;}
-    .cg-sr-taxnote,.cg-sr-propfee,.cg-sr-staynote{text-align:left!important;}
+    .cg-sr-staynote{text-align:left!important;}
     .cg-sr-navjoin{padding:12px 20px!important;order:2;margin-left:auto;}
     .cg-sr-navrow{gap:10px!important;padding:10px 14px!important;}
     .cg-sr-navform{order:3;}
@@ -340,12 +340,6 @@
                 <strong style="font-size:21px;color:#0e1556;font-weight:900;">{{ h.price }}</strong>
                 <sc-if value="{{ h.hasPrice }}" hint-placeholder-val="{{ true }}"><span class="cg-sr-per" style="font-size:11.5px;color:#52586b;font-weight:600;">/ night</span></sc-if>
               </span>
-              <sc-if value="{{ h.taxLine }}" hint-placeholder-val="">
-                <span class="cg-sr-taxnote" style="font-size:11.5px;color:#52586b;font-weight:700;text-align:right;">{{ h.taxLine }}</span>
-              </sc-if>
-              <sc-if value="{{ h.propFeeLine }}" hint-placeholder-val="">
-                <span class="cg-sr-propfee" style="font-size:11.5px;color:#b74800;font-weight:700;text-align:right;">{{ h.propFeeLine }}</span>
-              </sc-if>
               <span class="cg-sr-staynote" style="font-size:11px;color:#52586b;font-weight:600;text-align:right;">{{ h.stayNote }}</span>
               <a href="{{ h.href }}" class="cg-sr-cta" style="margin-top:8px;background:#38b6ff;color:#0e1556;font-weight:800;font-size:13px;padding:9px 20px;border-radius:999px;display:flex;align-items:center;gap:7px;" style-hover="background:#2da1e6;color:#fff;">See availability <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round"><polyline points="9 5 16 12 9 19"></polyline></svg></a>
             </div>
@@ -1150,9 +1144,7 @@ class Component extends DCLogic {
       const strike = bd
         ? (bd.hasStrike ? cgMoney(bd.sspDisplayPerNight, bd.currency) : '')
         : (r.sspAmt > r.total * CG_STRIKE ? cgMoney(cgPerNight(r.sspAmt, nights), r.currency) : '');
-      const taxLines = (typeof cgFormatTaxLines === 'function')
-        ? cgFormatTaxLines(bd, nights)
-        : { taxLine: '', propFeeLine: '', stayNote: nights + (nights === 1 ? ' night' : ' nights') + ', 1 room' };
+      const stayNote = nights + (nights === 1 ? ' night' : ' nights') + ', 1 room';
       return {
         showClub: index === 0 && !S.loading,
         name: r.name, stars: '★★★★★'.slice(0, r.stars),
@@ -1166,9 +1158,7 @@ class Component extends DCLogic {
         strike: strike,
         offPct: off ? off + '%' : '',
         distLabel: r.dist != null ? r.dist.toFixed(1) + ' mi from ' + distFrom : '',
-        taxLine: hasPrice ? taxLines.taxLine : '',
-        propFeeLine: hasPrice ? taxLines.propFeeLine : '',
-        stayNote: taxLines.stayNote,
+        stayNote: stayNote,
         href: '/hotel-detail?hotelId=' + encodeURIComponent(r.hotelId) + '&checkin=' + P.checkin + '&checkout=' + P.checkout + '&adults=' + P.adults
       };
     });
