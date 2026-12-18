@@ -1287,31 +1287,37 @@ export async function classifyPriceWithJev({
   });
 
   try {
-    const fetchPromise = fetchImpl(TYPESAFE_SYSTEMONE_URL, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${key}`,
-        'Content-Type': 'application/json',
-        Accept: 'application/json'
-      },
-      body: JSON.stringify(payload),
-      signal: ctl.signal
+    const fetchAndReadPromise = Promise.resolve(
+      fetchImpl(TYPESAFE_SYSTEMONE_URL, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${key}`,
+          'Content-Type': 'application/json',
+          Accept: 'application/json'
+        },
+        body: JSON.stringify(payload),
+        signal: ctl.signal
+      })
+    ).then(async (res) => {
+      if (!res) return { ok: false, status: 'error', data: null };
+      if (!res.ok) return { ok: false, status: res.status, data: null };
+      const data = await res.json().catch(() => null);
+      return { ok: true, status: res.status, data };
     });
-    Promise.resolve(fetchPromise).catch(() => {});
+    fetchAndReadPromise.catch(() => {});
 
-    const res = await Promise.race([fetchPromise, timeoutPromise]);
+    const { ok, status, data } = await Promise.race([fetchAndReadPromise, timeoutPromise]);
     const ms = Math.max(0, Date.now() - started);
 
-    if (!res || !res.ok) {
+    if (!ok) {
       return {
         accepted: false,
         upstreamError: true,
-        reason: `jev-http-${res ? res.status : 'error'}`,
+        reason: `jev-http-${status}`,
         ms
       };
     }
 
-    const data = await res.json().catch(() => null);
     const answers = data && data.answers;
     if (!answers || typeof answers !== 'object') {
       return { accepted: false, upstreamError: true, reason: 'jev-malformed-response', ms };

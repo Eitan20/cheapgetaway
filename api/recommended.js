@@ -133,12 +133,17 @@ function cgNights(checkin, checkout) {
   }
 }
 
+const FETCH_TIMEOUT_MS = 8500;
+const WARM_CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes fresh
+const STALE_CACHE_TTL_MS = 60 * 60 * 1000; // 60 minutes stale-on-error fallback
+const warmCache = new Map(); // dateKey -> { ts, payloadText }
+const inFlight = new Map();
+
 function loadWeekendHotelIds() {
-  const recommended = Array.isArray(HOTEL_REGISTRY.recommended) ? HOTEL_REGISTRY.recommended : [];
+  // index.html only renders US_POOL for Deals & Weekend sections (luxury uses LUX_POOL).
+  // Querying only `us` cuts the upstream batch from 38 -> 21 hotels (~45% smaller/faster).
   const us = Array.isArray(HOTEL_REGISTRY.us) ? HOTEL_REGISTRY.us : [];
-  const ids = recommended.concat(us).map((h) => h.id).filter(Boolean);
-  // De-dupe while preserving order, just in case the two pools overlap.
-  return Array.from(new Set(ids));
+  return Array.from(new Set(us.map((h) => h.id).filter(Boolean)));
 }
 
 function loadLuxuryHotelIds() {
@@ -147,7 +152,7 @@ function loadLuxuryHotelIds() {
 }
 
 // Fetch + reduce one /hotels/rates block. Returns { checkin, checkout, nights, rates }
-// on success, or null on any upstream failure (fetch error, non-2xx, bad JSON).
+// on success, or null on any upstream failure (fetch error, timeout, non-2xx, bad JSON).
 async function fetchRatesBlock(apiKey, hotelIds, checkin, checkout) {
   if (!hotelIds.length) return null;
 
@@ -163,28 +168,27 @@ async function fetchRatesBlock(apiKey, hotelIds, checkin, checkout) {
   });
 
   const base = (process.env.LITEAPI_BASE || LITEAPI_BASE).replace(/\/+$/, '');
-  let upstreamRes;
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), FETCH_TIMEOUT_MS);
+  let data;
   try {
-    upstreamRes = await fetch(base + '/hotels/rates', {
+    const upstreamRes = await fetch(base + '/hotels/rates', {
       method: 'POST',
       headers: {
         'X-API-Key': apiKey,
         'accept': 'application/json',
         'content-type': 'application/json'
       },
-      body
+      body,
+      signal: ctl.signal
     });
-  } catch (err) {
-    return null;
-  }
 
-  if (!upstreamRes.ok) return null;
-
-  let data;
-  try {
+    if (!upstreamRes.ok) return null;
     data = await upstreamRes.json();
   } catch (err) {
     return null;
+  } finally {
+    clearTimeout(timer);
   }
 
   const rows = (data && data.data) || (Array.isArray(data) ? data : []) || [];
@@ -215,6 +219,18 @@ module.exports = async function handler(req, res) {
 
   const weekend = nextWeekendDates();
   const luxury = luxuryDates();
+  const cacheKey = luxury.checkin + '|' + weekend.checkin;
+  const now = Date.now();
+
+  const warm = warmCache.get(cacheKey);
+  if (warm && (now - warm.ts) < WARM_CACHE_TTL_MS) {
+    res.status(200);
+    res.setHeader('content-type', 'application/json');
+    res.setHeader('Cache-Control', 'public, max-age=180, s-maxage=600, stale-while-revalidate=3600');
+    res.setHeader('x-cg-recommended-cache', 'HIT');
+    res.send(warm.payloadText);
+    return;
+  }
 
   let luxuryIds;
   let weekendIds;
@@ -231,24 +247,53 @@ module.exports = async function handler(req, res) {
     return;
   }
 
-  const [luxuryBlock, weekendBlock] = await Promise.all([
-    fetchRatesBlock(apiKey, luxuryIds, luxury.checkin, luxury.checkout),
-    fetchRatesBlock(apiKey, weekendIds, weekend.checkin, weekend.checkout)
-  ]);
+  let isLeader = false;
+  let flight = inFlight.get(cacheKey);
+  if (!flight) {
+    isLeader = true;
+    flight = Promise.all([
+      fetchRatesBlock(apiKey, luxuryIds, luxury.checkin, luxury.checkout),
+      fetchRatesBlock(apiKey, weekendIds, weekend.checkin, weekend.checkout)
+    ]).then(([luxuryBlock, weekendBlock]) => {
+      if (!luxuryBlock && !weekendBlock) return null;
+      const payload = {};
+      if (luxuryBlock) payload.luxury = luxuryBlock;
+      if (weekendBlock) payload.weekend = weekendBlock;
+      return JSON.stringify(payload);
+    });
+    inFlight.set(cacheKey, flight);
+    flight.finally(() => {
+      if (inFlight.get(cacheKey) === flight) inFlight.delete(cacheKey);
+    });
+  }
 
-  if (!luxuryBlock && !weekendBlock) {
+  const payloadText = await flight;
+  if (!payloadText) {
+    if (warm && (Date.now() - warm.ts) < STALE_CACHE_TTL_MS) {
+      res.status(200);
+      res.setHeader('content-type', 'application/json');
+      res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=60, stale-while-revalidate=600');
+      res.setHeader('x-cg-recommended-cache', 'STALE');
+      res.send(warm.payloadText);
+      return;
+    }
     res.status(503).json({ error: 'upstream-error' });
     return;
   }
 
-  const payload = {};
-  if (luxuryBlock) payload.luxury = luxuryBlock;
-  if (weekendBlock) payload.weekend = weekendBlock;
+  if (isLeader) {
+    warmCache.set(cacheKey, { ts: Date.now(), payloadText });
+    while (warmCache.size > 8) {
+      const oldest = warmCache.keys().next().value;
+      warmCache.delete(oldest);
+    }
+  }
 
   res.status(200);
   res.setHeader('content-type', 'application/json');
-  res.setHeader('Cache-Control', 'public, s-maxage=600, stale-while-revalidate=3600');
-  res.send(JSON.stringify(payload));
+  res.setHeader('Cache-Control', 'public, max-age=180, s-maxage=600, stale-while-revalidate=3600');
+  res.setHeader('x-cg-recommended-cache', isLeader ? 'MISS' : 'HIT');
+  res.send(payloadText);
 };
 
 module.exports._extractRecommendedRate = cgBestRate;

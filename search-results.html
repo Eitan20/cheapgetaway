@@ -14,29 +14,54 @@
 <meta name="twitter:title" content="Search hotels — cheapgetaway.com">
 <meta name="twitter:description" content="Browse real-time hotel search results with member-only pricing, filters, and instant availability across 2M+ properties on cheapgetaway.com.">
 <meta name="twitter:image" content="https://www.cheapgetaway.com/assets/hero-stays.webp">
-<link rel="preconnect" href="https://unpkg.com" crossorigin>
-<link rel="preload" as="script" crossorigin href="https://unpkg.com/react@18.3.1/umd/react.production.min.js">
-<link rel="preload" as="script" crossorigin href="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js">
-<script src="./support.js?v=116" defer></script>
+<link rel="icon" href="/assets/favicon-32.png" sizes="32x32">
+<script id="cg-boot">
+try{
+  var __sp=new URLSearchParams(location.search);
+  var __iso=function(o){var d=new Date();d.setDate(d.getDate()+o);return d.toISOString().split('T')[0];};
+  var __q=__sp.get('q')||__sp.get('aiQuery')||__sp.get('placeName')||__sp.get('ai')||'Las Vegas';
+  var __ai=__sp.get('ai')||'';
+  var __pid=__sp.get('placeId')||'';
+  var __hid=__sp.get('hotelId')||'';
+  var __ci=__sp.get('checkin')||__iso(14);
+  var __co=__sp.get('checkout')||__iso(17);
+  var __ad=Number(__sp.get('adults')||2);
+  var __boot={key:location.search};
+  if(!__hid&&!__ai){
+    __boot.intent=fetch('/api/search-intent?q='+encodeURIComponent(__q),{headers:{accept:'application/json'}}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;});
+  }
+  var __post=function(body){
+    return fetch('/api/liteapi/hotels/rates',{method:'POST',headers:{accept:'application/json','content-type':'application/json'},body:JSON.stringify(body)}).then(function(res){
+      return res.text().then(function(t){var j=null;try{j=t?JSON.parse(t):null;}catch(e){}return {ok:res.ok,status:res.status,json:j};});
+    }).catch(function(){return null;});
+  };
+  var __base={checkin:__ci,checkout:__co,occupancies:[{adults:__ad}],currency:'USD',guestNationality:'US',includeHotelData:true,limit:25,timeout:8};
+  if(__hid){
+    var __hasSnap=false;
+    try{var __sk='cg_rate_snap:v1:'+__hid+':'+__ci+':'+__co+':'+__ad+':USD';var __raw=sessionStorage.getItem(__sk);if(__raw){var __p=JSON.parse(__raw);if(__p&&__p.raw&&(Date.now()-Number(__p.ts))<(Number(__p.ttlMs)||600000))__hasSnap=true;}}catch(e){}
+    if(!__hasSnap){__boot.rates=__post(Object.assign({},__base,{hotelIds:[__hid],timeout:10}));}
+  }else if(__ai){
+    __boot.rates=__post(Object.assign({},__base,{aiSearch:__ai}));
+  }else if(__pid){
+    __boot.rates=__post(Object.assign({},__base,{placeId:__pid}));
+  }
+  window.__cgBoot=__boot;
+}catch(e){}
+</script>
+<script src="/assets/vendor/react.production.min.js" defer></script>
+<script src="/assets/vendor/react-dom.production.min.js" defer></script>
+<script src="./support.js?v=117" defer></script>
 <script src="./cg-api.js?v=116" defer></script>
 <script src="./cg-rates.js?v=119" defer></script>
 <script src="./cg-meta.js?v=3" defer></script>
 <script src="./cg-analytics.js?v=1" defer></script>
-<style>x-dc{display:none}</style>
-<!-- Google Fonts live in the real document head, NOT in the x-dc helmet block:
-     the dc runtime de-dupes helmet link tags by href alone, so the rel=preload and
-     rel=stylesheet pair collide and the stylesheet is silently dropped.
-     See createHelmetManager in docs/src/support.src.js. -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" media="print" onload="this.media='all'">
-<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap"></noscript>
-</head>
-<body>
-<x-dc>
-<helmet>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap"></noscript>
 <style>
+  x-dc{display:none}
   @font-face{font-family:'Nunito Fallback';src:local('Arial');ascent-override:101.1%;descent-override:35.3%;line-gap-override:0%;size-adjust:98.4%;}
   html,body{margin:0;padding:0;background:#f6f7fb;font-family:'Nunito','Nunito Fallback',sans-serif;color:#0b0f1f;}
   a{color:#0e1556;text-decoration:none;}
@@ -44,8 +69,9 @@
   *{box-sizing:border-box;}
   input,select,button{font-family:'Nunito','Nunito Fallback',sans-serif;}
   input:focus,select:focus{outline:none;}
-  @keyframes cg-shimmer{0%{background-position:-400px 0;}100%{background-position:400px 0;}}
+  @keyframes cg-shimmer{0%,100%{opacity:1;}50%{opacity:0.45;}}
   input[type=range]{accent-color:#38b6ff;}
+  .cg-sr-card:nth-of-type(n+3){content-visibility:auto;contain-intrinsic-size:auto 220px;}
   .cg-sr-filters-btn{display:none;}
   .cg-sr-filters-backdrop{display:none;}
   .cg-sr-filters-close{display:none;}
@@ -79,6 +105,7 @@
     .cg-club-card{grid-template-columns:minmax(0,1fr)!important;gap:20px!important;}
   }
   @media (max-width: 768px) {
+    .cg-sr-nav{position:static!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:#fff!important;}
     .cg-sr-filters-btn{display:inline-flex!important;align-items:center;justify-content:center;gap:7px;border:1.5px solid rgba(14,21,86,0.14);background:#fff;border-radius:999px;padding:9px 16px;font-size:13px;font-weight:800;color:#0e1556;cursor:pointer;min-height:44px;box-shadow:0 2px 8px rgba(14,21,86,0.04);}
     .cg-sr-filters-backdrop{display:none;position:fixed;inset:0;z-index:70;background:rgba(11,15,31,0.45);border:none;padding:0;margin:0;cursor:pointer;}
     .cg-sr-main.cg-sr-filters-open .cg-sr-filters-backdrop{display:block!important;}
@@ -88,12 +115,6 @@
     .cg-sr-main{flex-direction:column!important;padding:16px 16px 60px!important;}
     .cg-sr-toolbar{width:100%;justify-content:space-between!important;}
     .cg-sr-dates-pop{left:auto;right:0;transform:none;width:min(320px,92vw);}
-    /* ---- 12.2 mobile pass ------------------------------------------
-       Tap targets reach 44px, every form control reaches 16px (no iOS
-       focus zoom), and no meta text stays under 12px. */
-    /* The nav wraps to two or three rows below 768px; left sticky it would
-       cover up to a third of the screen while scrolling. */
-    .cg-sr-nav{position:static!important;}
     .cg-sr-logo{min-height:44px;}
     .cg-sr-navq{font-size:16px!important;min-height:44px!important;}
     .cg-sr-navbtn{width:44px!important;height:44px!important;}
@@ -129,11 +150,7 @@
     .cg-sr-staynote{text-align:left!important;}
     .cg-sr-navjoin{padding:12px 20px!important;order:2;margin-left:auto;}
     .cg-sr-navrow{gap:10px!important;padding:10px 14px!important;}
-    .cg-sr-navform{order:3;}
-    /* Nav search pill (12.2): one row for the query + search button, a
-       second row for dates and guests. The old single row squeezed the
-       dates to 78px ("Jan 14 - Ja") and shrank its text to 11px. */
-    .cg-sr-navform{display:grid!important;grid-template-columns:1fr auto;align-items:center;gap:8px 10px!important;border-radius:20px!important;padding:8px 8px 10px 14px!important;flex:1 1 100%!important;width:100%!important;min-width:0!important;}
+    .cg-sr-navform{order:3;display:grid!important;grid-template-columns:1fr auto;align-items:center;gap:8px 10px!important;border-radius:20px!important;padding:8px 8px 10px 14px!important;flex:1 1 100%!important;width:100%!important;min-width:0!important;}
     .cg-sr-navdiv{display:none!important;}
     .cg-sr-qwrap{grid-column:1;grid-row:1;min-width:0!important;}
     .cg-sr-navq{width:auto!important;min-width:0!important;}
@@ -154,11 +171,31 @@
     .cg-sr-sort{flex:0 1 auto!important;min-width:0!important;}
   }
 </style>
-</helmet>
+</head>
+<body>
+<div id="cg-boot-shell">
+  <nav class="cg-sr-nav" style="position:sticky;top:0;z-index:50;background:rgba(255,255,255,0.94);border-bottom:1px solid rgba(14,21,86,0.08);">
+    <div class="cg-sr-navrow" style="max-width:1280px;margin:0 auto;padding:12px 24px;display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;">
+      <a class="cg-sr-logo" href="/" style="display:flex;align-items:center;"><img src="/assets/cg-logo.webp" alt="cheapgetaway.com" width="400" height="100" fetchpriority="high" decoding="async" style="height:34px;width:auto;display:block;"></a>
+      <div class="cg-sr-navform" style="height:46px;background:#fff;border:1.5px solid rgba(14,21,86,0.14);border-radius:999px;flex:0 1 460px;"></div>
+      <a href="/webinar-optin" class="cg-sr-navjoin" style="background:#FF6B8A;color:#fff;font-weight:800;font-size:14px;padding:9px 20px;border-radius:999px;">Join the club</a>
+    </div>
+  </nav>
+  <main class="cg-sr-main" style="max-width:1280px;margin:0 auto;padding:20px 24px 70px;display:flex;gap:24px;align-items:flex-start;">
+    <aside class="cg-sr-aside" style="flex:0 0 250px;background:#fff;border-radius:16px;height:420px;box-shadow:0 2px 8px rgba(14,21,86,0.04);"></aside>
+    <section style="flex:1;min-width:0;display:flex;flex-direction:column;gap:14px;">
+      <div style="font-size:18px;font-weight:900;color:#0e1556;min-height:28px;">Searching stays…</div>
+      <div style="height:200px;border-radius:18px;background:#e8ecf5;animation:cg-shimmer 1.3s ease-in-out infinite;"></div>
+      <div style="height:200px;border-radius:18px;background:#e8ecf5;animation:cg-shimmer 1.3s ease-in-out infinite;"></div>
+      <div style="height:200px;border-radius:18px;background:#e8ecf5;animation:cg-shimmer 1.3s ease-in-out infinite;"></div>
+    </section>
+  </main>
+</div>
+<x-dc>
 
 <nav class="cg-sr-nav" style="position:sticky;top:0;z-index:50;background:rgba(255,255,255,0.94);backdrop-filter:blur(12px);border-bottom:1px solid rgba(14,21,86,0.08);">
   <div class="cg-sr-navrow" style="max-width:1280px;margin:0 auto;padding:12px 24px;display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;">
-    <a class="cg-sr-logo" href="/" style="display:flex;align-items:center;"><img src="assets/cg-logo.png" alt="cheapgetaway.com" width="2000" height="500" style="height:34px; width:auto;display:block;"></a>
+    <a class="cg-sr-logo" href="/" style="display:flex;align-items:center;"><img src="/assets/cg-logo.webp" alt="cheapgetaway.com" width="400" height="100" fetchpriority="high" decoding="async" style="height:34px; width:auto;display:block;"></a>
     <form onSubmit="{{ navSearch }}" data-cg-search-bar="" class="cg-sr-navform {{ destExpandedClass }}" style="display:flex;align-items:center;gap:2px;background:#fff;border:1.5px solid rgba(14,21,86,0.14);border-radius:999px;padding:6px 6px 6px 16px;font-size:13.5px;font-weight:800;color:#0e1556;box-shadow:0 2px 8px rgba(14,21,86,0.04);flex:0 1 560px;min-width:0;">
       <div data-cg-pop="" class="cg-sr-qwrap" onClick="{{ focusNavDest }}">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#52586b" stroke-width="2.2" stroke-linecap="round" style="flex-shrink:0;"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.5" y2="16.5"></line></svg>
@@ -352,9 +389,9 @@
 
     <sc-if value="{{ loading }}" hint-placeholder-val="{{ true }}">
       <div style="display:flex;flex-direction:column;gap:14px;">
-        <div style="height:200px;border-radius:18px;background:linear-gradient(90deg,#eef0f6 25%,#fff 50%,#eef0f6 75%);background-size:800px 100%;animation:cg-shimmer 1.4s linear infinite;"></div>
-        <div style="height:200px;border-radius:18px;background:linear-gradient(90deg,#eef0f6 25%,#fff 50%,#eef0f6 75%);background-size:800px 100%;animation:cg-shimmer 1.4s linear infinite;"></div>
-        <div style="height:200px;border-radius:18px;background:linear-gradient(90deg,#eef0f6 25%,#fff 50%,#eef0f6 75%);background-size:800px 100%;animation:cg-shimmer 1.4s linear infinite;"></div>
+        <div style="height:200px;border-radius:18px;background:#e8ecf5;animation:cg-shimmer 1.3s ease-in-out infinite;"></div>
+        <div style="height:200px;border-radius:18px;background:#e8ecf5;animation:cg-shimmer 1.3s ease-in-out infinite;"></div>
+        <div style="height:200px;border-radius:18px;background:#e8ecf5;animation:cg-shimmer 1.3s ease-in-out infinite;"></div>
       </div>
     </sc-if>
 
@@ -434,7 +471,7 @@
 </main>
 
 <footer style="border-top:1.5px solid rgba(14,21,86,0.08);background:#fff;padding:22px 24px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;">
-  <img src="assets/cg-logo.png" alt="cheapgetaway.com" width="2000" height="500" style="height:26px; width:auto;">
+  <img src="/assets/cg-logo.webp" alt="cheapgetaway.com" width="400" height="100" loading="lazy" decoding="async" style="height:26px; width:auto;">
   <div style="display:flex;gap:22px;font-size:12.5px;font-weight:700;color:#52586b;flex-wrap:wrap;">
     <a class="cg-sr-footlink" href="/" style="color:#52586b;" style-hover="color:#38b6ff;">Home</a>
     <a class="cg-sr-footlink" href="/webinar-optin" style="color:#52586b;" style-hover="color:#38b6ff;">Join the club</a>
@@ -574,6 +611,57 @@ class Component extends DCLogic {
     return res.json();
   }
 
+  loadCachedRef(key) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return null;
+      const obj = JSON.parse(raw);
+      if (obj && obj.map && (Date.now() - Number(obj.ts || 0)) < 86400000) return obj.map;
+    } catch (e) {}
+    return null;
+  }
+  saveCachedRef(key, map) {
+    try { localStorage.setItem(key, JSON.stringify({ ts: Date.now(), map })); } catch (e) {}
+  }
+  ensureFilterRefs() {
+    if (this._refsReady) return Promise.resolve();
+    if (this._refsPromise) return this._refsPromise;
+    const tasks = [];
+    if (!Object.keys(this.facMap).length) {
+      const cached = this.loadCachedRef('cg_ref_fac:v1');
+      if (cached) { this.facMap = cached; }
+      else {
+        tasks.push(this.api('/data/facilities').then(r => {
+          (r.data || []).forEach(f => { this.facMap[String(f.facility || f.name || '').toLowerCase()] = f.facility_id || f.facilityId || f.id; });
+          if (Object.keys(this.facMap).length) this.saveCachedRef('cg_ref_fac:v1', this.facMap);
+        }).catch(() => {}));
+      }
+    }
+    if (!Object.keys(this.typeMap).length) {
+      const cachedT = this.loadCachedRef('cg_ref_types:v1');
+      if (cachedT) { this.typeMap = cachedT; }
+      else {
+        tasks.push(this.api('/data/hotelTypes').then(r => {
+          (r.data || []).forEach(t => { this.typeMap[String(t.type || t.name || '').toLowerCase()] = t.hotel_type_id || t.hotelTypeId || t.id; });
+          if (Object.keys(this.typeMap).length) this.saveCachedRef('cg_ref_types:v1', this.typeMap);
+        }).catch(() => {}));
+      }
+    }
+    if (!tasks.length) {
+      this._refsReady = Object.keys(this.facMap).length > 0 && Object.keys(this.typeMap).length > 0;
+      return Promise.resolve();
+    }
+    this._refsPromise = Promise.all(tasks).then(() => {
+      this._refsPromise = null;
+      if (Object.keys(this.facMap).length > 0 && Object.keys(this.typeMap).length > 0) {
+        this._refsReady = true;
+      }
+    }, () => {
+      this._refsPromise = null;
+    });
+    return this._refsPromise;
+  }
+
   async componentDidMount() {
     this._navHandler = (e) => {
       const a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
@@ -623,12 +711,11 @@ class Component extends DCLogic {
       document.addEventListener('click', this._popHandler);
       document.addEventListener('focusin', this._focusHandler);
     }
-    this.api('/data/facilities').then(r => {
-      (r.data || []).forEach(f => { this.facMap[String(f.facility || f.name || '').toLowerCase()] = f.facility_id || f.facilityId || f.id; });
-    }).catch(() => {});
-    this.api('/data/hotelTypes').then(r => {
-      (r.data || []).forEach(t => { this.typeMap[String(t.type || t.name || '').toLowerCase()] = t.hotel_type_id || t.hotelTypeId || t.id; });
-    }).catch(() => {});
+    const cachedFac = this.loadCachedRef('cg_ref_fac:v1');
+    if (cachedFac) this.facMap = cachedFac;
+    const cachedType = this.loadCachedRef('cg_ref_types:v1');
+    if (cachedType) this.typeMap = cachedType;
+    if (cachedFac && cachedType) this._refsReady = true;
     this.refetch();
   }
 
@@ -721,85 +808,34 @@ class Component extends DCLogic {
     try { json = text ? JSON.parse(text) : null; } catch (e) { json = null; }
     return { ok: res.ok, status: res.status, json };
   }
+  async fetchIntent(P, boot) {
+    if (boot && boot.intent) {
+      const bi = boot.intent;
+      boot.intent = null;
+      const val = await bi;
+      if (val && typeof val === 'object') return val;
+    }
+    try {
+      const ir = await fetch('/api/search-intent?q=' + encodeURIComponent(P.q), {
+        headers: { 'accept': 'application/json' }
+      });
+      if (ir.ok) return await ir.json();
+    } catch (eIntent) { /* keep place fallback */ }
+    return { intent: 'place' };
+  }
   async refetch() {
     const P = this._P || this.params(); const S = this.state;
     this.setState({ loading: true });
     try {
+      const needsRefMaps = Boolean(
+        S.fParking || S.fPool || S.fFitness || S.fAmenAc || S.fAmenKitchen || S.fAmenBalcony ||
+        S.fAmenWasher || S.fFacWifi || S.fFacSpa || S.fFacRestaurant || S.fFacBar ||
+        S.fFacPets || S.fFacShuttle || S.fTypeHotel || S.fTypeApartment
+      );
+      if (needsRefMaps) await this.ensureFilterRefs();
+
       const baseBody = { checkin: P.checkin, checkout: P.checkout, occupancies: [{ adults: P.adults }],
         currency: 'USD', guestNationality: 'US', includeHotelData: true, limit: 25, timeout: 8 };
-      const body = { ...baseBody };
-      let intentMeta = { intent: 'place', hotelName: '', cityHint: '', countryHint: '' };
-      if (P.hotelId) {
-        intentMeta = { intent: 'hotel_name', hotelName: P.hn || P.q, cityHint: P.city || '', countryHint: P.cc || '' };
-        body.hotelIds = [P.hotelId];
-        body.timeout = 10;
-      } else if (P.aiQ) {
-        body.aiSearch = P.aiQ;
-        intentMeta = { intent: 'ai_vibe', hotelName: '', cityHint: '', countryHint: '' };
-      } else {
-        // Classify even when placeId is set so Places hotel picks still pin to #1.
-        let intent = { intent: 'place' };
-        try {
-          const ir = await fetch('/api/search-intent', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json', 'accept': 'application/json' },
-            body: JSON.stringify({ q: P.q, checkin: P.checkin, checkout: P.checkout, adults: P.adults })
-          });
-          if (ir.ok) intent = await ir.json();
-        } catch (eIntent) { /* keep place fallback */ }
-        intentMeta = {
-          intent: (intent && intent.intent) || 'place',
-          hotelName: (intent && intent.hotelName) || '',
-          cityHint: (intent && intent.cityHint) || '',
-          countryHint: (intent && intent.countryHint) || ''
-        };
-        // Places hotel picks: if Jev missed but the label has a hotel suffix, still pin by name.
-        if (intentMeta.intent !== 'hotel_name' && intentMeta.intent !== 'ai_vibe'
-            && /\b(hotel|hotels|inn|resort|resorts|suites?|motel|lodge|hostel|apartment|apartments|bnb|b&b)\b/i.test(P.q)) {
-          const parts = this.splitHotelAndCity(P.q);
-          intentMeta = {
-            intent: 'hotel_name',
-            hotelName: parts.hotelName || P.q,
-            cityHint: parts.cityHint || '',
-            countryHint: this.countryFromCity(parts.cityHint) || this.countryFromQuery(P.q)
-          };
-        }
-        if (!intentMeta.countryHint) {
-          intentMeta.countryHint = this.countryFromCity(intentMeta.cityHint) || this.countryFromQuery(P.q);
-        }
-        // placeId path with a hotel-like q: keep live placeId rates, but force pin metadata
-        // so L'oscar (etc.) floats to #1 even when LiteAPI ranks neighbors first.
-        if (P.placeId && intentMeta.intent === 'hotel_name' && !intentMeta.hotelName) {
-          const parts = this.splitHotelAndCity(P.q);
-          intentMeta.hotelName = parts.hotelName || P.q;
-          if (parts.cityHint && !intentMeta.cityHint) intentMeta.cityHint = parts.cityHint;
-        }
-
-        if (P.placeId) {
-          // Live neighborhood rates via placeId; hotel_name intent still pins by name.
-          body.placeId = P.placeId;
-        } else if (intentMeta.intent === 'hotel_name') {
-          const hotelName = (intentMeta.hotelName || P.q || '').trim() || P.q;
-          const cityName = intentMeta.cityHint || '';
-          const countryCode = intentMeta.countryHint || this.countryFromCity(cityName) || this.countryFromQuery(P.q);
-          const resolved = await this.resolveHotelIds(hotelName, cityName, countryCode);
-          if (resolved.length) {
-            body.hotelIds = resolved;
-          } else if (countryCode || cityName) {
-            // LiteAPI requires geo with hotelName — use countryCode / cityName (not city/country).
-            body.hotelName = hotelName;
-            if (countryCode) body.countryCode = countryCode;
-            if (cityName) body.cityName = cityName;
-          } else {
-            // No geo available — aiSearch still returns live rates; pin sorts the match up.
-            body.aiSearch = P.q;
-          }
-        } else if (intentMeta.intent === 'ai_vibe') {
-          body.aiSearch = P.q;
-        } else {
-          body.aiSearch = 'hotels in ' + P.q;
-        }
-      }
       let fac = [];
       if (S.fParking) fac = fac.concat(this.facIds(['parking']));
       if (S.fPool) fac = fac.concat(this.facIds(['swimming pool', 'pool']));
@@ -814,15 +850,22 @@ class Component extends DCLogic {
       if (S.fFacBar) fac = fac.concat(this.facIds(['bar']));
       if (S.fFacPets) fac = fac.concat(this.facIds(['pets allowed', 'pet friendly']));
       if (S.fFacShuttle) fac = fac.concat(this.facIds(['airport shuttle', 'shuttle']));
-      if (fac.length) body.facilities = [...new Set(fac)].slice(0, 30);
       const types = [];
       if (S.fTypeHotel && this.typeMap['hotel']) types.push(this.typeMap['hotel']);
       if (S.fTypeApartment) ['apartment', 'aparthotel', 'apart-hotel'].forEach(k => { if (this.typeMap[k]) types.push(this.typeMap[k]); });
-      if (types.length) body.hotelTypeIds = [...new Set(types)];
-      if (S.fMeal !== 'any') body.boardType = S.fMeal;
-      else if (S.fBreakfast) body.boardType = 'BI';
-
       const hasServerFilters = Boolean(fac.length || types.length || S.fMeal !== 'any' || S.fBreakfast);
+
+      const applyFilters = (b) => {
+        if (fac.length) b.facilities = [...new Set(fac)].slice(0, 30);
+        if (types.length) b.hotelTypeIds = [...new Set(types)];
+        if (S.fMeal !== 'any') b.boardType = S.fMeal;
+        else if (S.fBreakfast) b.boardType = 'BI';
+        return b;
+      };
+
+      const boot = (!hasServerFilters && typeof window !== 'undefined' && window.__cgBoot && window.__cgBoot.key === window.location.search)
+        ? window.__cgBoot : null;
+
       let pinnedSnapRow = null;
       if (P.hotelId && !hasServerFilters && typeof cgLoadRateSnapshot === 'function') {
         const snap = cgLoadRateSnapshot(P.hotelId, P.checkin, P.checkout, P.adults, 'USD');
@@ -839,41 +882,46 @@ class Component extends DCLogic {
         }
       }
 
+      const body = applyFilters({ ...baseBody });
+      let intentMeta = { intent: 'place', hotelName: '', cityHint: '', countryHint: '' };
       let firstRows = [];
-      if (pinnedSnapRow) {
-        firstRows = [pinnedSnapRow];
-      } else {
-        let rateResp = await this.postRates(body);
-        // Typed hotel_name with bad/missing geo used to 400 → silent demo. Retry once
-        // with corrected countryCode/cityName, then aiSearch, so users still see live prices.
-        if (!rateResp.ok && intentMeta.intent === 'hotel_name' && !P.placeId && !P.aiQ) {
-          const hotelName = (intentMeta.hotelName || P.q || '').trim() || P.q;
-          const cityName = intentMeta.cityHint || '';
-          const countryCode = intentMeta.countryHint || this.countryFromCity(cityName) || this.countryFromQuery(P.q);
-          if (countryCode || cityName) {
-            const retry = { ...baseBody, hotelName };
-            if (countryCode) retry.countryCode = countryCode;
-            if (cityName) retry.cityName = cityName;
-            rateResp = await this.postRates(retry);
-          }
-          if (!rateResp.ok) {
-            rateResp = await this.postRates({ ...baseBody, aiSearch: P.q });
-          }
-        }
-        if (!rateResp.ok || !rateResp.json) throw new Error('API ' + (rateResp.status || 0));
-        const r = rateResp.json;
-        const hotels = r.hotels || [];
-        firstRows = (r.data || []).map(x => ({ ...x, hotelData: x.hotelData || hotels.find(h => h.id === x.hotelId) || {} }));
-      }
+      let rows = [];
+      let directHotelIdsOnly = false;
 
-      let rows = firstRows;
       if (P.hotelId) {
-        // Pinned import: make sure the hotel exists as a row with full hotelData
-        // even without live rates, then add same-city neighbours below it.
+        intentMeta = { intent: 'hotel_name', hotelName: P.hn || P.q, cityHint: P.city || '', countryHint: P.cc || '' };
+        body.hotelIds = [P.hotelId];
+        body.timeout = 10;
+
+        let pinnedPromise;
+        if (pinnedSnapRow) {
+          pinnedPromise = Promise.resolve({ ok: true, status: 200, json: { data: [pinnedSnapRow] } });
+        } else if (boot && boot.rates) {
+          const br = boot.rates; boot.rates = null;
+          pinnedPromise = br.then(r => (r && r.ok) ? r : this.postRates(body));
+        } else {
+          pinnedPromise = this.postRates(body);
+        }
+        const nbPromise = (P.city && P.cc)
+          ? this.postRates({ ...baseBody, cityName: P.city, countryCode: P.cc, limit: 20 }).catch(() => null)
+          : Promise.resolve(null);
+        const hotelMetaPromise = (pinnedSnapRow && pinnedSnapRow.hotelData && pinnedSnapRow.hotelData.name)
+          ? Promise.resolve(null)
+          : this.api('/data/hotel?hotelId=' + encodeURIComponent(P.hotelId)).catch(() => null);
+
+        const [rateResp, nb, dh] = await Promise.all([pinnedPromise, nbPromise, hotelMetaPromise]);
+        if (pinnedSnapRow) {
+          firstRows = [pinnedSnapRow];
+        } else {
+          if (!rateResp || !rateResp.ok || !rateResp.json) throw new Error('API ' + ((rateResp && rateResp.status) || 0));
+          const r = rateResp.json;
+          const hotels = r.hotels || [];
+          firstRows = (r.data || []).map(x => ({ ...x, hotelData: x.hotelData || hotels.find(h => h.id === x.hotelId) || {} }));
+        }
+        rows = firstRows;
         const existingPinned = rows.find(x => x.hotelId === P.hotelId);
         if (!existingPinned || !(existingPinned.hotelData && existingPinned.hotelData.name)) {
-          let hd = {};
-          try { const dh = await this.api('/data/hotel?hotelId=' + encodeURIComponent(P.hotelId)); hd = (dh && dh.data) || {}; } catch (eH) { hd = {}; }
+          const hd = (dh && dh.data) || {};
           const hydratedHd = {
             ...(existingPinned && existingPinned.hotelData ? existingPinned.hotelData : {}),
             ...hd,
@@ -881,58 +929,148 @@ class Component extends DCLogic {
             city_name: hd.city || (existingPinned && existingPinned.hotelData && existingPinned.hotelData.city_name) || P.city,
             main_photo: hd.main_photo || (existingPinned && existingPinned.hotelData && existingPinned.hotelData.main_photo) || (hd.hotelImages && hd.hotelImages[0] && hd.hotelImages[0].url) || ''
           };
-          if (existingPinned) {
-            existingPinned.hotelData = hydratedHd;
+          if (existingPinned) existingPinned.hotelData = hydratedHd;
+          else rows = [{ hotelId: P.hotelId, hotelData: hydratedHd, roomTypes: [] }];
+        }
+        if (nb && nb.ok && nb.json) {
+          const nh = nb.json.hotels || [];
+          (nb.json.data || []).forEach(x => { if (x.hotelId !== P.hotelId) rows.push({ ...x, hotelData: x.hotelData || nh.find(h => h.id === x.hotelId) || {} }); });
+        } else {
+          directHotelIdsOnly = true;
+        }
+      } else if (P.aiQ) {
+        body.aiSearch = P.aiQ;
+        intentMeta = { intent: 'ai_vibe', hotelName: '', cityHint: '', countryHint: '' };
+        let rateResp = null;
+        if (boot && boot.rates) { const br = boot.rates; boot.rates = null; rateResp = await br; }
+        if (!rateResp || !rateResp.ok) rateResp = await this.postRates(body);
+        if (!rateResp.ok || !rateResp.json) throw new Error('API ' + (rateResp.status || 0));
+        const r = rateResp.json;
+        const hotels = r.hotels || [];
+        rows = firstRows = (r.data || []).map(x => ({ ...x, hotelData: x.hotelData || hotels.find(h => h.id === x.hotelId) || {} }));
+      } else {
+        // When placeId is present, run placeId rates IN PARALLEL with /api/search-intent!
+        let placeRatesPromise = null;
+        if (P.placeId) {
+          body.placeId = P.placeId;
+          if (boot && boot.rates) {
+            const br = boot.rates; boot.rates = null;
+            placeRatesPromise = br.then(r => (r && r.ok) ? r : this.postRates(body));
           } else {
-            rows = [{ hotelId: P.hotelId, hotelData: hydratedHd, roomTypes: [] }];
+            placeRatesPromise = this.postRates(body);
           }
         }
-        if (P.city && P.cc) {
-          try {
-            const nb = await this.postRates({ ...baseBody, cityName: P.city, countryCode: P.cc, limit: 20 });
-            if (nb.ok && nb.json) {
-              const nh = nb.json.hotels || [];
-              (nb.json.data || []).forEach(x => { if (x.hotelId !== P.hotelId) rows.push({ ...x, hotelData: x.hotelData || nh.find(h => h.id === x.hotelId) || {} }); });
+        const intent = await this.fetchIntent(P, boot);
+        intentMeta = {
+          intent: (intent && intent.intent) || 'place',
+          hotelName: (intent && intent.hotelName) || '',
+          cityHint: (intent && intent.cityHint) || '',
+          countryHint: (intent && intent.countryHint) || ''
+        };
+        if (intentMeta.intent !== 'hotel_name' && intentMeta.intent !== 'ai_vibe'
+            && /\b(hotel|hotels|inn|resort|resorts|suites?|motel|lodge|hostel|apartment|apartments|bnb|b&b)\b/i.test(P.q)) {
+          const parts = this.splitHotelAndCity(P.q);
+          intentMeta = {
+            intent: 'hotel_name',
+            hotelName: parts.hotelName || P.q,
+            cityHint: parts.cityHint || '',
+            countryHint: this.countryFromCity(parts.cityHint) || this.countryFromQuery(P.q)
+          };
+        }
+        if (!intentMeta.countryHint) {
+          intentMeta.countryHint = this.countryFromCity(intentMeta.cityHint) || this.countryFromQuery(P.q);
+        }
+        if (P.placeId && intentMeta.intent === 'hotel_name' && !intentMeta.hotelName) {
+          const parts = this.splitHotelAndCity(P.q);
+          intentMeta.hotelName = parts.hotelName || P.q;
+          if (parts.cityHint && !intentMeta.cityHint) intentMeta.cityHint = parts.cityHint;
+        }
+
+        let rateResp;
+        if (P.placeId) {
+          rateResp = await placeRatesPromise;
+        } else if (intentMeta.intent === 'hotel_name') {
+          const hotelName = (intentMeta.hotelName || P.q || '').trim() || P.q;
+          const cityName = intentMeta.cityHint || '';
+          const countryCode = intentMeta.countryHint || this.countryFromCity(cityName) || this.countryFromQuery(P.q);
+          const resolved = await this.resolveHotelIds(hotelName, cityName, countryCode);
+          if (resolved.length) {
+            body.hotelIds = resolved;
+            directHotelIdsOnly = true;
+          } else if (countryCode || cityName) {
+            body.hotelName = hotelName;
+            if (countryCode) body.countryCode = countryCode;
+            if (cityName) body.cityName = cityName;
+          } else {
+            body.aiSearch = P.q;
+          }
+          rateResp = await this.postRates(body);
+          if (!rateResp.ok && !P.placeId && !P.aiQ) {
+            directHotelIdsOnly = false;
+            if (countryCode || cityName) {
+              const retry = applyFilters({ ...baseBody, hotelName });
+              if (countryCode) retry.countryCode = countryCode;
+              if (cityName) retry.cityName = cityName;
+              rateResp = await this.postRates(retry);
             }
-          } catch (eNb) { /* pinned row alone is fine */ }
+            if (!rateResp.ok) {
+              rateResp = await this.postRates(applyFilters({ ...baseBody, aiSearch: P.q }));
+            }
+          }
+        } else if (intentMeta.intent === 'ai_vibe') {
+          body.aiSearch = P.q;
+          rateResp = await this.postRates(body);
+        } else {
+          body.aiSearch = 'hotels in ' + P.q;
+          rateResp = await this.postRates(body);
+        }
+
+        if (!rateResp || !rateResp.ok || !rateResp.json) throw new Error('API ' + ((rateResp && rateResp.status) || 0));
+        const r = rateResp.json;
+        const hotels = r.hotels || [];
+        rows = firstRows = (r.data || []).map(x => ({ ...x, hotelData: x.hotelData || hotels.find(h => h.id === x.hotelId) || {} }));
+
+        if (P.placeId && intentMeta.intent === 'hotel_name') {
+          const hotelName = (intentMeta.hotelName || P.q || '').trim() || P.q;
+          const cityName = intentMeta.cityHint || '';
+          const countryCode = intentMeta.countryHint || this.countryFromCity(cityName) || this.countryFromQuery(P.q);
+          const resolved = await this.resolveHotelIds(hotelName, cityName, countryCode);
+          const have = new Set(firstRows.map(x => x.hotelId));
+          const missing = resolved.filter(id => !have.has(id));
+          if (missing.length) {
+            try {
+              const extra = await this.postRates({
+                hotelIds: missing, checkin: P.checkin, checkout: P.checkout,
+                occupancies: [{ adults: P.adults }], currency: 'USD', guestNationality: 'US',
+                includeHotelData: true, timeout: 8
+              });
+              if (extra.ok && extra.json) {
+                const eh = extra.json.hotels || [];
+                const extraRows = (extra.json.data || []).map(x => ({
+                  ...x, hotelData: x.hotelData || eh.find(h => h.id === x.hotelId) || {}
+                }));
+                rows = extraRows.concat(firstRows);
+              }
+            } catch (eMerge) { /* keep neighborhood rows */ }
+          }
         }
       }
-      // Places placeId sets are neighborhood-ranked. If the named hotel is missing,
-      // pull it by hotelIds and prepend so pin has something to float to #1.
-      if (P.placeId && intentMeta.intent === 'hotel_name') {
-        const hotelName = (intentMeta.hotelName || P.q || '').trim() || P.q;
-        const cityName = intentMeta.cityHint || '';
-        const countryCode = intentMeta.countryHint || this.countryFromCity(cityName) || this.countryFromQuery(P.q);
-        const resolved = await this.resolveHotelIds(hotelName, cityName, countryCode);
-        const have = new Set(firstRows.map(x => x.hotelId));
-        const missing = resolved.filter(id => !have.has(id));
-        if (missing.length) {
-          try {
-            const extra = await this.postRates({
-              hotelIds: missing, checkin: P.checkin, checkout: P.checkout,
-              occupancies: [{ adults: P.adults }], currency: 'USD', guestNationality: 'US',
-              includeHotelData: true, timeout: 8
-            });
-            if (extra.ok && extra.json) {
-              const eh = extra.json.hotels || [];
-              const extraRows = (extra.json.data || []).map(x => ({
-                ...x, hotelData: x.hotelData || eh.find(h => h.id === x.hotelId) || {}
-              }));
-              rows = extraRows.concat(firstRows);
-            }
-          } catch (eMerge) { /* keep neighborhood rows */ }
-        }
-      }
-      // LiteAPI caches /hotels/rates per request body, and aiSearch/placeId
-      // based responses can carry stale/partial rate sets. Re-price via a
-      // second hotelIds-based call (same shape the homepage/detail page use)
-      // so prices agree across pages; keep the first call's hotelData
-      // (name/photo/rating/geo) either way.
+
+      // Re-price via hotelIds-based call for aiSearch/placeId/neighbor results;
+      // render initial rows progressively first so users don't wait on a skeleton.
       const pricedSource = rows;
-      const hotelIds = pricedSource
+      const hotelIds = directHotelIdsOnly ? [] : pricedSource
         .map(x => x.hotelId)
         .filter(id => Boolean(id) && !(pinnedSnapRow && String(id) === String(P.hotelId)));
       if (hotelIds.length) {
+        if (pricedSource.length) {
+          this.setState({
+            loading: false, demo: false, results: pricedSource,
+            searchIntent: intentMeta.intent || 'place',
+            hotelNameQuery: intentMeta.hotelName || '',
+            cityHint: intentMeta.cityHint || ''
+          });
+        }
         try {
           const r2 = await this.api('/hotels/rates', { method: 'POST', body: JSON.stringify({
             hotelIds, checkin: P.checkin, checkout: P.checkout, occupancies: [{ adults: P.adults }],
@@ -945,14 +1083,9 @@ class Component extends DCLogic {
               return { ...x, roomTypes: pinnedSnapRow.roomTypes || x.roomTypes || [] };
             }
             const priced = rateMap[x.hotelId];
-            // Hotel absent/rate-less in the second response: drop its rates
-            // rather than keep the (possibly stale) first-response rate, so
-            // it falls into the existing no-price rendering below.
             return { ...x, roomTypes: priced ? (priced.roomTypes || []) : (x.hotelId === P.hotelId ? (x.roomTypes || []) : []) };
           });
         } catch (e2) {
-          // Second call failed entirely: fall back to the prior rows
-          // rather than showing nothing.
           rows = pricedSource;
         }
       }
@@ -980,6 +1113,8 @@ class Component extends DCLogic {
     if (this._navHandler) document.removeEventListener('click', this._navHandler, true);
     if (this._popHandler) document.removeEventListener('click', this._popHandler);
     if (this._focusHandler) document.removeEventListener('focusin', this._focusHandler);
+    clearTimeout(this._nameTimer);
+    if (this._priceRaf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(this._priceRaf);
     document.body.style.overflow = '';
   }
 
@@ -1166,39 +1301,50 @@ class Component extends DCLogic {
 
   renderVals() {
     const S = this.state, P = this._P || this.params(), nights = this.nights(P);
-    const rows = S.results.map(x => {
-      const hd = x.hotelData || {};
-      const best = (typeof cgBestRateDetailed === 'function') ? cgBestRateDetailed(x) : cgBestRate(x);
-      const total = best ? best.total : 0;
-      const sspAmt = (best && best.ssp) || 0;
-      // Find the specific rate plan matching the chosen cheapest total, so
-      // refundability, board, and tax breakdown all reflect the exact same rate.
-      let rate = (best && best.rate) || null;
-      if (!rate) {
-        const roomTypes = x.roomTypes || [];
-        roomTypes.forEach(rt => (rt.rates || []).forEach(r => {
-          const t = r.retailRate && r.retailRate.total && r.retailRate.total[0];
-          if (t && best && Number(t.amount) === best.total) rate = r;
-        }));
-      }
-      const bd = (rate && typeof cgRateBreakdown === 'function') ? cgRateBreakdown(rate, nights) : null;
-      const refundable = rate && (!rate.cancellationPolicies || rate.cancellationPolicies.refundableTag !== 'NRFN');
-      const board = String((rate && rate.boardName) || '').toLowerCase();
-      const displayPerNight = bd ? bd.displayPerNight : cgPerNight(total, nights);
-      return { hd, total, sspAmt, bd, currency: (best && best.currency) || 'USD', refundable, perNight: displayPerNight, board,
-        lat: Number(hd.latitude || hd.lat) || null, lng: Number(hd.longitude || hd.lng || hd.lon) || null,
-        brand: hd.chain || hd.chain_name || '', hood: hd.district || hd.zone || hd.neighborhood || '',
-        rating: Number(hd.rating) || 0, stars: Math.max(1, Math.min(5, Math.round(Number(hd.stars) || 4))),
-        name: hd.name || 'Hotel', hotelId: x.hotelId };
-    }).filter(r => r.total > 0 || (P.hotelId && r.hotelId === P.hotelId));
-    const geo = rows.filter(r => r.lat && r.lng);
-    const ctr = geo.length ? { lat: geo.reduce((a, r) => a + r.lat, 0) / geo.length, lng: geo.reduce((a, r) => a + r.lng, 0) / geo.length } : null;
-    rows.forEach(r => { r.dist = ctr && r.lat && r.lng ? this.miles(ctr.lat, ctr.lng, r.lat, r.lng) : null; });
+    if (this._memoRes !== S.results || this._memoNights !== nights || this._memoPin !== P.hotelId) {
+      const parsed = S.results.map(x => {
+        const hd = x.hotelData || {};
+        const best = (typeof cgBestRateDetailed === 'function') ? cgBestRateDetailed(x) : cgBestRate(x);
+        const total = best ? best.total : 0;
+        const sspAmt = (best && best.ssp) || 0;
+        let rate = (best && best.rate) || null;
+        if (!rate) {
+          const roomTypes = x.roomTypes || [];
+          roomTypes.forEach(rt => (rt.rates || []).forEach(r => {
+            const t = r.retailRate && r.retailRate.total && r.retailRate.total[0];
+            if (t && best && Number(t.amount) === best.total) rate = r;
+          }));
+        }
+        const bd = (rate && typeof cgRateBreakdown === 'function') ? cgRateBreakdown(rate, nights) : null;
+        const refundable = rate && (!rate.cancellationPolicies || rate.cancellationPolicies.refundableTag !== 'NRFN');
+        const board = String((rate && rate.boardName) || '').toLowerCase();
+        const displayPerNight = bd ? bd.displayPerNight : cgPerNight(total, nights);
+        return { hd, total, sspAmt, bd, currency: (best && best.currency) || 'USD', refundable, perNight: displayPerNight, board,
+          lat: Number(hd.latitude || hd.lat) || null, lng: Number(hd.longitude || hd.lng || hd.lon) || null,
+          brand: hd.chain || hd.chain_name || '', hood: hd.district || hd.zone || hd.neighborhood || '',
+          rating: Number(hd.rating) || 0, stars: Math.max(1, Math.min(5, Math.round(Number(hd.stars) || 4))),
+          name: hd.name || 'Hotel', nameLower: (hd.name || 'Hotel').toLowerCase(), hotelId: x.hotelId };
+      }).filter(r => r.total > 0 || (P.hotelId && r.hotelId === P.hotelId));
+      const geo = parsed.filter(r => r.lat && r.lng);
+      const ctr = geo.length ? { lat: geo.reduce((a, r) => a + r.lat, 0) / geo.length, lng: geo.reduce((a, r) => a + r.lng, 0) / geo.length } : null;
+      parsed.forEach(r => { r.dist = ctr && r.lat && r.lng ? this.miles(ctr.lat, ctr.lng, r.lat, r.lng) : null; });
+      this._memoRes = S.results;
+      this._memoNights = nights;
+      this._memoPin = P.hotelId;
+      this._memoRows = parsed;
+      this._memoBrands = this.opts(parsed, 'brand');
+      this._memoHoods = this.opts(parsed, 'hood');
+    }
+    const rows = this._memoRows;
+    const brandRaw = this._memoBrands;
+    const hoodRaw = this._memoHoods;
     const activeBrands = Object.keys(S.fBrands).filter(k => S.fBrands[k]);
     const activeHoods = Object.keys(S.fHoods).filter(k => S.fHoods[k]);
+    const qNameLower = S.fName ? S.fName.toLowerCase() : '';
+    const capNum = Number(S.fPriceCap);
     let f = rows.filter(r =>
-      (!S.fName || r.name.toLowerCase().includes(S.fName.toLowerCase())) &&
-      (Number(S.fPriceCap) >= 1000 || r.perNight <= Number(S.fPriceCap) || (P.hotelId && r.hotelId === P.hotelId)) &&
+      (!qNameLower || r.nameLower.includes(qNameLower)) &&
+      (capNum >= 1000 || r.perNight <= capNum || (P.hotelId && r.hotelId === P.hotelId)) &&
       (!S.fRefundable || r.refundable) &&
       ((!S.fStar5 && !S.fStar4 && !S.fStar3) || (S.fStar5 && r.stars === 5) || (S.fStar4 && r.stars === 4) || (S.fStar3 && r.stars <= 3)) &&
       ((!S.fRating9 && !S.fRating8) || (S.fRating9 && r.rating >= 9) || (S.fRating8 && r.rating >= 8)) &&
@@ -1210,8 +1356,6 @@ class Component extends DCLogic {
     if (S.sort === 'priceAsc') f = f.slice().sort((a, b) => a.perNight - b.perNight);
     else if (S.sort === 'priceDesc') f = f.slice().sort((a, b) => b.perNight - a.perNight);
     else if (S.sort === 'rating') f = f.slice().sort((a, b) => b.rating - a.rating);
-    // Hotel-name searches: float the best name match to the top (Expedia-style),
-    // then keep the prior order for everyone else (stable sort).
     if (S.searchIntent === 'hotel_name' && (S.hotelNameQuery || P.q)) {
       const q = P.q;
       const hn = S.hotelNameQuery || P.q;
@@ -1224,19 +1368,26 @@ class Component extends DCLogic {
     const distFrom = (S.searchIntent === 'hotel_name' && S.cityHint)
       ? S.cityHint
       : ((P.q || '').split(',')[0] || 'center');
+    const isVercel = /(?:^|\.)cheapgetaway\.com$|\.vercel\.app$/i.test((typeof location !== 'undefined' && location.hostname) || '');
+    const stayNote = nights + (nights === 1 ? ' night' : ' nights') + ', 1 room';
     const cards = f.map((r, index) => {
-      const img = r.hd.main_photo || r.hd.thumbnail || (r.hd.images && r.hd.images[0] && r.hd.images[0].url) || 'assets/hotel-fallback-sm.webp';
+      const img = r.hd.main_photo || r.hd.thumbnail || (r.hd.images && r.hd.images[0] && r.hd.images[0].url) || '/assets/hotel-fallback-sm.webp';
       const isAbsImg = typeof cgImg === 'function' && typeof img === 'string' && /^https?:\/\//i.test(img);
-      const proxiedImg = (typeof cgImg === 'function') ? cgImg(img, 640) : img;
-      const imgProps = { src: proxiedImg, alt: r.name, loading: 'lazy', decoding: 'async', onError: (e) => { if (e.target.src !== img) { e.target.srcset = ''; e.target.src = img; } }, style: { width: '100%', height: '100%', objectFit: 'cover', display: 'block' } };
-      if (isAbsImg) { imgProps.srcSet = [384, 640].map(x => cgImg(img, x) + ' ' + x + 'w').join(', '); imgProps.sizes = '(max-width:480px) 100vw, 240px'; }
+      const useProxy = isAbsImg && isVercel;
+      const proxiedImg = useProxy ? cgImg(img, 640) : img;
+      const imgProps = {
+        src: proxiedImg, alt: r.name, loading: index < 2 ? 'eager' : 'lazy', decoding: 'async',
+        onError: (e) => { if (e.target.src !== img) { e.target.srcset = ''; e.target.src = img; } },
+        style: { width: '100%', height: '100%', objectFit: 'cover', display: 'block' }
+      };
+      if (index === 0) imgProps.fetchPriority = 'high';
+      if (useProxy) { imgProps.srcSet = [384, 640].map(x => cgImg(img, x) + ' ' + x + 'w').join(', '); imgProps.sizes = '(max-width:480px) 100vw, 240px'; }
       const bd = r.bd;
       const hasPrice = r.total > 0;
       const off = bd ? bd.offPct : (r.sspAmt > r.total * CG_STRIKE ? Math.round((1 - r.total / r.sspAmt) * 100) : 0);
       const strike = bd
         ? (bd.hasStrike ? cgMoney(bd.sspDisplayPerNight, bd.currency) : '')
         : (r.sspAmt > r.total * CG_STRIKE ? cgMoney(cgPerNight(r.sspAmt, nights), r.currency) : '');
-      const stayNote = nights + (nights === 1 ? ' night' : ' nights') + ', 1 room';
       return {
         showClub: index === 0 && !S.loading,
         name: r.name, stars: '★★★★★'.slice(0, r.stars),
@@ -1358,7 +1509,7 @@ class Component extends DCLogic {
         window.location.href = '/search-results?' + params.toString();
       },
       filtersOpenClass: S.filtersOpen ? 'cg-sr-filters-open' : '',
-      openFilters: () => { document.body.style.overflow = 'hidden'; this.setState({ filtersOpen: true, datesOpen: false, guestsOpen: false, destExpanded: false }); },
+      openFilters: () => { this.ensureFilterRefs(); document.body.style.overflow = 'hidden'; this.setState({ filtersOpen: true, datesOpen: false, guestsOpen: false, destExpanded: false }); },
       closeFilters: () => { document.body.style.overflow = ''; this.setState({ filtersOpen: false }); },
       navSearch: (e) => { e.preventDefault(); const el = document.getElementById('cg-nav-q');
         const q = (el && el.value.trim()) || queryVal;
@@ -1369,8 +1520,19 @@ class Component extends DCLogic {
         window.location.href = '/search-results?' + qs.toString(); },
       resultsTitle: S.loading ? 'Searching ' + P.q + '…' : (P.aiQ ? cards.length + ' properties · ✦ “' + P.aiQ + '”' : (S.searchIntent === 'hotel_name' ? cards.length + ' results for ' + P.q : cards.length + ' properties in ' + P.q)),
       setSort: (e) => this.setState({ sort: e.currentTarget.value }),
-      setNameFilter: this.set('fName'), setPriceCap: this.set('fPriceCap'),
-      priceCapLabel: Number(S.fPriceCap) >= 1000 ? '$1000+' : '$' + S.fPriceCap,
+      setNameFilter: (e) => {
+        const val = e.currentTarget.value;
+        clearTimeout(this._nameTimer);
+        this._nameTimer = setTimeout(() => this.setState({ fName: val }), 120);
+      },
+      setPriceCap: (e) => {
+        const val = e.currentTarget.value;
+        this._pendingCap = val;
+        if (this._priceRaf) return;
+        const run = () => { this._priceRaf = null; this.setState({ fPriceCap: this._pendingCap }); };
+        this._priceRaf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(run) : setTimeout(run, 16);
+      },
+      priceCapLabel: capNum >= 1000 ? '$1000+' : '$' + S.fPriceCap,
       toggleRefundable: this.set('fRefundable'),
       toggleParking: this.setAndFetch('fParking'), toggleBreakfast: this.setAndFetch('fBreakfast'),
       togglePool: this.setAndFetch('fPool'), toggleFitness: this.setAndFetch('fFitness'),
@@ -1384,10 +1546,10 @@ class Component extends DCLogic {
       toggleFacRestaurant: this.setAndFetch('fFacRestaurant'), toggleFacBar: this.setAndFetch('fFacBar'),
       toggleFacPets: this.setAndFetch('fFacPets'), toggleFacShuttle: this.setAndFetch('fFacShuttle'),
       cityName: (S.searchIntent === 'hotel_name' && S.cityHint) ? S.cityHint : (P.q || '').split(',')[0],
-      hasBrands: this.opts(rows, 'brand').length > 0,
-      brandOpts: this.opts(rows, 'brand').map(([name, count]) => ({ name, count, on: !!S.fBrands[name], toggle: this.toggleIn('fBrands', name) })),
-      hasHoods: this.opts(rows, 'hood').length > 0,
-      hoodOpts: this.opts(rows, 'hood').map(([name, count]) => ({ name, count, on: !!S.fHoods[name], toggle: this.toggleIn('fHoods', name) })),
+      hasBrands: brandRaw.length > 0,
+      brandOpts: brandRaw.map(([name, count]) => ({ name, count, on: !!S.fBrands[name], toggle: this.toggleIn('fBrands', name) })),
+      hasHoods: hoodRaw.length > 0,
+      hoodOpts: hoodRaw.map(([name, count]) => ({ name, count, on: !!S.fHoods[name], toggle: this.toggleIn('fHoods', name) })),
       toggleStar5: this.set('fStar5'), toggleStar4: this.set('fStar4'), toggleStar3: this.set('fStar3'),
       toggleRating9: this.set('fRating9'), toggleRating8: this.set('fRating8'),
       clearFilters: () => { this.setState({ fName: '', fPriceCap: 1000, fRefundable: false, fStar5: false, fStar4: false, fStar3: false, fRating9: false, fRating8: false,

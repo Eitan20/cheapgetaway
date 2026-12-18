@@ -3,30 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="preconnect" href="https://unpkg.com" crossorigin>
-<link rel="preload" as="script" crossorigin href="https://unpkg.com/react@18.3.1/umd/react.production.min.js">
-<link rel="preload" as="script" crossorigin href="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js">
-<script src="./support.js?v=116" defer></script>
+<title>My trips — cheapgetaway.com</title>
+<meta name="description" content="View and manage your upcoming and past hotel bookings, confirmation details, and stay dates from your cheapgetaway.com account.">
+<link rel="icon" href="/assets/favicon-32.png" sizes="32x32">
+<script src="/assets/vendor/react.production.min.js" defer></script>
+<script src="/assets/vendor/react-dom.production.min.js" defer></script>
+<script src="./support.js?v=117" defer></script>
 <script src="./cg-api.js?v=116" defer></script>
 <script src="./cg-rates.js?v=119" defer></script>
 <script src="./cg-analytics.js?v=1" defer></script>
-<style>x-dc{display:none}</style>
-<!-- Google Fonts live in the real document head, NOT in the x-dc helmet block:
-     the dc runtime de-dupes helmet link tags by href alone, so the rel=preload and
-     rel=stylesheet pair collide and the stylesheet is silently dropped.
-     See createHelmetManager in docs/src/support.src.js. -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap"></noscript>
-</head>
-<body>
-<x-dc>
-<helmet>
-<title>My trips — cheapgetaway.com</title>
-<meta name="description" content="View and manage your upcoming and past hotel bookings, confirmation details, and stay dates from your cheapgetaway.com account.">
 <style>
+  x-dc{display:none}
   @font-face{font-family:'Nunito Fallback';src:local('Arial');ascent-override:101.1%;descent-override:35.3%;line-gap-override:0%;size-adjust:98.4%;}
   html,body{margin:0;padding:0;background:#f6f7fb;font-family:'Nunito','Nunito Fallback',sans-serif;color:#0b0f1f;}
   a{color:#0e1556;text-decoration:none;}
@@ -34,6 +26,7 @@
   *{box-sizing:border-box;}
   button{font-family:'Nunito','Nunito Fallback',sans-serif;}
   @media (max-width:768px){
+    .cg-mt-topbar{background:#ffffff!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;}
     .cg-mt-navrow{padding:10px 14px!important;gap:10px!important;}
     .cg-mt-logo{min-height:44px;flex-shrink:0;}
     .cg-mt-logo img{height:32px!important;}
@@ -57,11 +50,12 @@
     .cg-mt-auth{padding:0 4px!important;}
   }
 </style>
-</helmet>
-
-<nav style="position:sticky;top:0;z-index:50;background:rgba(255,255,255,0.94);backdrop-filter:blur(12px);">
+</head>
+<body>
+<x-dc>
+<nav class="cg-mt-topbar" style="position:sticky;top:0;z-index:50;background:rgba(255,255,255,0.94);backdrop-filter:blur(12px);">
   <div class="cg-mt-navrow" style="max-width:1000px;margin:0 auto;padding:12px 24px;display:flex;align-items:center;justify-content:space-between;gap:20px;">
-    <a href="/" class="cg-mt-logo" style="display:flex;align-items:center;"><img src="assets/cg-logo.png" alt="cheapgetaway.com" width="2000" height="500" style="height:40px; width:auto;display:block;"></a>
+    <a href="/" class="cg-mt-logo" style="display:flex;align-items:center;"><img src="assets/cg-logo.webp" alt="cheapgetaway.com" width="400" height="100" fetchpriority="high" decoding="async" style="height:40px; width:auto;display:block;"></a>
     <div class="cg-mt-navactions" style="display:flex;align-items:center;gap:18px;">
       <button onClick="{{ authAction }}" class="cg-mt-auth" style="border:none;background:transparent;cursor:pointer;font-weight:700;font-size:14px;color:#0e1556;" style-hover="color:#38b6ff;">{{ authLabel }}</button>
       <a href="/" class="cg-mt-find" style="background:#38b6ff;color:#0e1556;font-weight:800;font-size:14px;padding:9px 20px;border-radius:999px;" style-hover="background:#2da1e6;color:#fff;">Find a stay</a>

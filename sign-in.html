@@ -3,29 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="preconnect" href="https://unpkg.com" crossorigin>
-<link rel="preload" as="script" crossorigin href="https://unpkg.com/react@18.3.1/umd/react.production.min.js">
-<link rel="preload" as="script" crossorigin href="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js">
-<script src="./support.js?v=116" defer></script>
+<title>Sign in — cheapgetaway.com</title>
+<meta name="description" content="Sign in to your cheapgetaway.com account to book member-priced hotels, manage trips, and access your saved travel preferences.">
+<link rel="icon" href="/assets/favicon-32.png" sizes="32x32">
+<link rel="preconnect" href="https://accounts.google.com" crossorigin>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="/assets/vendor/react.production.min.js" defer></script>
+<script src="/assets/vendor/react-dom.production.min.js" defer></script>
+<script src="./support.js?v=117" defer></script>
 <script src="./cg-analytics.js?v=1" defer></script>
-<style>x-dc{display:none}</style>
-<!-- Google Fonts live in the real document head, NOT in the x-dc helmet block:
-     the dc runtime de-dupes helmet link tags by href alone, so the rel=preload and
-     rel=stylesheet pair collide and the stylesheet is silently dropped.
-     See createHelmetManager in docs/src/support.src.js. -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap"></noscript>
-</head>
-<body>
-<x-dc>
-<helmet>
-<title>Sign in — cheapgetaway.com</title>
-<meta name="description" content="Sign in to your cheapgetaway.com account to book member-priced hotels, manage trips, and access your saved travel preferences.">
-<script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
+  x-dc{display:none}
   @font-face{font-family:'Nunito Fallback';src:local('Arial');ascent-override:101.1%;descent-override:35.3%;line-gap-override:0%;size-adjust:98.4%;}
   html,body{margin:0;padding:0;background:#fff;font-family:'Nunito','Nunito Fallback',sans-serif;color:#0b0f1f;}
   a{color:#0e1556;text-decoration:none;}
@@ -63,11 +56,12 @@
     #cg-gsi-btn [role="button"] > div{height:100%!important;}
   }
 </style>
-</helmet>
-
+</head>
+<body>
+<x-dc>
 <nav style="background:#fff;">
   <div class="cg-auth-navrow" style="max-width:1200px;margin:0 auto;padding:14px 24px;display:flex;align-items:center;justify-content:space-between;gap:24px;">
-    <a href="/" style="display:flex;align-items:center;"><img src="assets/cg-logo.png" alt="cheapgetaway.com" width="2000" height="500" style="height:46px; width:auto;display:block;"></a>
+    <a href="/" style="display:flex;align-items:center;"><img src="assets/cg-logo.webp" alt="cheapgetaway.com" width="400" height="100" fetchpriority="high" decoding="async" style="height:46px; width:auto;display:block;"></a>
     <a href="/" class="cg-auth-back" style="font-weight:800;font-size:14px;color:#52586b;" style-hover="color:#38b6ff;">← Back to home</a>
   </div>
 </nav>
@@ -158,28 +152,32 @@ class Component extends DCLogic {
     document.removeEventListener('click', this._navHandler, true);
     if (this._gsiPollTimer) { clearInterval(this._gsiPollTimer); this._gsiPollTimer = null; }
   }
+  _tryRenderGsi() {
+    const container = document.getElementById('cg-gsi-btn');
+    if (!(window.google && window.google.accounts && window.google.accounts.id && container)) return false;
+    try {
+      window.google.accounts.id.initialize({
+        client_id: Component.GOOGLE_CLIENT_ID,
+        callback: this._onGoogleCredential
+      });
+      window.google.accounts.id.renderButton(container, {
+        type: 'standard', theme: 'outline', size: 'large', shape: 'pill', text: 'continue_with', logo_alignment: 'left', width: 320
+      });
+    } catch (err) {
+      this._renderGoogleFallback();
+    }
+    return true;
+  }
   _initGoogleSignIn() {
+    if (this._tryRenderGsi()) return;
     let elapsed = 0;
     const step = 200;
     const maxWait = 10000;
     this._gsiPollTimer = setInterval(() => {
       elapsed += step;
-      const container = document.getElementById('cg-gsi-btn');
-      const ready = window.google && window.google.accounts && window.google.accounts.id && container;
-      if (ready) {
+      if (this._tryRenderGsi()) {
         clearInterval(this._gsiPollTimer);
         this._gsiPollTimer = null;
-        try {
-          window.google.accounts.id.initialize({
-            client_id: Component.GOOGLE_CLIENT_ID,
-            callback: this._onGoogleCredential
-          });
-          window.google.accounts.id.renderButton(container, {
-            type: 'standard', theme: 'outline', size: 'large', shape: 'pill', text: 'continue_with', logo_alignment: 'left', width: 320
-          });
-        } catch (err) {
-          this._renderGoogleFallback();
-        }
         return;
       }
       if (elapsed >= maxWait) {

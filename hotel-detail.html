@@ -14,29 +14,51 @@
 <meta name="twitter:title" content="Hotel details — cheapgetaway.com">
 <meta name="twitter:description" content="View photos, amenities, guest reviews, and real-time member pricing for this hotel, then book your discounted stay directly on cheapgetaway.com.">
 <meta name="twitter:image" content="https://www.cheapgetaway.com/assets/hero-stays.webp">
-<link rel="preconnect" href="https://unpkg.com" crossorigin>
-<link rel="preload" as="script" crossorigin href="https://unpkg.com/react@18.3.1/umd/react.production.min.js">
-<link rel="preload" as="script" crossorigin href="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js">
-<script src="./support.js?v=116" defer></script>
+<link rel="icon" href="/assets/favicon-32.png" sizes="32x32">
+<script id="cg-boot">
+try{
+  var __sp=new URLSearchParams(location.search);
+  var __hid=__sp.get('hotelId')||'';
+  var __q=__sp.get('q')||'';
+  if(__hid||!__q){
+    var __id=__hid||'lp1a278';
+    var __iso=function(o){var d=new Date();d.setDate(d.getDate()+o);return d.toISOString().split('T')[0];};
+    var __ci=__sp.get('checkin')||__iso(14);
+    var __co=__sp.get('checkout')||__iso(17);
+    var __ad=Number(__sp.get('adults')||2);
+    var __hasSnap=false;
+    try{var __sk='cg_rate_snap:v1:'+__id+':'+__ci+':'+__co+':'+__ad+':USD';var __raw=sessionStorage.getItem(__sk);if(__raw){var __p=JSON.parse(__raw);if(__p&&__p.raw&&(Date.now()-Number(__p.ts))<(Number(__p.ttlMs)||600000))__hasSnap=true;}}catch(e){}
+    var __getJson=function(u){return fetch(u,{headers:{accept:'application/json'}}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;});};
+    var __boot={
+      hotelId:__id, checkin:__ci, checkout:__co, adults:__ad,
+      hotel:__getJson('/api/liteapi/data/hotel?hotelId='+encodeURIComponent(__id)),
+      reviews:__getJson('/api/liteapi/data/reviews?hotelId='+encodeURIComponent(__id)+'&limit=30&getSentiment=true'),
+      highlights:fetch('/api/liteapi/data/hotel/highlights',{method:'POST',headers:{accept:'application/json','content-type':'application/json'},body:JSON.stringify({hotelId:__id,count:3,language:'en'})}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;})
+    };
+    if(!__hasSnap){
+      __boot.rates=fetch('/api/liteapi/hotels/rates',{method:'POST',headers:{accept:'application/json','content-type':'application/json'},body:JSON.stringify({hotelIds:[__id],checkin:__ci,checkout:__co,occupancies:[{adults:__ad}],currency:'USD',guestNationality:'US',roomMapping:true,timeout:10})}).then(function(r){
+        var fbTried=r.headers&&r.headers.get&&r.headers.get('x-cg-rates-fallback-tried')==='1';
+        return r.ok?r.json().then(function(j){return {ok:true,json:j,fbTried:fbTried};}).catch(function(){return null;}):null;
+      }).catch(function(){return null;});
+    }
+    window.__cgBoot=__boot;
+  }
+}catch(e){}
+</script>
+<script src="/assets/vendor/react.production.min.js" defer></script>
+<script src="/assets/vendor/react-dom.production.min.js" defer></script>
+<script src="./support.js?v=117" defer></script>
 <script src="./cg-api.js?v=116" defer></script>
 <script src="./cg-rates.js?v=119" defer></script>
 <script src="./cg-meta.js?v=3" defer></script>
 <script src="./cg-analytics.js?v=1" defer></script>
-<style>x-dc{display:none}</style>
-<!-- Google Fonts live in the real document head, NOT in the x-dc helmet block:
-     the dc runtime de-dupes helmet link tags by href alone, so the rel=preload and
-     rel=stylesheet pair collide and the stylesheet is silently dropped.
-     See createHelmetManager in docs/src/support.src.js. -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" media="print" onload="this.media='all'">
-<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap"></noscript>
-</head>
-<body>
-<x-dc>
-<helmet>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap"></noscript>
 <style>
+  x-dc{display:none}
   @font-face{font-family:'Nunito Fallback';src:local('Arial');ascent-override:101.1%;descent-override:35.3%;line-gap-override:0%;size-adjust:98.4%;}
   html,body{margin:0;padding:0;background:#fff;font-family:'Nunito','Nunito Fallback',sans-serif;color:#1a2b3c;}
   html{scroll-behavior:smooth;}
@@ -45,7 +67,8 @@
   *{box-sizing:border-box;}
   input,button,select{font-family:'Nunito','Nunito Fallback',sans-serif;}
   input:focus,select:focus{outline:none;}
-  @keyframes cg-shimmer{0%{background-position:-400px 0;}100%{background-position:400px 0;}}
+  @keyframes cg-shimmer{0%,100%{opacity:1;}50%{opacity:0.45;}}
+  .cg-hd-room-card,#reviews,#description{content-visibility:auto;contain-intrinsic-size:auto 320px;}
   .cg-scroll{scrollbar-width:none;}
   .cg-scroll::-webkit-scrollbar{width:8px;}
   .cg-scroll::-webkit-scrollbar-track{background:transparent;}
@@ -96,45 +119,12 @@
     .cg-hd-sugs{left:-12px!important;width:calc(100vw - 24px)!important;max-width:calc(100vw - 24px)!important;}
     .cg-hd-main{padding:14px 12px 56px!important;width:100%!important;max-width:100%!important;min-width:0!important;overflow-x:clip!important;box-sizing:border-box!important;}
     .cg-hd-main > *,.cg-hd-main section,.cg-hd-main article{min-width:0;max-width:100%;}
-    .cg-hd-gallery{
-      display:flex!important;
-      grid-template-columns:none!important;
-      grid-template-rows:none!important;
-      overflow-x:auto!important;
-      overflow-y:hidden!important;
-      scroll-snap-type:x mandatory;
-      -webkit-overflow-scrolling:touch;
-      gap:8px!important;
-      margin-top:14px!important;
-      margin-left:0!important;
-      margin-right:0!important;
-      padding-bottom:2px;
-      width:100%!important;
-      max-width:100%!important;
-      scrollbar-width:none;
-    }
+    .cg-hd-gallery{display:flex!important;grid-template-columns:none!important;grid-template-rows:none!important;overflow-x:auto!important;overflow-y:hidden!important;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;gap:8px!important;margin-top:14px!important;margin-left:0!important;margin-right:0!important;padding-bottom:2px;width:100%!important;max-width:100%!important;scrollbar-width:none;}
     .cg-hd-gallery::-webkit-scrollbar{display:none;}
-    /* Fewer photos on mobile: hero + one side + show-all */
     .cg-hd-gallery > .cg-hd-tile:nth-child(3),
     .cg-hd-gallery > .cg-hd-tile:nth-child(4){display:none!important;}
-    .cg-hd-gallery > .cg-hd-tile{
-      flex:0 0 82%!important;
-      width:82%!important;
-      max-width:82%!important;
-      height:220px!important;
-      grid-row:auto!important;
-      scroll-snap-align:center;
-      border-radius:14px!important;
-      overflow:hidden!important;
-      position:relative;
-    }
-    .cg-hd-gallery > .cg-hd-tile:first-child{
-      flex-basis:88%!important;
-      width:88%!important;
-      max-width:88%!important;
-      height:240px!important;
-      scroll-snap-align:start;
-    }
+    .cg-hd-gallery > .cg-hd-tile{flex:0 0 82%!important;width:82%!important;max-width:82%!important;height:220px!important;grid-row:auto!important;scroll-snap-align:center;border-radius:14px!important;overflow:hidden!important;position:relative;}
+    .cg-hd-gallery > .cg-hd-tile:first-child{flex-basis:88%!important;width:88%!important;max-width:88%!important;height:240px!important;scroll-snap-align:start;}
     .cg-hd-gallery img,.cg-hd-gallery video{width:100%!important;height:100%!important;object-fit:cover!important;display:block!important;max-width:none!important;}
     .cg-hd-showall{bottom:10px!important;right:10px!important;padding:8px 12px!important;font-size:12px!important;max-width:calc(100% - 20px);box-sizing:border-box;}
     .cg-hd-lightbox{padding:16px!important;}
@@ -160,12 +150,9 @@
     .cg-hd-ask{padding:20px 16px!important;}
     .cg-hd-club-note{flex-direction:column!important;align-items:flex-start!important;gap:10px!important;}
     .cg-hd-club-note > div:last-child{text-align:left!important;}
-    /* in a column flex box "flex:1 1 200px" becomes a 200px MIN HEIGHT, which
-       left a tall empty gap inside the note; let the blocks size to content */
     .cg-hd-club-note > div{flex:0 0 auto!important;width:100%!important;}
     .cg-hd-title-row{gap:12px!important;}
     .cg-hd-title-row h1{font-size:clamp(20px,6vw,26px)!important;word-break:break-word;}
-
     /* --- 12.3 mobile pass: tap targets, iOS-zoom inputs, tiny text --- */
     /* 16px on every text control keeps iOS from zooming the viewport on focus */
     #cg-checkin,#cg-checkout,#cg-ask,#cg-hd-nav-q{font-size:16px!important;}
@@ -181,19 +168,12 @@
     .cg-hd-selectrooms{min-height:44px!important;}
     .cg-hd-chip{min-height:44px!important;}
     .cg-hd-loadmore{min-height:44px!important;}
-    /* vertical padding grows the hit area without moving the text */
     .cg-hd-maplink,.cg-hd-seelink,.cg-hd-clublink{display:inline-flex!important;align-items:center!important;min-height:44px!important;}
     .cg-hd-flink{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-height:44px!important;min-width:44px!important;}
     [aria-label="Previous photo"],[aria-label="Next photo"]{width:44px!important;height:44px!important;font-size:20px!important;}
-    /* nothing visible under 12px on phones */
     .cg-hd-beta{font-size:12px!important;}
     .cg-hd-clubnote{font-size:12px!important;}
-    /* the tab row scrolls; fade the right edge so that reads as "more to the right" */
-    .cg-hd-tabs{
-      padding-right:18px!important;
-      -webkit-mask-image:linear-gradient(to right,#000 calc(100% - 26px),rgba(0,0,0,0) 100%);
-      mask-image:linear-gradient(to right,#000 calc(100% - 26px),rgba(0,0,0,0) 100%);
-    }
+    .cg-hd-tabs{padding-right:18px!important;-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 26px),rgba(0,0,0,0) 100%);mask-image:linear-gradient(to right,#000 calc(100% - 26px),rgba(0,0,0,0) 100%);}
   }
   @media (max-width: 480px) {
     .cg-hd-nav-spacer{height:130px!important;}
@@ -203,12 +183,34 @@
     .cg-hd-nav-logo img{max-width:120px!important;}
   }
 </style>
-</helmet>
+</head>
+<body>
+<div id="cg-boot-shell">
+  <div class="cg-hd-nav-spacer" style="height:61px;"></div>
+  <nav style="position:fixed;top:0;left:0;right:0;z-index:60;background:#fff;border-bottom:1px solid #eef1f4;">
+    <div class="cg-hd-nav-row" style="max-width:1280px;margin:0 auto;padding:11px 24px;display:flex;align-items:center;gap:22px;">
+      <a href="/" class="cg-hd-nav-logo" style="display:flex;align-items:center;flex-shrink:0;"><img src="/assets/cg-logo.webp" alt="cheapgetaway.com" width="400" height="100" fetchpriority="high" decoding="async" style="height:32px;width:auto;display:block;"></a>
+      <div class="cg-hd-nav-search-wrap" style="flex:1;display:flex;justify-content:center;min-width:0;">
+        <div class="cg-hd-nav-pill" style="height:48px;width:320px;background:#fff;border:1px solid #e3e8ee;border-radius:999px;"></div>
+      </div>
+      <a href="/webinar-optin" class="cg-hd-nav-join" style="flex-shrink:0;background:#FF6B8A;color:#fff;font-weight:800;font-size:14px;padding:9px 20px;border-radius:999px;"><span class="cg-hd-join-full">Join the club</span><span class="cg-hd-join-short">Join</span></a>
+    </div>
+  </nav>
+  <main class="cg-hd-main" style="max-width:1280px;margin:0 auto;padding:26px 24px 70px;display:flex;flex-direction:column;gap:0;">
+    <div style="height:38px;"></div>
+    <div style="display:flex;flex-direction:column;gap:16px;margin-top:20px;">
+      <div style="height:36px;width:55%;border-radius:10px;background:#eef0f6;animation:cg-shimmer 1.3s ease-in-out infinite;"></div>
+      <div style="height:440px;border-radius:16px;background:#eef0f6;animation:cg-shimmer 1.3s ease-in-out infinite;"></div>
+      <div style="height:140px;border-radius:16px;background:#eef0f6;animation:cg-shimmer 1.3s ease-in-out infinite;"></div>
+    </div>
+  </main>
+</div>
+<x-dc>
 
 <div class="cg-hd-nav-spacer" style="height:61px;"></div>
 <nav style="position:fixed;top:0;left:0;right:0;z-index:60;background:#fff;border-bottom:1px solid #eef1f4;">
   <div class="cg-hd-nav-row" style="max-width:1280px;margin:0 auto;padding:11px 24px;display:flex;align-items:center;gap:22px;">
-    <a href="/" class="cg-hd-nav-logo" style="display:flex;align-items:center;flex-shrink:0;"><img src="assets/cg-logo.png" alt="cheapgetaway.com" width="2000" height="500" style="height:32px; width:auto;display:block;"></a>
+    <a href="/" class="cg-hd-nav-logo" style="display:flex;align-items:center;flex-shrink:0;"><img src="/assets/cg-logo.webp" alt="cheapgetaway.com" width="400" height="100" fetchpriority="high" decoding="async" style="height:32px; width:auto;display:block;"></a>
     <div class="cg-hd-nav-search-wrap" style="flex:1;display:flex;justify-content:center;min-width:0;">
       <form sc-camel-on-submit="{{ navSearch }}" data-cg-search-bar="" class="cg-hd-nav-pill {{ destExpandedClass }}">
         <div data-cg-pop="" class="cg-hd-qwrap" sc-camel-on-click="{{ focusNavDest }}">
@@ -288,9 +290,9 @@
 
   <sc-if value="{{ loading }}" hint-placeholder-val="{{ true }}">
     <div style="display:flex;flex-direction:column;gap:16px;margin-top:20px;">
-      <div style="height:36px;width:55%;border-radius:10px;background:linear-gradient(90deg,#eef0f6 25%,#f6f7fb 50%,#eef0f6 75%);background-size:800px 100%;animation:cg-shimmer 1.4s linear infinite;"></div>
-      <div style="height:440px;border-radius:16px;background:linear-gradient(90deg,#eef0f6 25%,#f6f7fb 50%,#eef0f6 75%);background-size:800px 100%;animation:cg-shimmer 1.4s linear infinite;"></div>
-      <div style="height:140px;border-radius:16px;background:linear-gradient(90deg,#eef0f6 25%,#f6f7fb 50%,#eef0f6 75%);background-size:800px 100%;animation:cg-shimmer 1.4s linear infinite;"></div>
+      <div style="height:36px;width:55%;border-radius:10px;background:#eef0f6;animation:cg-shimmer 1.3s ease-in-out infinite;"></div>
+      <div style="height:440px;border-radius:16px;background:#eef0f6;animation:cg-shimmer 1.3s ease-in-out infinite;"></div>
+      <div style="height:140px;border-radius:16px;background:#eef0f6;animation:cg-shimmer 1.3s ease-in-out infinite;"></div>
     </div>
   </sc-if>
 
@@ -447,7 +449,7 @@
       </div>
 
       <sc-if value="{{ ratesLoading }}" hint-placeholder-val="">
-        <div style="margin-top:20px;height:140px;border-radius:16px;background:linear-gradient(90deg,#eef0f6 25%,#f6f7fb 50%,#eef0f6 75%);background-size:800px 100%;animation:cg-shimmer 1.4s linear infinite;"></div>
+        <div style="margin-top:20px;height:140px;border-radius:16px;background:#eef0f6;animation:cg-shimmer 1.3s ease-in-out infinite;"></div>
       </sc-if>
 
       <sc-if value="{{ hasRates }}" hint-placeholder-val="">
@@ -623,7 +625,7 @@
 
 <footer style="border-top:1px solid #eef1f4;background:#fff;">
   <div style="max-width:1280px;margin:0 auto;padding:26px 24px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;">
-    <img src="assets/cg-logo.png" alt="cheapgetaway.com" width="2000" height="500" style="height:26px; width:auto;">
+    <img src="/assets/cg-logo.webp" alt="cheapgetaway.com" width="400" height="100" loading="lazy" decoding="async" style="height:26px; width:auto;">
     <div style="display:flex;gap:34px;font-size:14px;font-weight:600;color:#3c4a58;flex-wrap:wrap;">
       <a href="/" class="cg-hd-flink" style="color:#3c4a58;" style-hover="color:#38b6ff;">Home</a>
       <a href="/webinar-optin" class="cg-hd-flink" style="color:#3c4a58;" style-hover="color:#38b6ff;">Join the club</a>
@@ -740,17 +742,47 @@ class Component extends DCLogic {
     this.setState({ navText: label });
   }
 
-  async componentDidMount() {
-    this._scrollHandler = () => {
-      const ids = ['overview', 'facilities', 'rooms', 'ask-ai', 'reviews', 'description'];
-      let current = 'overview';
-      ids.forEach(id => {
+  setupTabObserver() {
+    if (this._tabObs) { this._tabObs.disconnect(); this._tabObs = null; }
+    const ids = ['overview', 'facilities', 'rooms', 'ask-ai', 'reviews', 'description'];
+    if (typeof IntersectionObserver === 'function' && typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+      const visible = {};
+      this._tabObs = new IntersectionObserver((entries) => {
+        entries.forEach((en) => {
+          if (en.target && en.target.id) visible[en.target.id] = en.isIntersecting;
+        });
+        for (let i = 0; i < ids.length; i++) {
+          if (visible[ids[i]]) {
+            if (ids[i] !== this.state.activeTab) this.setState({ activeTab: ids[i] });
+            break;
+          }
+        }
+      }, { rootMargin: '-120px 0px -65% 0px', threshold: 0 });
+      ids.forEach((id) => {
         const el = document.getElementById(id);
-        if (el && el.getBoundingClientRect().top <= 140) current = id;
+        if (el) this._tabObs.observe(el);
       });
-      if (current !== this.state.activeTab) this.setState({ activeTab: current });
-    };
-    window.addEventListener('scroll', this._scrollHandler, { passive: true });
+      return;
+    }
+    if (!this._scrollHandler && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      this._scrollHandler = () => {
+        if (this._scrollRaf) return;
+        const run = () => {
+          this._scrollRaf = null;
+          let current = 'overview';
+          ids.forEach(id => {
+            const el = document.getElementById(id);
+            if (el && el.getBoundingClientRect().top <= 140) current = id;
+          });
+          if (current !== this.state.activeTab) this.setState({ activeTab: current });
+        };
+        this._scrollRaf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(run) : setTimeout(run, 16);
+      };
+      window.addEventListener('scroll', this._scrollHandler, { passive: true });
+    }
+  }
+
+  async componentDidMount() {
     this._popHandler = (e) => {
       const inPop = e.target && e.target.closest && e.target.closest('[data-cg-pop]');
       const inBar = e.target && e.target.closest && e.target.closest('[data-cg-search-bar]');
@@ -774,7 +806,6 @@ class Component extends DCLogic {
       document.addEventListener('click', this._popHandler);
       document.addEventListener('focusin', this._focusHandler);
     }
-
     const P = this.params(); this._P = P;
     this.setState({ navCheckin: P.checkin, navCheckout: P.checkout, navGuests: P.adults, navText: P.q || '' });
     this.syncPageMeta(null, [], P);
@@ -788,37 +819,87 @@ class Component extends DCLogic {
       }
       if (!hotelId) hotelId = 'lp1a278';
       this._hotelId = hotelId;
+
+      const boot = (typeof window !== 'undefined' && window.__cgBoot &&
+        window.__cgBoot.hotelId === hotelId &&
+        window.__cgBoot.checkin === P.checkin &&
+        window.__cgBoot.checkout === P.checkout &&
+        window.__cgBoot.adults === P.adults) ? window.__cgBoot : null;
+      if (boot) window.__cgBoot = null;
+
       const lockedSnap = (typeof cgLoadRateSnapshot === 'function')
         ? cgLoadRateSnapshot(hotelId, P.checkin, P.checkout, P.adults, 'USD')
         : null;
+
+      const detailsPromise = (boot && boot.hotel)
+        ? boot.hotel.then(d => d || this.api('/data/hotel?hotelId=' + encodeURIComponent(hotelId)))
+        : this.api('/data/hotel?hotelId=' + encodeURIComponent(hotelId));
+
+      const reviewsPromise = (boot && boot.reviews)
+        ? boot.reviews.then(r => r || { data: [] }).catch(() => ({ data: [] }))
+        : this.api('/data/reviews?hotelId=' + encodeURIComponent(hotelId) + '&limit=30&getSentiment=true').catch(() => ({ data: [] }));
+
       const ratesPromise = lockedSnap
         ? Promise.resolve(lockedSnap)
-        : this.fetchRatesStable(hotelId, P).catch(() => null);
-      const [details, reviews, rates] = await Promise.all([
-        this.api('/data/hotel?hotelId=' + encodeURIComponent(hotelId)),
-        this.api('/data/reviews?hotelId=' + encodeURIComponent(hotelId) + '&limit=30&getSentiment=true').catch(() => ({ data: [] })),
-        ratesPromise
-      ]);
+        : ((boot && boot.rates)
+          ? boot.rates.then(res => {
+              if (res && res.ok && this.flatRates(res.json, hotelId).length) {
+                if (typeof cgSaveRateSnapshot === 'function') {
+                  cgSaveRateSnapshot(hotelId, P.checkin, P.checkout, P.adults, res.json, 'USD');
+                }
+                return res.json;
+              }
+              if (res && res.fbTried) return res.json;
+              return this.fetchRatesStable(hotelId, P).catch(() => null);
+            }).catch(() => this.fetchRatesStable(hotelId, P).catch(() => null))
+          : this.fetchRatesStable(hotelId, P).catch(() => null));
+
+      const highlightsBoot = boot && boot.highlights ? boot.highlights : null;
+
+      // Render hero, gallery, facilities & description the instant /data/hotel resolves!
+      const details = await detailsPromise;
       const hotel = details.data || details;
-      const flatRates = this.flatRates(rates, hotelId);
-      this.setState({ loading: false, hotel,
-        reviews: Array.isArray(reviews.data) ? reviews.data : [],
-        sentiment: reviews.sentimentAnalysis || reviews.sentiment_analysis || (reviews.data && reviews.data.sentimentAnalysis) || null,
-        rates: flatRates });
+      const snapRates = lockedSnap ? this.flatRates(lockedSnap, hotelId) : [];
+      this.setState({
+        loading: false, hotel,
+        ratesLoading: !lockedSnap,
+        ...(lockedSnap ? { rates: snapRates } : {})
+      });
       this.syncNavInput(hotel, P);
-      this.syncPageMeta(hotel, flatRates, P);
-      this.fetchHighlights(hotelId, hotel);
+      this.syncPageMeta(hotel, snapRates, P);
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => this.setupTabObserver());
+      this.fetchHighlights(hotelId, hotel, highlightsBoot);
+
+      const reviewsTask = reviewsPromise.then(reviews => {
+        if (!reviews) return;
+        this.setState({
+          reviews: Array.isArray(reviews.data) ? reviews.data : [],
+          sentiment: reviews.sentimentAnalysis || reviews.sentiment_analysis || (reviews.data && reviews.data.sentimentAnalysis) || null
+        });
+      });
+
+      const ratesTask = lockedSnap
+        ? Promise.resolve()
+        : ratesPromise.then(rates => {
+            const flatRates = this.flatRates(rates, hotelId);
+            this.setState({ rates: flatRates, ratesLoading: false });
+            this.syncPageMeta(hotel, flatRates, P);
+          });
+
+      await Promise.all([reviewsTask, ratesTask]);
     } catch (e) {
       const demoHotel = this.demoHotel();
       const demoRates = this.demoRates();
-      this.setState({ loading: false, demo: true, hotel: demoHotel, rates: demoRates,
+      this.setState({ loading: false, ratesLoading: false, demo: true, hotel: demoHotel, rates: demoRates,
         reviews: this.demoReviews(), sentiment: this.demoSentiment(), highlights: this.demoHighlights() });
       this.syncNavInput(demoHotel, P);
       this.syncPageMeta(demoHotel, demoRates, P);
     }
   }
   componentWillUnmount() {
-    window.removeEventListener('scroll', this._scrollHandler);
+    if (this._tabObs) this._tabObs.disconnect();
+    if (this._scrollHandler) window.removeEventListener('scroll', this._scrollHandler);
+    if (this._scrollRaf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(this._scrollRaf);
     if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
       if (this._popHandler) document.removeEventListener('click', this._popHandler);
       if (this._focusHandler) document.removeEventListener('focusin', this._focusHandler);
@@ -835,9 +916,12 @@ class Component extends DCLogic {
     return flat;
   }
 
-  async fetchHighlights(hotelId, hotel) {
+  async fetchHighlights(hotelId, hotel, bootPromise) {
     try {
-      const r = await this.api('/data/hotel/highlights', { method: 'POST', body: JSON.stringify({ hotelId, count: 3, language: 'en' }) });
+      let r = bootPromise ? await bootPromise : null;
+      if (!r) {
+        r = await this.api('/data/hotel/highlights', { method: 'POST', body: JSON.stringify({ hotelId, count: 3, language: 'en' }) });
+      }
       const list = (r.data || r.highlights || []).map(h => ({ title: h.title || '', text: h.description || h.text || '' })).filter(h => h.title);
       if (list.length) { this.setState({ highlights: list.slice(0, 3) }); return; }
       throw new Error('empty');
@@ -957,26 +1041,32 @@ class Component extends DCLogic {
   // cgImg() but with an explicit quality param — used only for this page's
   // 3 largest dynamic-photo sinks (960w hero tile, lightbox, video poster)
   // where q60 vs q70 showed no visible loss but ~17% fewer bytes (11.15c).
+  isVercelHost() {
+    const h = (typeof location !== 'undefined' && location.hostname) || '';
+    return /(?:^|\.)cheapgetaway\.com$|\.vercel\.app$/i.test(h);
+  }
   cgImgQ(url, w, q) {
     if (!url || typeof url !== 'string' || !/^https?:\/\//i.test(url)) return url;
     return '/_vercel/image?url=' + encodeURIComponent(url) + '&w=' + w + '&q=' + q;
   }
-  imgEl(src, alt, style, w) {
+  imgEl(src, alt, style, w, eager) {
     const wBase = w || 384;
     const isAbs = typeof cgImg === 'function' && typeof src === 'string' && /^https?:\/\//i.test(src);
+    const useProxy = isAbs && this.isVercelHost();
     const large = wBase >= 960;
     const q = large ? 60 : 70;
-    const proxied = isAbs ? this.cgImgQ(src, wBase, q) : ((typeof cgImg === 'function') ? cgImg(src, wBase) : src);
+    const proxied = useProxy ? this.cgImgQ(src, wBase, q) : src;
     const styleIn = style ? Object.assign({}, style) : null;
     const className = styleIn && styleIn.className ? styleIn.className : '';
     if (styleIn && 'className' in styleIn) delete styleIn.className;
     const props = {
-      src: proxied, alt: alt || '', loading: 'lazy', decoding: 'async',
+      src: proxied, alt: alt || '', loading: eager ? 'eager' : 'lazy', decoding: 'async',
       onError: (e) => { if (e.target.src !== src) { e.target.srcset = ''; e.target.src = src; } },
       style: styleIn || { width: '100%', height: '100%', objectFit: 'cover', display: 'block', maxWidth: '100%' }
     };
+    if (eager) props.fetchPriority = 'high';
     if (className) props.className = className;
-    if (isAbs) {
+    if (useProxy) {
       const widths = large ? [384, 640, 960] : [384, 640];
       props.srcSet = widths.map(x => this.cgImgQ(src, x, q) + ' ' + x + 'w').join(', ');
       props.sizes = large ? '(max-width:768px) 100vw, 800px' : '(max-width:768px) 25vw, 150px';
@@ -984,7 +1074,7 @@ class Component extends DCLogic {
     return React.createElement('img', props);
   }
   videoEl(src, poster) {
-    const proxiedPoster = (typeof poster === 'string' && /^https?:\/\//i.test(poster)) ? this.cgImgQ(poster, 960, 60) : poster;
+    const proxiedPoster = (typeof poster === 'string' && /^https?:\/\//i.test(poster) && this.isVercelHost()) ? this.cgImgQ(poster, 960, 60) : poster;
     return React.createElement('video', {
       src, poster: proxiedPoster, autoPlay: true, muted: true, loop: true, playsInline: true, preload: 'metadata',
       style: { width: '100%', height: '100%', objectFit: 'cover', display: 'block' },
@@ -1000,39 +1090,41 @@ class Component extends DCLogic {
   scoreColor(r) { return r >= 8 ? '#0bb060' : r >= 6 ? '#ffb020' : '#ff6b5e'; }
 
   icon(kind) {
-    const P = (d, extra) => React.createElement('svg', { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round' },
-      React.createElement('path', { d }), extra || null);
-    const map = {
-      parking: React.createElement('svg', { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.7 },
-        React.createElement('rect', { x: 3, y: 3, width: 18, height: 18, rx: 4 }),
-        React.createElement('path', { d: 'M9 17V7h4a3 3 0 0 1 0 6H9' })),
-      restaurant: P('M7 3v8M10 3v8M8.5 3v18M8.5 11c-1.4 0-2.5-1-2.5-2.5M8.5 11c1.4 0 2.5-1 2.5-2.5M16.5 3c-2 2.5-2 6.5 0 8.5V21'),
-      pets: P('M12 16c-2.2 0-4 1.4-4 3.2 0 1 .8 1.8 1.8 1.8h4.4c1 0 1.8-.8 1.8-1.8 0-1.8-1.8-3.2-4-3.2zM6 11.5a1.8 2.2 0 1 0 0-.01M18 11.5a1.8 2.2 0 1 0 0-.01M9.2 7a1.8 2.2 0 1 0 0-.01M14.8 7a1.8 2.2 0 1 0 0-.01'),
-      roomservice: P('M4 18h16M5 18a7 7 0 0 1 14 0M12 11v-1.5M10.5 9.5h3'),
-      meeting: P('M3 21V8l7-5 7 5v13M7 21v-8h6v8M17 12h4v9M3 21h18'),
-      bar: P('M4 4h16l-8 9zM12 13v7M8 20h8M6.5 7h11'),
-      frontdesk: P('M4 17h16M6 17a6 6 0 0 1 12 0M12 11v-2M10 9h4M9 21h6'),
-      sauna: P('M5 10c1-1.5 1-2.5 0-4M9 10c1-1.5 1-2.5 0-4M13 10c1-1.5 1-2.5 0-4M3 14h18v6H3zM3 17h18'),
-      fitness: P('M7 8v8M17 8v8M4 10v4M20 10v4M7 12h10'),
-      garden: P('M12 21v-6M12 15c-4 0-6.5-2.5-6.5-6.5C9.5 8.5 12 11 12 15zM12 15c4 0 6.5-2.5 6.5-6.5C14.5 8.5 12 11 12 15zM12 9V3'),
-      terrace: P('M12 3c-5 0-9 3.5-9 8h18c0-4.5-4-8-9-8zM12 3v18M8 21h8'),
-      nonsmoking: React.createElement('svg', { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round' },
-        React.createElement('circle', { cx: 12, cy: 12, r: 9 }),
-        React.createElement('path', { d: 'M5.5 5.5l13 13M7 13h7M17 13h.5' })),
-      shuttle: P('M10.5 13.5L4 11l1.5-1.5 6 1 4.5-4.5c.6-.6 1.6-.6 2 0s.6 1.4 0 2L13.5 12l1 6L13 19.5l-2.5-6.5z'),
-      business: P('M4 8h16v12H4zM9 8V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V8M4 13h16'),
-      laundry: React.createElement('svg', { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.7 },
-        React.createElement('rect', { x: 4, y: 3, width: 16, height: 18, rx: 2 }),
-        React.createElement('circle', { cx: 12, cy: 13, r: 4.5 }),
-        React.createElement('path', { d: 'M4 7h16' })),
-      drycleaning: P('M12 4a2 2 0 1 0 2 2M12 6l-8 6.5a1.5 1.5 0 0 0 .9 2.7h14.2a1.5 1.5 0 0 0 .9-2.7L12 6z'),
-      wifi: P('M2.5 9C8 4 16 4 21.5 9M5.5 12.5c4-3.5 9-3.5 13 0M8.5 16c2-1.8 5-1.8 7 0M12 19.5h.01'),
-      pool: P('M2 18c2 1.5 4 1.5 6 0s4-1.5 6 0 4 1.5 6 0M2 14c2 1.5 4 1.5 6 0s4-1.5 6 0 4 1.5 6 0M8 12V5a2 2 0 0 1 4 0M14 12V5a2 2 0 0 1 4 0'),
-      generic: React.createElement('svg', { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.9, strokeLinecap: 'round', strokeLinejoin: 'round' },
-        React.createElement('circle', { cx: 12, cy: 12, r: 9 }),
-        React.createElement('path', { d: 'M8 12.5l3 3 5-6' }))
-    };
-    return map[kind] || map.generic;
+    if (!this._iconMap) {
+      const P = (d, extra) => React.createElement('svg', { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round' },
+        React.createElement('path', { d }), extra || null);
+      this._iconMap = {
+        parking: React.createElement('svg', { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.7 },
+          React.createElement('rect', { x: 3, y: 3, width: 18, height: 18, rx: 4 }),
+          React.createElement('path', { d: 'M9 17V7h4a3 3 0 0 1 0 6H9' })),
+        restaurant: P('M7 3v8M10 3v8M8.5 3v18M8.5 11c-1.4 0-2.5-1-2.5-2.5M8.5 11c1.4 0 2.5-1 2.5-2.5M16.5 3c-2 2.5-2 6.5 0 8.5V21'),
+        pets: P('M12 16c-2.2 0-4 1.4-4 3.2 0 1 .8 1.8 1.8 1.8h4.4c1 0 1.8-.8 1.8-1.8 0-1.8-1.8-3.2-4-3.2zM6 11.5a1.8 2.2 0 1 0 0-.01M18 11.5a1.8 2.2 0 1 0 0-.01M9.2 7a1.8 2.2 0 1 0 0-.01M14.8 7a1.8 2.2 0 1 0 0-.01'),
+        roomservice: P('M4 18h16M5 18a7 7 0 0 1 14 0M12 11v-1.5M10.5 9.5h3'),
+        meeting: P('M3 21V8l7-5 7 5v13M7 21v-8h6v8M17 12h4v9M3 21h18'),
+        bar: P('M4 4h16l-8 9zM12 13v7M8 20h8M6.5 7h11'),
+        frontdesk: P('M4 17h16M6 17a6 6 0 0 1 12 0M12 11v-2M10 9h4M9 21h6'),
+        sauna: P('M5 10c1-1.5 1-2.5 0-4M9 10c1-1.5 1-2.5 0-4M13 10c1-1.5 1-2.5 0-4M3 14h18v6H3zM3 17h18'),
+        fitness: P('M7 8v8M17 8v8M4 10v4M20 10v4M7 12h10'),
+        garden: P('M12 21v-6M12 15c-4 0-6.5-2.5-6.5-6.5C9.5 8.5 12 11 12 15zM12 15c4 0 6.5-2.5 6.5-6.5C14.5 8.5 12 11 12 15zM12 9V3'),
+        terrace: P('M12 3c-5 0-9 3.5-9 8h18c0-4.5-4-8-9-8zM12 3v18M8 21h8'),
+        nonsmoking: React.createElement('svg', { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round' },
+          React.createElement('circle', { cx: 12, cy: 12, r: 9 }),
+          React.createElement('path', { d: 'M5.5 5.5l13 13M7 13h7M17 13h.5' })),
+        shuttle: P('M10.5 13.5L4 11l1.5-1.5 6 1 4.5-4.5c.6-.6 1.6-.6 2 0s.6 1.4 0 2L13.5 12l1 6L13 19.5l-2.5-6.5z'),
+        business: P('M4 8h16v12H4zM9 8V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V8M4 13h16'),
+        laundry: React.createElement('svg', { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.7 },
+          React.createElement('rect', { x: 4, y: 3, width: 16, height: 18, rx: 2 }),
+          React.createElement('circle', { cx: 12, cy: 13, r: 4.5 }),
+          React.createElement('path', { d: 'M4 7h16' })),
+        drycleaning: P('M12 4a2 2 0 1 0 2 2M12 6l-8 6.5a1.5 1.5 0 0 0 .9 2.7h14.2a1.5 1.5 0 0 0 .9-2.7L12 6z'),
+        wifi: P('M2.5 9C8 4 16 4 21.5 9M5.5 12.5c4-3.5 9-3.5 13 0M8.5 16c2-1.8 5-1.8 7 0M12 19.5h.01'),
+        pool: P('M2 18c2 1.5 4 1.5 6 0s4-1.5 6 0 4 1.5 6 0M2 14c2 1.5 4 1.5 6 0s4-1.5 6 0 4 1.5 6 0M8 12V5a2 2 0 0 1 4 0M14 12V5a2 2 0 0 1 4 0'),
+        generic: React.createElement('svg', { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.9, strokeLinecap: 'round', strokeLinejoin: 'round' },
+          React.createElement('circle', { cx: 12, cy: 12, r: 9 }),
+          React.createElement('path', { d: 'M8 12.5l3 3 5-6' }))
+      };
+    }
+    return this._iconMap[kind] || this._iconMap.generic;
   }
   facilityIcon(name) {
     const n = (name || '').toLowerCase();
@@ -1057,12 +1149,17 @@ class Component extends DCLogic {
     return this.icon('generic');
   }
   stayIcon(name) {
-    const sw = { strokeWidth: 1.7, stroke: 'currentColor', fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' };
-    const svg = (...kids) => React.createElement('svg', { width: 22, height: 22, viewBox: '0 0 24 24', ...sw }, ...kids);
-    if (name === 'Family') return svg(React.createElement('path', { d: 'M8 8a2 2 0 1 0 0-.01M16 8a2 2 0 1 0 0-.01M12 13a1.6 1.6 0 1 0 0-.01M5 20c0-2.8 1.3-4.5 3-4.5s3 1.7 3 4.5M13 20c0-2.8 1.3-4.5 3-4.5s3 1.7 3 4.5M10 20h4' }));
-    if (name === 'Couple') return svg(React.createElement('path', { d: 'M12 20s-7-4.4-8.7-8.2C2.2 9 4 6 7 6c2 0 3.6 1.2 5 3 1.4-1.8 3-3 5-3 3 0 4.8 3 3.7 5.8C19 15.6 12 20 12 20z' }));
-    if (name === 'Friends/Group') return svg(React.createElement('path', { d: 'M8 9a2.2 2.2 0 1 0 0-.01M16 9a2.2 2.2 0 1 0 0-.01M3.5 19c0-3 2-4.8 4.5-4.8S12.5 16 12.5 19M11.5 19c0-3 2-4.8 4.5-4.8s4.5 1.8 4.5 4.8' }));
-    return svg(React.createElement('circle', { cx: 12, cy: 8, r: 3 }), React.createElement('path', { d: 'M5.5 20c0-3.6 2.8-5.8 6.5-5.8s6.5 2.2 6.5 5.8' }));
+    if (!this._stayIconMap) {
+      const sw = { strokeWidth: 1.7, stroke: 'currentColor', fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' };
+      const svg = (...kids) => React.createElement('svg', { width: 22, height: 22, viewBox: '0 0 24 24', ...sw }, ...kids);
+      this._stayIconMap = {
+        Family: svg(React.createElement('path', { d: 'M8 8a2 2 0 1 0 0-.01M16 8a2 2 0 1 0 0-.01M12 13a1.6 1.6 0 1 0 0-.01M5 20c0-2.8 1.3-4.5 3-4.5s3 1.7 3 4.5M13 20c0-2.8 1.3-4.5 3-4.5s3 1.7 3 4.5M10 20h4' })),
+        Couple: svg(React.createElement('path', { d: 'M12 20s-7-4.4-8.7-8.2C2.2 9 4 6 7 6c2 0 3.6 1.2 5 3 1.4-1.8 3-3 5-3 3 0 4.8 3 3.7 5.8C19 15.6 12 20 12 20z' })),
+        'Friends/Group': svg(React.createElement('path', { d: 'M8 9a2.2 2.2 0 1 0 0-.01M16 9a2.2 2.2 0 1 0 0-.01M3.5 19c0-3 2-4.8 4.5-4.8S12.5 16 12.5 19M11.5 19c0-3 2-4.8 4.5-4.8s4.5 1.8 4.5 4.8' })),
+        Solo: svg(React.createElement('circle', { cx: 12, cy: 8, r: 3 }), React.createElement('path', { d: 'M5.5 20c0-3.6 2.8-5.8 6.5-5.8s6.5 2.2 6.5 5.8' }))
+      };
+    }
+    return this._stayIconMap[name] || this._stayIconMap.Solo;
   }
 
   renderVals() {
@@ -1249,10 +1346,10 @@ class Component extends DCLogic {
     const hotel = S.hotel;
     if (!hotel) return base;
     const imgs = (hotel.hotelImages || []).map(i => i.urlHd || i.url).filter(Boolean);
-    while (imgs.length < 5) imgs.push(imgs[0] || 'assets/hotel-fallback-sm.webp');
+    while (imgs.length < 5) imgs.push(imgs[0] || '/assets/hotel-fallback-sm.webp');
     const n = imgs.length;
     const videoUrl = String(hotel.videoUrl || '').trim();
-    const tile0 = (videoUrl && !S.videoFailed) ? this.videoEl(videoUrl, imgs[0]) : this.imgEl(imgs[0], 'Hotel', null, 960);
+    const tile0 = (videoUrl && !S.videoFailed) ? this.videoEl(videoUrl, imgs[0]) : this.imgEl(imgs[0], 'Hotel', null, 960, true);
     const rating = Number(hotel.rating) || 0;
     const stars = Math.max(1, Math.min(5, Math.round(Number(hotel.stars || hotel.starRating) || 4)));
     const facilities = (hotel.hotelFacilities || hotel.facilities || []).map(f => ({ name: typeof f === 'string' ? f : f.name })).filter(f => f.name);

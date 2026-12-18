@@ -64,7 +64,7 @@ export default async function handler(req, res) {
   }
 
   if (!sessionToken) {
-    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+    res.setHeader('Cache-Control', 'public, max-age=120, s-maxage=300, stale-while-revalidate=600');
   } else {
     res.setHeader('Cache-Control', 'no-store');
   }

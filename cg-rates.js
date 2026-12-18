@@ -410,17 +410,26 @@
     return row;
   }
 
+  function _extractSnapshotTs(rawText) {
+    if (typeof rawText === 'string') {
+      const m = rawText.match(/^\s*\{\s*"ts"\s*:\s*(\d+)/);
+      if (m) return Number(m[1]) || 0;
+    }
+    try {
+      const parsed = JSON.parse(rawText || '{}');
+      return Number(parsed.ts) || 0;
+    } catch (e) {
+      return 0;
+    }
+  }
+
   function _evictOldSnapshots(storage) {
     try {
       const entries = [];
       for (let i = 0; i < storage.length; i++) {
         const k = storage.key(i);
         if (!k || k.indexOf(CG_RATE_SNAP_PREFIX) !== 0) continue;
-        let ts = 0;
-        try {
-          const parsed = JSON.parse(storage.getItem(k) || '{}');
-          ts = Number(parsed.ts) || 0;
-        } catch (e) { ts = 0; }
+        const ts = _extractSnapshotTs(storage.getItem(k));
         entries.push({ k: k, ts: ts });
       }
       entries.sort(function (a, b) { return a.ts - b.ts; });
@@ -510,42 +519,51 @@
     return parsed.raw;
   }
 
+  const _inFlightStableRates = Object.create(null);
+
   async function _postHotelRates(body) {
     const init = {
       method: 'POST',
       headers: { 'accept': 'application/json', 'content-type': 'application/json' },
       body: JSON.stringify(body)
     };
-    const res = typeof global.cgApiFetch === 'function'
-      ? await global.cgApiFetch('/hotels/rates', init)
-      : await fetch('/api/liteapi/hotels/rates', init);
-    if (!res) return { ok: false, json: null };
-    let json = null;
-    try {
-      if (typeof res.json === 'function') {
-        json = await res.json();
-      } else if (typeof res.text === 'function') {
-        const text = await res.text();
-        json = text ? JSON.parse(text) : null;
-      }
-    } catch (e) {
-      json = null;
+    let ctl = null;
+    let timer = null;
+    const useCgApi = typeof global.cgApiFetch === 'function';
+    if (!useCgApi && typeof AbortController === 'function' && typeof setTimeout === 'function') {
+      ctl = new AbortController();
+      const budgetMs = Math.max(12000, ((Number(body && body.timeout) || 10) + 4) * 1000);
+      timer = setTimeout(function () { try { ctl.abort(); } catch (e) {} }, budgetMs);
+      init.signal = ctl.signal;
     }
-    return { ok: Boolean(res.ok), json: json };
+    try {
+      const res = useCgApi
+        ? await global.cgApiFetch('/hotels/rates', init)
+        : await fetch('/api/liteapi/hotels/rates', init);
+      if (!res) return { ok: false, json: null, fallbackTried: false };
+      const fallbackTried = Boolean(
+        res.headers &&
+        typeof res.headers.get === 'function' &&
+        res.headers.get('x-cg-rates-fallback-tried') === '1'
+      );
+      let json = null;
+      try {
+        if (typeof res.json === 'function') {
+          json = await res.json();
+        } else if (typeof res.text === 'function') {
+          const text = await res.text();
+          json = text ? JSON.parse(text) : null;
+        }
+      } catch (e) {
+        json = null;
+      }
+      return { ok: Boolean(res.ok), json: json, fallbackTried: fallbackTried };
+    } finally {
+      if (timer && typeof clearTimeout === 'function') clearTimeout(timer);
+    }
   }
 
-  async function cgFetchStableHotelRates(hotelId, checkin, checkout, adults, opts) {
-    const o = opts || {};
-    const cur = String(o.currency || 'USD').toUpperCase();
-    const nat = String(o.guestNationality || 'US').toUpperCase();
-    const adultCount = Number(adults) || 2;
-    const timeoutSec = Number(o.timeout) > 0 ? Number(o.timeout) : 10;
-
-    if (!o.bypassCache) {
-      const cached = cgLoadRateSnapshot(hotelId, checkin, checkout, adultCount, cur);
-      if (cached) return cached;
-    }
-
+  async function _runFetchStableHotelRates(hotelId, checkin, checkout, adultCount, cur, nat, timeoutSec, o) {
     const baseBody = {
       hotelIds: [String(hotelId)],
       checkin: String(checkin),
@@ -564,13 +582,14 @@
     try {
       resp = await _postHotelRates(firstBody);
     } catch (e) {
-      resp = { ok: false, json: null };
+      resp = { ok: false, json: null, fallbackTried: false };
     }
 
     let finalJson = resp && resp.ok ? resp.json : null;
     let valid = Boolean(finalJson && _extractValidHotelRow(finalJson, hotelId));
 
-    if (!valid && o.roomMapping) {
+    // Skip redundant client fallback when the proxy already ran the unmapped fallback.
+    if (!valid && o.roomMapping && !(resp && resp.fallbackTried)) {
       try {
         const fallbackBody = Object.assign({}, baseBody, { timeout: Math.max(10, timeoutSec) });
         const fbResp = await _postHotelRates(fallbackBody);
@@ -588,6 +607,35 @@
       return finalJson;
     }
     return finalJson;
+  }
+
+  async function cgFetchStableHotelRates(hotelId, checkin, checkout, adults, opts) {
+    const o = opts || {};
+    const cur = String(o.currency || 'USD').toUpperCase();
+    const nat = String(o.guestNationality || 'US').toUpperCase();
+    const adultCount = Number(adults) || 2;
+    const timeoutSec = Number(o.timeout) > 0 ? Number(o.timeout) : 10;
+
+    if (!o.bypassCache) {
+      const cached = cgLoadRateSnapshot(hotelId, checkin, checkout, adultCount, cur);
+      if (cached) return cached;
+    }
+
+    const flightKey = cgRateCacheKey(hotelId, checkin, checkout, adultCount, cur) +
+      ':' + nat + ':' + (o.roomMapping ? '1' : '0') + ':' + (o.includeHotelData ? '1' : '0');
+
+    if (!o.bypassCache && _inFlightStableRates[flightKey]) {
+      return _inFlightStableRates[flightKey];
+    }
+
+    const promise = _runFetchStableHotelRates(hotelId, checkin, checkout, adultCount, cur, nat, timeoutSec, o);
+    if (!o.bypassCache) {
+      _inFlightStableRates[flightKey] = promise;
+      promise.finally(function () {
+        if (_inFlightStableRates[flightKey] === promise) delete _inFlightStableRates[flightKey];
+      });
+    }
+    return promise;
   }
 
   global.cgNights = cgNights;

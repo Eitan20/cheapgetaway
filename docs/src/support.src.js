@@ -155,7 +155,7 @@
     runtime.markFetched(rootName);
     runtime.setRootName(rootName);
     runtime.adoptParsed(rootName, parsed);
-    if (!window.__resources) {
+    if (!window.__resources && window.parent !== window) {
       fetch(location.href).then((res) => res.ok ? res.text() : "").then((t) => {
         const raw = t ? parseDcText(t) : null;
         if (raw?.template) runtime.updateHtml(rootName, raw.template);
@@ -175,6 +175,10 @@
     const entry = runtime.registry.get(rootName);
     function StandaloneRoot() {
       const [, setTick] = React.useState(0);
+      React.useLayoutEffect(() => {
+        const shell = doc.getElementById("cg-boot-shell");
+        if (shell) shell.remove();
+      }, []);
       React.useEffect(() => {
         const sub = () => setTick((n) => n + 1);
         entry.subs.add(sub);
@@ -369,6 +373,47 @@
     }
     return o;
   }
+  var DOM_ATTR_MAP = {
+    class: "className",
+    for: "htmlFor",
+    defaultvalue: "defaultValue",
+    defaultchecked: "defaultChecked",
+    readonly: "readOnly",
+    tabindex: "tabIndex",
+    maxlength: "maxLength",
+    minlength: "minLength",
+    autocomplete: "autoComplete",
+    autofocus: "autoFocus",
+    spellcheck: "spellCheck",
+    novalidate: "noValidate",
+    contenteditable: "contentEditable",
+    colspan: "colSpan",
+    rowspan: "rowSpan",
+    srcset: "srcSet",
+    crossorigin: "crossOrigin",
+    fetchpriority: "fetchPriority",
+    playsinline: "playsInline",
+    autoplay: "autoPlay",
+    viewbox: "viewBox",
+    preserveaspectratio: "preserveAspectRatio"
+  };
+  var BOOLEAN_PROPS = new Set([
+    "defaultChecked",
+    "checked",
+    "disabled",
+    "required",
+    "readOnly",
+    "autoFocus",
+    "noValidate",
+    "multiple",
+    "selected",
+    "hidden",
+    "playsInline",
+    "autoPlay",
+    "muted",
+    "loop",
+    "controls"
+  ]);
   function compileAttr(raw) {
     const whole = raw.match(/^\s*\{\{([\s\S]+?)\}\}\s*$/);
     if (whole) {
@@ -379,7 +424,10 @@
       const parts = raw.split(/\{\{([\s\S]+?)\}\}/g);
       return (vals) => parts.map((s, i) => i & 1 ? resolve(vals, s) ?? "" : s).join("");
     }
-    return () => raw;
+    const fn = () => raw;
+    fn.__static = true;
+    fn.__value = raw;
+    return fn;
   }
 
   // src/compile.ts
@@ -404,8 +452,7 @@
         if (key.includes("-") && !(kind === "x-import" && (key.startsWith("aria-") || key.startsWith("data-"))))
           key = kebabToCamel(key);
       } else {
-        if (key === "class") key = "className";
-        else if (key === "for") key = "htmlFor";
+        if (DOM_ATTR_MAP[key]) key = DOM_ATTR_MAP[key];
         else if (key.startsWith("on"))
           key = EVENT_MAP[key] || "on" + key[2].toUpperCase() + key.slice(3);
       }
@@ -439,16 +486,19 @@
     const tpl = document.createElement("template");
     //! nosemgrep: direct-inner-html-assignment
     tpl.innerHTML = encodeCase(html);
-    let tplN = 0;
-    (function stamp(node) {
-      if (node.nodeType === Node.ELEMENT_NODE) {
-        node.setAttribute("data-dc-tpl", String(tplN++));
-      }
-      for (const c of node.childNodes) stamp(c);
-    })(tpl.content);
+    const isEmbedded = window.parent !== window;
+    if (isEmbedded) {
+      let tplN = 0;
+      (function stamp(node) {
+        if (node.nodeType === Node.ELEMENT_NODE) {
+          node.setAttribute("data-dc-tpl", String(tplN++));
+        }
+        for (const c of node.childNodes) stamp(c);
+      })(tpl.content);
+    }
     const builders = walkChildren(tpl.content, host);
     const render = ((vals, ctx) => builders.map((b, i) => b(vals || {}, ctx, i)));
-    render.__annotated = tpl.innerHTML;
+    if (isEmbedded) render.__annotated = tpl.innerHTML;
     return render;
   }
   function walkChildren(node, host) {
@@ -689,17 +739,43 @@
   var NOT_INLINE_SELECTOR = ":not(" + [...INLINE_TEXT_TAGS].join(",") + ")";
   function walkElement(el, host) {
     const realTag = RAW_UNWRAP[el.localName] || el.localName;
-    const tplId = el.getAttribute("data-dc-tpl");
-    const inlineOnly = el.childNodes.length > 0 && !NEVER_CONTENT_KEYED.has(realTag) && el.querySelector(NOT_INLINE_SELECTOR) === null;
+    const isEmbedded = window.parent !== window;
+    const tplId = isEmbedded ? el.getAttribute("data-dc-tpl") : void 0;
+    const inlineOnly = isEmbedded && el.childNodes.length > 0 && !NEVER_CONTENT_KEYED.has(realTag) && el.querySelector(NOT_INLINE_SELECTOR) === null;
     const keySuffix = inlineOnly ? "|" + contentKey(el) : "";
     const { propGetters, pseudoClasses } = collectProps(el, "dom", host);
+    const staticProps = {};
+    if (tplId !== void 0) staticProps["data-dc-tpl"] = tplId;
+    const dynProps = [];
+    let dynClassName = null;
+    for (let i = 0; i < propGetters.length; i++) {
+      const [k, g] = propGetters[i];
+      if (g.__static) {
+        let v = g.__value;
+        if (k === "style" && typeof v === "string") v = cssToObj(v);
+        else if (v === "" && BOOLEAN_PROPS.has(k)) v = true;
+        staticProps[k] = v;
+      } else if (k === "className") {
+        dynClassName = g;
+      } else {
+        dynProps.push([k, g]);
+      }
+    }
+    const pseudoSuffix = pseudoClasses.length ? pseudoClasses.join(" ") : "";
+    if (!dynClassName && pseudoSuffix) {
+      staticProps.className = staticProps.className ? staticProps.className + " " + pseudoSuffix : pseudoSuffix;
+    }
     const kids = walkChildren(el, host);
-    return (vals, ctx, key) => {
-      const props = {
-        key: key + keySuffix,
-        "data-dc-tpl": tplId
+    if (!dynProps.length && !dynClassName) {
+      return (vals, ctx, key) => {
+        const props = Object.assign({ key: key + keySuffix }, staticProps);
+        return h(realTag, props, ...kids.map((b, j) => b(vals, ctx, j)));
       };
-      for (const [k, g] of propGetters) {
+    }
+    return (vals, ctx, key) => {
+      const props = Object.assign({ key: key + keySuffix }, staticProps);
+      for (let i = 0; i < dynProps.length; i++) {
+        const [k, g] = dynProps[i];
         let v = g(vals);
         if (k === "style" && typeof v === "string") v = cssToObj(v);
         if ((k === "value" || k === "checked") && v === void 0) {
@@ -707,8 +783,9 @@
         }
         props[k] = v;
       }
-      if (pseudoClasses.length) {
-        props.className = [props.className, ...pseudoClasses].filter(Boolean).join(" ");
+      if (dynClassName) {
+        const cv = dynClassName(vals);
+        props.className = pseudoSuffix ? (cv ? cv + " " + pseudoSuffix : pseudoSuffix) : cv;
       }
       return h(realTag, props, ...kids.map((b, j) => b(vals, ctx, j)));
     };
@@ -1626,14 +1703,25 @@
       document.head.appendChild(s);
     });
   }
+  var REACT_LOCAL_URL = "/assets/vendor/react.production.min.js";
+  var REACT_DOM_LOCAL_URL = "/assets/vendor/react-dom.production.min.js";
+  function loadScriptWithFallback(localSrc, cdnSrc, integrity) {
+    return loadScript(localSrc, integrity).catch(() => loadScript(cdnSrc, integrity));
+  }
   function loadReactUmd() {
     const w = window;
     if (w.React && w.ReactDOM) return Promise.resolve();
-    const react = cdnScriptFor(REACT_URL, REACT_SRI);
-    const reactDom = cdnScriptFor(REACT_DOM_URL, REACT_DOM_SRI);
+    if (w.__resources) {
+      const react = cdnScriptFor(REACT_URL, REACT_SRI);
+      const reactDom = cdnScriptFor(REACT_DOM_URL, REACT_DOM_SRI);
+      return Promise.all([
+        loadScript(react.src, react.integrity),
+        loadScript(reactDom.src, reactDom.integrity)
+      ]).then(() => void 0);
+    }
     return Promise.all([
-      loadScript(react.src, react.integrity),
-      loadScript(reactDom.src, reactDom.integrity)
+      loadScriptWithFallback(REACT_LOCAL_URL, REACT_URL, REACT_SRI),
+      loadScriptWithFallback(REACT_DOM_LOCAL_URL, REACT_DOM_URL, REACT_DOM_SRI)
     ]).then(() => void 0);
   }
   function init() {
@@ -1667,16 +1755,8 @@
       },
       __dcStreaming: (name) => streams.live(name),
       __dcSetProps: (name, overrides) => runtime.setProps(name, overrides),
-      /** Name of the component currently mounted as the page root — DC tools
-       *  push their template-stream here when targeting "the open page". */
       __dcRootName: () => rootName,
-      /** Editor bridge — the encoded, `data-dc-tpl`-annotated template source.
-       *  The host editor parses this into its own template DOM so it can map a
-       *  rendered node (carrying the same `data-dc-tpl`) back to the source
-       *  node that emitted it. Returns the encoded form (`sc-camel-*` attrs,
-       *  `<sc-raw-*>`/`<sc-helmet>` tags); the editor decodes on serialize. */
       __dcAnnotatedTemplate: (name) => runtime.annotatedTemplate(name),
-      /** Editor bridge — the *original* (decoded) template source. */
       __dcTemplateSource: (name) => runtime.templateSource(name),
       __dcBoot: () => {
         rootName = boot(runtime, document) ?? rootName;
@@ -1684,8 +1764,6 @@
       },
       __dcRegistry: runtime.registry.entries,
       getDC: (name) => runtime.getDC(name),
-      // `DCLogic` is the documented base class name; `StreamableLogic` is the
-      // implementation alias kept for any project that already references it.
       DCLogic: runtime.StreamableLogic,
       StreamableLogic: runtime.StreamableLogic
     };
@@ -1695,8 +1773,12 @@
     else document.addEventListener("DOMContentLoaded", () => api.__dcBoot());
   }
   hideRawTemplate();
-  loadReactUmd().then(init).catch((err) => {
-    console.error("[dc] failed to load React or boot:", err);
-    throw err;
-  });
+  if (window.React && window.ReactDOM) {
+    init();
+  } else {
+    loadReactUmd().then(init).catch((err) => {
+      console.error("[dc] failed to load React or boot:", err);
+      throw err;
+    });
+  }
 })();

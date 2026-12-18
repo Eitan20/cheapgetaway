@@ -14,29 +14,43 @@
 <meta name="twitter:title" content="Checkout — cheapgetaway.com">
 <meta name="twitter:description" content="Complete your hotel booking securely. Review your room, dates, and member price before confirming your reservation on cheapgetaway.com.">
 <meta name="twitter:image" content="https://www.cheapgetaway.com/assets/hero-stays.webp">
-<link rel="preconnect" href="https://unpkg.com" crossorigin>
-<link rel="preload" as="script" crossorigin href="https://unpkg.com/react@18.3.1/umd/react.production.min.js">
-<link rel="preload" as="script" crossorigin href="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js">
-<script src="./support.js?v=116" defer></script>
+<link rel="icon" href="/assets/favicon-32.png" sizes="32x32">
+<link rel="preconnect" href="https://payment-wrapper.liteapi.travel" crossorigin>
+<script id="cg-boot">
+try{
+  var __sp=new URLSearchParams(location.search);
+  if(__sp.get('return')!=='1'){
+    var __hid=__sp.get('hotelId')||'lp1a278';
+    var __iso=function(o){var d=new Date();d.setDate(d.getDate()+o);return d.toISOString().split('T')[0];};
+    var __ci=__sp.get('checkin')||__iso(14);
+    var __co=__sp.get('checkout')||__iso(17);
+    var __ad=Number(__sp.get('adults')||2);
+    window.__cgBoot={
+      hotelId:__hid,checkin:__ci,checkout:__co,adults:__ad,
+      hotel:fetch('/api/liteapi/data/hotel?hotelId='+encodeURIComponent(__hid),{headers:{accept:'application/json'}}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;}),
+      env:fetch('/api/liteapi/__env',{headers:{accept:'application/json'}}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;}),
+      rates:fetch('/api/liteapi/hotels/rates',{method:'POST',headers:{accept:'application/json','content-type':'application/json'},body:JSON.stringify({hotelIds:[__hid],checkin:__ci,checkout:__co,occupancies:[{adults:__ad}],currency:'USD',guestNationality:'US',roomMapping:true,timeout:10})}).then(function(r){
+        var fbTried=r.headers&&r.headers.get&&r.headers.get('x-cg-rates-fallback-tried')==='1';
+        return r.ok?r.json().then(function(j){return {ok:true,json:j,fbTried:fbTried};}).catch(function(){return null;}):null;
+      }).catch(function(){return null;})
+    };
+  }
+}catch(e){}
+</script>
+<script src="/assets/vendor/react.production.min.js" defer></script>
+<script src="/assets/vendor/react-dom.production.min.js" defer></script>
+<script src="./support.js?v=117" defer></script>
 <script src="./cg-api.js?v=116" defer></script>
 <script src="./cg-rates.js?v=119" defer></script>
 <script src="./cg-meta.js?v=3" defer></script>
 <script src="./cg-analytics.js?v=1" defer></script>
-<style>x-dc{display:none}</style>
-<!-- Google Fonts live in the real document head, NOT in the x-dc helmet block:
-     the dc runtime de-dupes helmet link tags by href alone, so the rel=preload and
-     rel=stylesheet pair collide and the stylesheet is silently dropped.
-     See createHelmetManager in docs/src/support.src.js. -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" media="print" onload="this.media='all'">
-<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap"></noscript>
-</head>
-<body>
-<x-dc>
-<helmet>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap"></noscript>
 <style>
+  x-dc{display:none}
   @font-face{font-family:'Nunito Fallback';src:local('Arial');ascent-override:101.1%;descent-override:35.3%;line-gap-override:0%;size-adjust:98.4%;}
   html,body{margin:0;padding:0;background:#f6f7fb;font-family:'Nunito','Nunito Fallback',sans-serif;color:#0b0f1f;}
   a{color:#0e1556;text-decoration:none;}
@@ -44,7 +58,7 @@
   *{box-sizing:border-box;}
   input,button,select{font-family:'Nunito','Nunito Fallback',sans-serif;}
   input:focus{outline:none;}
-  @keyframes cg-shimmer{0%{background-position:-400px 0;}100%{background-position:400px 0;}}
+  @keyframes cg-shimmer{0%,100%{opacity:1;}50%{opacity:0.45;}}
   @keyframes cg-spin{to{transform:rotate(360deg);}}
   #cg-payment-target{width:100%;min-height:220px;}
   #cg-payment-target iframe{width:100%!important;max-width:100%!important;}
@@ -52,20 +66,24 @@
   .cg-co-maincol{flex:1.55 1 420px;min-width:0;display:flex;flex-direction:column;gap:18px;}
   .cg-co-aside{flex:1 1 320px;min-width:0;position:sticky;top:80px;display:flex;flex-direction:column;gap:16px;}
   .cg-co-photo{height:150px;background:#e8eaf2;overflow:hidden;}
-  .cg-co-hotelmeta{padding:18px 20px 0;}
+  .cg-co-hotelmeta{padding:18px 20px 0;min-height:76px;}
   .cg-co-summary-body{padding:14px 20px 20px;display:flex;flex-direction:column;gap:12px;}
+  .cg-co-pricewrap{border-top:1.5px solid rgba(14,21,86,0.08);padding-top:12px;display:flex;flex-direction:column;gap:8px;min-height:164px;}
+  .cg-co-ratenote{min-height:60px;display:flex;align-items:center;}
   .cg-co-steps{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12.5px;font-weight:800;}
   .cg-co-step-sep{width:20px;height:1.5px;background:rgba(14,21,86,0.16);display:inline-block;}
   @media (max-width:860px){
     .cg-co-grid{flex-direction:column;gap:16px;}
     .cg-co-grid.cg-co-grid-details{flex-direction:column-reverse;}
     .cg-co-maincol,.cg-co-aside{flex:1 1 auto;width:100%;position:static;}
+    .cg-co-pricewrap{min-height:200px;}
+    .cg-co-ratenote{min-height:80px;}
   }
   @media (max-width:768px){
+    .cg-co-nav{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:#fff!important;}
     .cg-co-navwrap{padding:10px 16px!important;}
     main.cg-checkout-main{padding:14px 16px 64px!important;}
     #cg-payment-target{width:100%;}
-    /* 16px keeps iOS from zooming the viewport when a guest field gets focus */
     #cg-co-first,#cg-co-last,#cg-co-email,#cg-co-phone{font-size:16px!important;}
     .cg-co-logo{min-height:44px;}
     .cg-co-logo img{height:34px!important;}
@@ -77,18 +95,43 @@
     .cg-co-card{padding:20px 18px!important;}
     .cg-co-summary-head{display:flex;align-items:center;gap:12px;padding:16px 16px 0;}
     .cg-co-photo{width:76px;height:76px;border-radius:12px;flex-shrink:0;}
-    .cg-co-hotelmeta{padding:0!important;min-width:0;flex:1;}
+    .cg-co-hotelmeta{padding:0!important;min-width:0;flex:1;min-height:76px;display:flex;flex-direction:column;justify-content:center;}
     .cg-co-summary-body{padding:12px 16px 16px!important;}
     .cg-co-cta{width:100%!important;justify-content:center;text-align:center;min-height:52px;font-size:16px!important;padding:15px 20px!important;}
     .cg-co-tax,.cg-co-propnote,.cg-co-pricesub{font-size:12px!important;}
     .cg-co-trust{padding:12px 14px!important;}
   }
 </style>
-</helmet>
+</head>
+<body>
+<div id="cg-boot-shell">
+  <nav class="cg-co-nav" style="position:sticky;top:0;z-index:50;background:#fff;border-bottom:1px solid rgba(14,21,86,0.06);">
+    <div class="cg-co-navwrap" style="max-width:1100px;margin:0 auto;padding:12px 24px;display:flex;align-items:center;justify-content:space-between;gap:16px;">
+      <a href="/" class="cg-co-logo" style="display:flex;align-items:center;"><img src="/assets/cg-logo.webp" alt="cheapgetaway.com" width="400" height="100" fetchpriority="high" decoding="async" style="height:40px;width:auto;display:block;"></a>
+      <span style="font-size:13px;font-weight:800;color:#0d7a4d;white-space:nowrap;">Secure checkout</span>
+    </div>
+  </nav>
+  <main class="cg-checkout-main" style="max-width:1100px;margin:0 auto;padding:20px 24px 80px;display:flex;flex-direction:column;gap:16px;">
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      <span class="cg-co-back" style="font-size:13px;font-weight:800;color:#52586b;">Back to hotel</span>
+      <h1 class="cg-co-h1" style="margin:0;font-size:26px;font-weight:900;color:#0e1556;">Complete your booking</h1>
+    </div>
+    <div class="cg-co-grid cg-co-grid-details">
+      <section class="cg-co-maincol">
+        <div class="cg-co-ratenote" style="background:rgba(56,182,255,0.08);border:1.5px solid rgba(56,182,255,0.35);border-radius:12px;padding:11px 16px;font-size:13px;font-weight:700;color:#0e1556;">Checking the live rate for your dates…</div>
+        <div class="cg-co-card" style="background:#fff;border-radius:20px;padding:26px;min-height:310px;box-shadow:0 8px 24px rgba(14,21,86,0.06);"></div>
+      </section>
+      <aside class="cg-co-aside">
+        <div style="background:#fff;border-radius:20px;min-height:420px;box-shadow:0 8px 24px rgba(14,21,86,0.06);"></div>
+      </aside>
+    </div>
+  </main>
+</div>
+<x-dc>
 
-<nav style="position:sticky;top:0;z-index:50;background:rgba(255,255,255,0.94);backdrop-filter:blur(12px);border-bottom:1px solid rgba(14,21,86,0.06);">
+<nav class="cg-co-nav" style="position:sticky;top:0;z-index:50;background:rgba(255,255,255,0.94);backdrop-filter:blur(12px);border-bottom:1px solid rgba(14,21,86,0.06);">
   <div class="cg-co-navwrap" style="max-width:1100px;margin:0 auto;padding:12px 24px;display:flex;align-items:center;justify-content:space-between;gap:16px;">
-    <a href="/" class="cg-co-logo" style="display:flex;align-items:center;"><img src="assets/cg-logo.png" alt="cheapgetaway.com" width="2000" height="500" style="height:40px; width:auto;display:block;"></a>
+    <a href="/" class="cg-co-logo" style="display:flex;align-items:center;"><img src="/assets/cg-logo.webp" alt="cheapgetaway.com" width="400" height="100" fetchpriority="high" decoding="async" style="height:40px; width:auto;display:block;"></a>
     <div style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:800;color:#0d7a4d;">
       <span style="display:flex;align-items:center;gap:6px;white-space:nowrap;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0d7a4d" stroke-width="2.4" stroke-linecap="round"><rect x="4" y="10" width="16" height="11" rx="2.5"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg>Secure checkout</span>
     </div>
@@ -116,7 +159,7 @@
   <div class="{{ gridClass }}">
   <section class="cg-co-maincol">
     <sc-if value="{{ rateNote }}" hint-placeholder-val="">
-      <div style="background:{{ rateNoteBg }};border:1.5px solid {{ rateNoteBorder }};border-radius:12px;padding:11px 16px;font-size:13px;font-weight:700;color:#0e1556;line-height:1.45;">{{ rateNote }}</div>
+      <div class="cg-co-ratenote" style="background:{{ rateNoteBg }};border:1.5px solid {{ rateNoteBorder }};border-radius:12px;padding:11px 16px;font-size:13px;font-weight:700;color:#0e1556;line-height:1.45;">{{ rateNote }}</div>
     </sc-if>
 
     <sc-if value="{{ priceUpdatedNote }}" hint-placeholder-val="">
@@ -129,14 +172,14 @@
         <h2 style="margin:0;font-size:17px;font-weight:900;color:#0e1556;">Guest details</h2>
         <div style="display:flex;gap:14px;flex-wrap:wrap;">
           <label style="flex:1 1 200px;display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#52586b;">First name
-            <input id="cg-co-first" type="text" autocomplete="given-name" placeholder="First name" style="border:1.5px solid rgba(14,21,86,0.15);border-radius:12px;padding:12px 15px;font-size:15px;font-weight:700;color:#0b0f1f;background:#f6f7fb;" style-focus="border-color:#38b6ff;background:#fff;">
+            <input id="cg-co-first" type="text" autocomplete="given-name" placeholder="First name" onFocus="{{ warmPaymentSdk }}" style="border:1.5px solid rgba(14,21,86,0.15);border-radius:12px;padding:12px 15px;font-size:15px;font-weight:700;color:#0b0f1f;background:#f6f7fb;" style-focus="border-color:#38b6ff;background:#fff;">
           </label>
           <label style="flex:1 1 200px;display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#52586b;">Last name
             <input id="cg-co-last" type="text" autocomplete="family-name" placeholder="Last name" style="border:1.5px solid rgba(14,21,86,0.15);border-radius:12px;padding:12px 15px;font-size:15px;font-weight:700;color:#0b0f1f;background:#f6f7fb;" style-focus="border-color:#38b6ff;background:#fff;">
           </label>
         </div>
         <label style="display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#52586b;">Email — your confirmation goes here
-          <input id="cg-co-email" type="email" autocomplete="email" placeholder="you@email.com" style="border:1.5px solid rgba(14,21,86,0.15);border-radius:12px;padding:12px 15px;font-size:15px;font-weight:700;color:#0b0f1f;background:#f6f7fb;" style-focus="border-color:#38b6ff;background:#fff;">
+          <input id="cg-co-email" type="email" autocomplete="email" placeholder="you@email.com" onFocus="{{ warmPaymentSdk }}" style="border:1.5px solid rgba(14,21,86,0.15);border-radius:12px;padding:12px 15px;font-size:15px;font-weight:700;color:#0b0f1f;background:#f6f7fb;" style-focus="border-color:#38b6ff;background:#fff;">
         </label>
         <label style="display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#52586b;">Phone (optional)
           <input id="cg-co-phone" type="tel" autocomplete="tel" placeholder="+1 555 000 0000" style="border:1.5px solid rgba(14,21,86,0.15);border-radius:12px;padding:12px 15px;font-size:15px;font-weight:700;color:#0b0f1f;background:#f6f7fb;" style-focus="border-color:#38b6ff;background:#fff;">
@@ -221,7 +264,7 @@
         <div class="cg-co-hotelmeta">
           <div style="color:#ffb400;font-size:12px;letter-spacing:1.5px;">{{ starsRow }}</div>
           <h3 style="margin:3px 0 0;font-size:16px;font-weight:900;color:#0e1556;line-height:1.3;">{{ hotelName }}</h3>
-          <p style="margin:3px 0 0;font-size:12.5px;color:#52586b;font-weight:600;line-height:1.35;">{{ addressLine }}</p>
+          <p style="margin:3px 0 0;font-size:12.5px;color:#52586b;font-weight:600;line-height:1.35;min-height:17px;">{{ addressLine }}</p>
         </div>
       </div>
       <div class="cg-co-summary-body">
@@ -233,7 +276,7 @@
           <div style="display:flex;justify-content:space-between;gap:12px;"><span style="color:#52586b;flex-shrink:0;">Guests</span><span style="white-space:nowrap;">{{ guestsLabel }}</span></div>
           <div style="display:flex;justify-content:space-between;gap:12px;"><span style="color:#52586b;flex-shrink:0;">Policy</span><span style="color:{{ refundColor }};white-space:nowrap;">{{ refundLabel }}</span></div>
         </div>
-        <div style="border-top:1.5px solid rgba(14,21,86,0.08);padding-top:12px;display:flex;flex-direction:column;gap:8px;">
+        <div class="cg-co-pricewrap">
           <div class="cg-co-pricesub" style="font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#52586b;">Your price summary</div>
           <sc-if value="{{ hasBreakdown }}" hint-placeholder-val="">
             <div class="cg-co-row" style="display:flex;justify-content:space-between;gap:10px;font-size:13.5px;font-weight:700;"><span style="color:#52586b;">{{ roomSubtotalLabel }}</span><span style="color:#0b0f1f;white-space:nowrap;">{{ roomSubtotalValue }}</span></div>
@@ -390,15 +433,19 @@ class Component extends DCLogic {
     this.syncPageMeta(null, P);
     const qp = new URLSearchParams(window.location.search);
 
-    // Return leg: the payment partner redirected the browser back here after a
-    // card submission. Skip details/payment and go straight to /rates/book.
     if (qp.get('return') === '1' && qp.get('prebookId') && qp.get('transactionId')) {
       this.startBooking(qp.get('prebookId'), qp.get('transactionId'));
       return;
     }
 
-    // Hydrate the itemized taxes & fees breakdown immediately from the hotel-detail
-    // sessionStorage snapshot while the live offer lookup confirms availability.
+    const boot = (typeof window !== 'undefined' && window.__cgBoot &&
+      window.__cgBoot.hotelId === P.hotelId &&
+      window.__cgBoot.checkin === P.checkin &&
+      window.__cgBoot.checkout === P.checkout &&
+      window.__cgBoot.adults === P.adults) ? window.__cgBoot : null;
+    if (boot) window.__cgBoot = null;
+    this._envPromise = (boot && boot.env) ? boot.env : null;
+
     this._snapOfferId = null;
     if (typeof cgLoadRateSnapshot === 'function' && typeof cgRateBreakdown === 'function') {
       const snap = cgLoadRateSnapshot(P.hotelId, P.checkin, P.checkout, P.adults, 'USD');
@@ -414,15 +461,17 @@ class Component extends DCLogic {
       }
     }
 
-    // Normal entry: load hotel for the sidebar, then find the matching live offer.
-    this.api('/data/hotel?hotelId=' + encodeURIComponent(P.hotelId))
+    const hotelPromise = (boot && boot.hotel)
+      ? boot.hotel.then(r => r || this.api('/data/hotel?hotelId=' + encodeURIComponent(P.hotelId)))
+      : this.api('/data/hotel?hotelId=' + encodeURIComponent(P.hotelId));
+    hotelPromise
       .then(r => {
         const hotel = r.data || r;
         this.setState({ hotel });
         this.syncPageMeta(hotel, P);
       })
-      .catch(() => this.setState({ hotel: { name: 'Your hotel', address: '', city: '', stars: 4, hotelImages: [{ url: 'assets/hotel-fallback-sm.webp' }] } }));
-    this.findOffer(P);
+      .catch(() => this.setState({ hotel: { name: 'Your hotel', address: '', city: '', stars: 4, hotelImages: [{ url: '/assets/hotel-fallback-sm.webp' }] } }));
+    this.findOffer(P, boot && boot.rates ? boot.rates : null);
   }
 
   componentWillUnmount() { document.removeEventListener('click', this._navHandler, true); }
@@ -431,8 +480,13 @@ class Component extends DCLogic {
     if (this.state.phase === 'payment' && !this._paymentInit) this.initPayment();
   }
 
-  // ---- Details state: locate the offerId (no prebook on load) ----
-  async findOffer(P) {
+  warmPaymentSdk = () => {
+    if (this._sdkWarmed || typeof document === 'undefined') return;
+    this._sdkWarmed = true;
+    this.loadScript('https://payment-wrapper.liteapi.travel/dist/liteAPIPayment.js?v=a1').catch(() => {});
+  };
+
+  async findOffer(P, bootRates) {
     try {
       const baseBody = {
         hotelIds: [P.hotelId], checkin: P.checkin, checkout: P.checkout,
@@ -441,12 +495,30 @@ class Component extends DCLogic {
       };
       const getRow = (res) => (res && Array.isArray(res.data) && (res.data.find(x => x && String(x.hotelId) === String(P.hotelId)) || res.data[0])) || null;
       let r = null;
-      try {
-        r = await this.api('/hotels/rates', { method: 'POST', body: JSON.stringify({ ...baseBody, roomMapping: true }) });
-      } catch (e) { r = null; }
+      let fallbackAlreadyTried = false;
+      if (bootRates) {
+        try {
+          const br = await bootRates;
+          if (br && br.ok && br.json) {
+            r = br.json;
+            fallbackAlreadyTried = !!br.fbTried;
+          }
+        } catch (e) { r = null; }
+      }
+      if (!r) {
+        try {
+          const res = await cgApiFetch('/hotels/rates', {
+            method: 'POST',
+            headers: { 'accept': 'application/json', 'content-type': 'application/json' },
+            body: JSON.stringify({ ...baseBody, roomMapping: true })
+          });
+          fallbackAlreadyTried = !!(res && res.headers && typeof res.headers.get === 'function' && res.headers.get('x-cg-rates-fallback-tried') === '1');
+          if (res && res.ok) r = await res.json();
+        } catch (e) { r = null; }
+      }
       let row = getRow(r);
       let roomTypes = (row && row.roomTypes) || [];
-      if (!roomTypes.length) {
+      if (!roomTypes.length && !fallbackAlreadyTried) {
         try {
           r = await this.api('/hotels/rates', { method: 'POST', body: JSON.stringify(baseBody) });
           row = getRow(r);
@@ -486,7 +558,6 @@ class Component extends DCLogic {
     return null;
   }
 
-  // ---- Continue → prebook → payment state ----
   async doPrebook() {
     if (this.state.submitting || !this.state.offerId) return;
     const v = (id) => (document.getElementById(id) || {}).value || '';
@@ -541,7 +612,6 @@ class Component extends DCLogic {
     }
   }
 
-  // ---- Payment state: mount the LiteAPI Payment SDK card form ----
   async initPayment() {
     if (this._paymentInit) return;
     this._paymentInit = true;
@@ -550,15 +620,13 @@ class Component extends DCLogic {
 
     const returnUrl = window.location.origin + '/checkout?return=1&prebookId=' + encodeURIComponent(pb.prebookId) + '&transactionId=' + encodeURIComponent(pb.transactionId);
 
-    // Pick the SDK publicKey from the proxy's key environment ('live' fallback).
-    let publicKey = 'live';
-    try {
-      const r = await cgApiFetch('/__env', { headers: { 'accept': 'application/json' } });
-      if (r.ok) { const j = await r.json(); publicKey = j && j.env === 'sandbox' ? 'sandbox' : 'live'; }
-    } catch (e) {}
+    const envPromise = (this._envPromise || cgApiFetch('/__env', { headers: { 'accept': 'application/json' } }).then(r => r.ok ? r.json() : null))
+      .catch(() => null);
+    const sdkPromise = this.loadScript('https://payment-wrapper.liteapi.travel/dist/liteAPIPayment.js?v=a1');
 
     try {
-      await this.loadScript('https://payment-wrapper.liteapi.travel/dist/liteAPIPayment.js?v=a1');
+      const [envJson] = await Promise.all([envPromise, sdkPromise]);
+      const publicKey = envJson && envJson.env === 'sandbox' ? 'sandbox' : 'live';
       if (!window.LiteAPIPayment) throw new Error('SDK missing');
       const target = document.getElementById('cg-payment-target');
       if (target) target.innerHTML = '';
@@ -739,18 +807,21 @@ class Component extends DCLogic {
       continueLabel: S.submitting ? 'Locking your rate…' : 'Continue to secure payment',
       continueOpacity: S.submitting ? '0.6' : '1',
       onContinue: () => this.doPrebook(),
+      warmPaymentSdk: this.warmPaymentSdk,
       errorMsg: detailsPhase ? S.error : '',
       sdkError: paymentPhase ? S.sdkError : '',
       onRetryPayment: () => { this._paymentInit = false; this.setState({ sdkError: '' }); },
       supportMailto: supportMailto,
       hotelImgEl: React.createElement('img', (() => {
+        const isVercel = /(?:^|\.)cheapgetaway\.com$|\.vercel\.app$/i.test((typeof location !== 'undefined' && location.hostname) || '');
         const isAbsImg = typeof cgImg === 'function' && typeof img === 'string' && /^https?:\/\//i.test(img);
-        const p = { src: (typeof cgImg === 'function') ? cgImg(img, 384) : img, alt: hotel.name || 'Hotel', loading: 'lazy', decoding: 'async', onError: (e) => { if (e.target.src !== img) { e.target.srcset = ''; e.target.src = img; } }, style: { width: '100%', height: '100%', objectFit: 'cover', display: 'block' } };
-        if (isAbsImg) { p.srcSet = [384, 640].map(x => cgImg(img, x) + ' ' + x + 'w').join(', '); p.sizes = '(max-width:768px) 33vw, 150px'; }
+        const useProxy = isAbsImg && isVercel;
+        const p = { src: useProxy ? cgImg(img, 384) : img, alt: hotel.name || 'Hotel', loading: 'eager', fetchPriority: 'high', decoding: 'async', onError: (e) => { if (e.target.src !== img) { e.target.srcset = ''; e.target.src = img; } }, style: { width: '100%', height: '100%', objectFit: 'cover', display: 'block' } };
+        if (useProxy) { p.srcSet = [384, 640].map(x => cgImg(img, x) + ' ' + x + 'w').join(', '); p.sizes = '(max-width:768px) 33vw, 150px'; }
         return p;
       })()),
       hotelName: hotel.name || 'Loading…', starsRow: '★★★★★'.slice(0, stars),
-      addressLine: [hotel.address, hotel.city].filter(Boolean).join(', '),
+      addressLine: [hotel.address, hotel.city].filter(Boolean).join(', ') || '\u00a0',
       roomName: P.room, board: P.board,
       checkinLabel: fmt(P.checkin), checkoutLabel: fmt(P.checkout),
       guestsLabel: P.adults + (P.adults === 1 ? ' adult' : ' adults'),

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<script src="/cg-meta.js?v=3"></script>
+<script src="/cg-meta.js?v=3" defer></script>
 <script src="/cg-analytics.js?v=1" defer></script>
 <title>Finding your hotel — cheapgetaway.com</title>
 <meta name="description" content="Paste any hotel link to unlock lower member rates for the exact same stay and dates on cheapgetaway.com.">
@@ -20,9 +20,9 @@
 <link rel="icon" href="/assets/favicon-32.png" sizes="32x32">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" media="print" onload="this.media='all'">
-<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap"></noscript>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap"></noscript>
 <style>
   @font-face{font-family:'Nunito Fallback';src:local('Arial');ascent-override:101.1%;descent-override:35.3%;line-gap-override:0%;size-adjust:98.4%;}
   :root{
@@ -59,8 +59,8 @@
     display:flex;
     flex-direction:column;
     align-items:center;
-    justify-content:center;
-    padding:28px 18px 52px;
+    justify-content:flex-start;
+    padding:clamp(24px, 6vh, 60px) 18px 52px;
     text-align:center;
   }
   .brand-link{
@@ -504,7 +504,6 @@
     height:88px;
     display:block;
     overflow:visible;
-    filter:drop-shadow(0 10px 16px rgba(14,21,86,0.13));
     animation:cgGentleBob 3.4s ease-in-out 1s infinite;
   }
   @keyframes cgCoinsIn{
@@ -727,10 +726,13 @@
     overflow:hidden;
   }
   .auto-fill{
-    width:0%;
+    width:100%;
     height:100%;
     border-radius:999px;
     background:linear-gradient(90deg, var(--sky), var(--indigo));
+    transform-origin:left center;
+    transform:scaleX(0);
+    will-change:transform;
   }
   .auto-meta{
     display:flex;
@@ -951,14 +953,13 @@
     box-shadow:0 8px 20px rgba(14,21,86,0.05);
   }
   .skel-box{
-    background:linear-gradient(90deg, #eceff6 25%, #f6f8fc 50%, #eceff6 75%);
-    background-size:200% 100%;
-    animation:cgShimmer 1.25s linear infinite;
+    background:#eceff6;
+    animation:cgShimmer 1.3s ease-in-out infinite;
   }
   .skel-img{width:100%;aspect-ratio:16 / 10;}
   .skel-line{height:12px;border-radius:6px;margin:12px 12px 8px;}
   .skel-line.short{width:55%;margin-top:0;margin-bottom:14px;}
-  @keyframes cgShimmer{0%{background-position:200% 0;}100%{background-position:-200% 0;}}
+  @keyframes cgShimmer{0%,100%{opacity:1;}50%{opacity:0.45;}}
 
   /* Unified Smart Bar Card */
   .smart-card{
@@ -1193,7 +1194,7 @@
 <body>
   <div class="wrap" id="app">
     <a href="/" class="brand-link" aria-label="cheapgetaway.com home">
-      <img class="logo" src="/assets/cg-logo.png" alt="cheapgetaway.com">
+      <img class="logo" src="/assets/cg-logo.webp" alt="cheapgetaway.com" width="400" height="100" fetchpriority="high" decoding="async">
     </a>
     <div id="panel" aria-live="polite">
       <div class="stage" id="stage-detect">
@@ -1217,7 +1218,7 @@
   var HAS_WIN = typeof window !== 'undefined';
   var HAS_DOC = typeof document !== 'undefined';
   var REDUCED = !!(HAS_WIN && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  var MATCH_HOLD_MS = 1150;
+  var MATCH_HOLD_MS = 450;
   var RATE_TIMEOUT_MS = 11000;
   var COMPETITOR_TIMEOUT_MS = 5800;
   var RATE_SNAPSHOT_TTL_MS = 600000;
@@ -1828,20 +1829,21 @@
         cancelLater(timer);
         var ok = !!(res && res.ok);
         var status = (res && typeof res.status === 'number') ? res.status : (ok ? 200 : 0);
+        var fbTried = !!(res && res.headers && typeof res.headers.get === 'function' && res.headers.get('x-cg-rates-fallback-tried') === '1');
         if (!res || typeof res.json !== 'function') {
-          resolve({ ok: ok, status: status, json: null, aborted: false });
+          resolve({ ok: ok, status: status, json: null, aborted: false, fbTried: fbTried });
           return;
         }
         res.json().then(function (j) {
-          resolve({ ok: ok, status: status, json: j, aborted: false });
+          resolve({ ok: ok, status: status, json: j, aborted: false, fbTried: fbTried });
         }).catch(function () {
-          resolve({ ok: ok, status: status, json: null, aborted: false });
+          resolve({ ok: ok, status: status, json: null, aborted: false, fbTried: fbTried });
         });
       }).catch(function () {
         if (done) return;
         done = true;
         cancelLater(timer);
-        resolve({ ok: false, status: 0, json: null, aborted: false });
+        resolve({ ok: false, status: 0, json: null, aborted: false, fbTried: false });
       });
     });
   }
@@ -1871,8 +1873,8 @@
         saveRateSnapshot(hotelId, effDates, numAdults, first.json, (best1 && best1.currency) || 'USD');
         return first.json;
       }
-      // If mapped lookup timed out completely, avoid doubling latency
-      if (first && first.aborted) return null;
+      // If mapped lookup timed out or proxy already tried unmapped fallback, avoid doubling latency
+      if (first && (first.aborted || first.fbTried)) return null;
       // Immediately retry once without roomMapping (recovers from 2001 / dropped rooms)
       return fetchJsonDetailed('/api/liteapi/hotels/rates', {
         method: 'POST',
@@ -2089,7 +2091,7 @@
       setLater(function () {
         panel.innerHTML = html;
         if (afterRender) afterRender();
-      }, 210);
+      }, 120);
     } else {
       panel.innerHTML = html;
       if (afterRender) afterRender();
@@ -2332,7 +2334,21 @@
 
       animateAmount(0, heroTripAmt, 760, '');
 
-      // Auto-advance timer with pause-on-hover/touch/toggle
+      // Warm next page (/hotel-detail document + hotel metadata API) during the 4.5s savings reveal
+      try {
+        if (HAS_DOC && document.head && typeof document.createElement === 'function') {
+          var pf = document.createElement('link');
+          pf.rel = 'prefetch';
+          pf.as = 'document';
+          pf.href = '/hotel-detail';
+          document.head.appendChild(pf);
+        }
+        if (hotelId && typeof fetch === 'function') {
+          fetch('/api/liteapi/data/hotel?hotelId=' + encodeURIComponent(hotelId), { headers: { accept: 'application/json' } }).catch(function () {});
+        }
+      } catch (ePf) {}
+
+      // Auto-advance timer with pause-on-hover/touch/toggle (GPU scaleX, stops rAF on pause)
       var paused = false;
       var userLockedPause = false;
       var elapsed = 0;
@@ -2345,24 +2361,30 @@
         if (autoBtnEl) autoBtnEl.textContent = paused ? 'Resume' : 'Pause';
       }
       function setPaused(val, lock, reason) {
-        paused = !!val;
+        var next = !!val;
+        paused = next;
         if (lock) userLockedPause = paused;
         lastTick = Date.now();
         updateAutoUi(reason);
+        if (paused) {
+          stopFrame(autoRaf);
+          autoRaf = null;
+        } else if (!redirected && !autoRaf) {
+          autoRaf = nextFrame(tickAuto);
+        }
       }
       function tickAuto() {
-        if (redirected) return;
+        autoRaf = null;
+        if (redirected || paused) return;
         var now = Date.now();
-        if (!paused) {
-          elapsed += Math.min(100, now - lastTick);
-          var pct = Math.min(100, (elapsed / AUTO_ADVANCE_MS) * 100);
-          if (fillEl && fillEl.style) fillEl.style.width = pct.toFixed(1) + '%';
-          if (elapsed >= AUTO_ADVANCE_MS) {
-            redirected = true;
-            saveRateSnapshot(hotelId, effDates, adults, rateJson, savings.currency);
-            goUrl(primaryHref, true);
-            return;
-          }
+        elapsed += Math.min(100, now - lastTick);
+        var ratio = Math.min(1, elapsed / AUTO_ADVANCE_MS);
+        if (fillEl && fillEl.style) fillEl.style.transform = 'scaleX(' + ratio.toFixed(4) + ')';
+        if (elapsed >= AUTO_ADVANCE_MS) {
+          redirected = true;
+          saveRateSnapshot(hotelId, effDates, adults, rateJson, savings.currency);
+          goUrl(primaryHref, true);
+          return;
         }
         lastTick = now;
         autoRaf = nextFrame(tickAuto);
@@ -2808,11 +2830,20 @@
   }
 
   var initialSrc = detectSourceInfo(raw, '', '');
-  if (HAS_WIN && typeof window.cgParseWrappedStayHint === 'function') {
-    var bootHint = window.cgParseWrappedStayHint(raw);
-    if (bootHint && (bootHint.hotelName || bootHint.cityName)) {
-      updateImportMeta(bootHint);
+  var apiMetaApplied = false;
+  function applyBootMetaHint() {
+    if (apiMetaApplied) return;
+    if (HAS_WIN && typeof window.cgParseWrappedStayHint === 'function') {
+      var bootHint = window.cgParseWrappedStayHint(raw);
+      if (bootHint && (bootHint.hotelName || bootHint.cityName)) {
+        updateImportMeta(bootHint);
+      }
     }
+  }
+  if (HAS_WIN && typeof window.cgParseWrappedStayHint === 'function') {
+    applyBootMetaHint();
+  } else if (HAS_DOC && typeof document.addEventListener === 'function') {
+    document.addEventListener('DOMContentLoaded', applyBootMetaHint, { once: true });
   }
   if (initialSrc.label && initialSrc.label !== 'the hotel site') {
     if (subEl) subEl.textContent = 'Looking up price on ' + initialSrc.label;
@@ -2828,6 +2859,7 @@
   }).then(function (res) {
     return res.json();
   }).then(function (data) {
+    apiMetaApplied = true;
     var srcInfo = detectSourceInfo(raw, data && data.source, data && data.sourceLabel);
     var domain = (data && data.sourceDomain) || srcInfo.domain || '';
     var matchType = (data && data.matchType) || '';

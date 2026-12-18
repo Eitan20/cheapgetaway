@@ -50,7 +50,11 @@ export default async function handler(req, res) {
   res.status(200).json({ ok: result.ok });
 }
 
+const GHL_TRACK_TIMEOUT_MS = 4000;
+
 async function tagContactInGhl(email, event, apiToken, locationId) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), GHL_TRACK_TIMEOUT_MS);
   try {
     const apiRes = await fetch(GHL_CONTACTS_API_URL, {
       method: 'POST',
@@ -63,7 +67,8 @@ async function tagContactInGhl(email, event, apiToken, locationId) {
         locationId: locationId,
         email: email,
         tags: [event]
-      })
+      }),
+      signal: ctl.signal
     });
 
     if (!apiRes.ok) {
@@ -76,6 +81,8 @@ async function tagContactInGhl(email, event, apiToken, locationId) {
   } catch (err) {
     console.error('GHL contacts API tag upsert fetch failed', err);
     return { ok: false };
+  } finally {
+    clearTimeout(timer);
   }
 }
 

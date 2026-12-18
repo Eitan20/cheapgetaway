@@ -22,18 +22,30 @@ const ALLOWED_METHODS = ['GET', 'POST', 'PUT'];
 
 const RATES_CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
 const RATES_CACHE_MAX_ENTRIES = 400;
+const READ_CACHE_MAX_ENTRIES = 500;
 const DEFAULT_RATES_TIMEOUT_SEC = 8;
 const RETRY_RATES_TIMEOUT_SEC = 10;
 const RETRY_BACKOFF_MS = 250;
+const TOTAL_RATES_BUDGET_MS = 8500; // safe under Vercel Hobby 10s default
+const MIN_RETRY_BUDGET_MS = 1800;
+const BOOKING_FETCH_TIMEOUT_MS = 25000; // generous so real payments/bookings never abort mid-commit
+const DEFAULT_UPSTREAM_TIMEOUT_MS = 8000;
 
 // In-memory LRU rate cache & in-flight deduplication strictly for POST hotels/rates.
 // NEVER used for prebook, book, bookings, or any other endpoint.
 const ratesCache = new Map();
 const inFlightRates = new Map();
 
+// Separate warm-lambda LRU cache & in-flight deduplication strictly for
+// read-only static/semi-static data endpoints (NEVER booking/payment paths).
+const readCache = new Map();
+const inFlightRead = new Map();
+
 export function _resetRatesCache() {
   ratesCache.clear();
   inFlightRates.clear();
+  readCache.clear();
+  inFlightRead.clear();
 }
 
 export function _getRatesCacheSize() {
@@ -181,70 +193,171 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function tryFetchRatesOnce(upstreamUrl, upstreamHeaders, payloadObj) {
-  try {
-    const upstreamRes = await fetch(upstreamUrl, {
-      method: 'POST',
-      headers: { ...upstreamHeaders, 'content-type': 'application/json' },
-      body: JSON.stringify(payloadObj)
-    });
-    const text = await upstreamRes.text();
-    let json = null;
-    try { json = text ? JSON.parse(text) : null; } catch { json = null; }
-    return { status: upstreamRes.status, text, json, networkError: null };
-  } catch (err) {
-    return { status: 502, text: '', json: null, networkError: err };
+function getReadCachePolicy(method, upstreamPath) {
+  if (isBookingPath(upstreamPath)) return null;
+  if (method === 'GET') {
+    if (upstreamPath === 'data/facilities' || upstreamPath === 'data/hotelTypes') {
+      return {
+        ttlMs: 6 * 60 * 60 * 1000,
+        cacheControl: 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800',
+        timeoutMs: 6000
+      };
+    }
+    if (upstreamPath === 'data/hotel' || upstreamPath === 'data/reviews') {
+      return {
+        ttlMs: 30 * 60 * 1000,
+        cacheControl: 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400',
+        timeoutMs: 7000
+      };
+    }
+    if (upstreamPath === 'data/hotels') {
+      return {
+        ttlMs: 15 * 60 * 1000,
+        cacheControl: 'public, max-age=60, s-maxage=1800, stale-while-revalidate=86400',
+        timeoutMs: 6500
+      };
+    }
+    if (upstreamPath === 'data/hotel/ask') {
+      return {
+        ttlMs: 30 * 60 * 1000,
+        cacheControl: 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400',
+        timeoutMs: 7500
+      };
+    }
+  }
+  if (method === 'POST' && upstreamPath === 'data/hotel/highlights') {
+    return {
+      ttlMs: 30 * 60 * 1000,
+      cacheControl: 'private, max-age=300',
+      timeoutMs: 7000
+    };
+  }
+  return null;
+}
+
+function getCachedRead(key, now = Date.now()) {
+  const entry = readCache.get(key);
+  if (!entry) return null;
+  if (now - entry.ts >= entry.ttlMs) {
+    readCache.delete(key);
+    return null;
+  }
+  readCache.delete(key);
+  readCache.set(key, entry);
+  return entry;
+}
+
+function setCachedRead(key, status, text, ttlMs, now = Date.now()) {
+  if (readCache.has(key)) readCache.delete(key);
+  readCache.set(key, { ts: now, ttlMs, status, text });
+  while (readCache.size > READ_CACHE_MAX_ENTRIES) {
+    const oldestKey = readCache.keys().next().value;
+    readCache.delete(oldestKey);
   }
 }
 
+function isCacheableReadPayload(status, text) {
+  if (status !== 200 || !text) return false;
+  try {
+    const parsed = JSON.parse(text);
+    if (!parsed || typeof parsed !== 'object') return false;
+    if (parsed.error) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function fetchTextWithTimeout(url, init, timeoutMs) {
+  const ctl = new AbortController();
+  const budget = Math.max(500, Number(timeoutMs) || DEFAULT_UPSTREAM_TIMEOUT_MS);
+  const timer = setTimeout(() => ctl.abort(), budget);
+  try {
+    const upstreamRes = await fetch(url, { ...init, signal: ctl.signal });
+    const text = await upstreamRes.text();
+    return { status: upstreamRes.status, text, networkError: null, timedOut: false };
+  } catch (err) {
+    const timedOut = Boolean(ctl.signal.aborted || (err && err.name === 'AbortError'));
+    return { status: 502, text: '', networkError: err, timedOut };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function tryFetchRatesOnce(upstreamUrl, upstreamHeaders, payloadObj, timeoutMs) {
+  const res = await fetchTextWithTimeout(
+    upstreamUrl,
+    {
+      method: 'POST',
+      headers: { ...upstreamHeaders, 'content-type': 'application/json' },
+      body: JSON.stringify(payloadObj)
+    },
+    timeoutMs
+  );
+  let json = null;
+  if (res.text) {
+    try { json = JSON.parse(res.text); } catch { json = null; }
+  }
+  return { status: res.status, text: res.text, json, networkError: res.networkError, timedOut: res.timedOut };
+}
+
 async function executeRatesWithStabilization(upstreamUrl, upstreamHeaders, outgoingBody) {
+  const deadline = Date.now() + TOTAL_RATES_BUDGET_MS;
   const hasHotelIds = Array.isArray(outgoingBody.hotelIds) && outgoingBody.hotelIds.length > 0;
-  let attempt = await tryFetchRatesOnce(upstreamUrl, upstreamHeaders, outgoingBody);
+  let fallbackTried = false;
+
+  const firstBudget = Math.max(1500, deadline - Date.now());
+  let attempt = await tryFetchRatesOnce(upstreamUrl, upstreamHeaders, outgoingBody, firstBudget);
 
   if (hasValidRates(attempt.status, attempt.json)) {
-    return { status: attempt.status, text: attempt.text, cacheable: true, cacheHeader: 'MISS', fallbackBody: null };
+    return { status: attempt.status, text: attempt.text, cacheable: true, cacheHeader: 'MISS', fallbackBody: null, fallbackTried };
   }
 
   if (hasHotelIds) {
     const isTransient = Boolean(attempt.networkError) || attempt.status === 429 || (attempt.status >= 500 && attempt.status <= 599);
 
-    if (isTransient) {
+    if (isTransient && !attempt.timedOut && (deadline - Date.now()) >= RETRY_BACKOFF_MS + MIN_RETRY_BUDGET_MS) {
       await sleep(RETRY_BACKOFF_MS);
-      const retryBody = {
-        ...outgoingBody,
-        timeout: Math.max(RETRY_RATES_TIMEOUT_SEC, Number(outgoingBody.timeout) || 0)
-      };
-      const retried = await tryFetchRatesOnce(upstreamUrl, upstreamHeaders, retryBody);
-      if (hasValidRates(retried.status, retried.json)) {
-        return { status: retried.status, text: retried.text, cacheable: true, cacheHeader: 'MISS', fallbackBody: null };
-      }
-      if (!retried.networkError || attempt.networkError) {
-        attempt = retried;
+      const retryBudget = deadline - Date.now();
+      if (retryBudget >= MIN_RETRY_BUDGET_MS) {
+        const retryBody = {
+          ...outgoingBody,
+          timeout: Math.max(RETRY_RATES_TIMEOUT_SEC, Number(outgoingBody.timeout) || 0)
+        };
+        const retried = await tryFetchRatesOnce(upstreamUrl, upstreamHeaders, retryBody, retryBudget);
+        if (hasValidRates(retried.status, retried.json)) {
+          return { status: retried.status, text: retried.text, cacheable: true, cacheHeader: 'MISS', fallbackBody: null, fallbackTried };
+        }
+        if (!retried.networkError || attempt.networkError) {
+          attempt = retried;
+        }
       }
     }
 
     const got2001 = is2001Error(attempt.json);
     const gotEmptyOk = attempt.status === 200 && !hasValidRates(attempt.status, attempt.json);
+    const remaining = deadline - Date.now();
 
-    if ((outgoingBody.roomMapping === true || outgoingBody.includeHotelData === true) && (got2001 || gotEmptyOk)) {
+    if ((outgoingBody.roomMapping === true || outgoingBody.includeHotelData === true) && (got2001 || gotEmptyOk) && remaining >= MIN_RETRY_BUDGET_MS) {
+      fallbackTried = true;
       const fallbackBody = {
         ...outgoingBody,
         timeout: Math.max(RETRY_RATES_TIMEOUT_SEC, Number(outgoingBody.timeout) || 0)
       };
       delete fallbackBody.roomMapping;
       delete fallbackBody.includeHotelData;
-      const fb = await tryFetchRatesOnce(upstreamUrl, upstreamHeaders, fallbackBody);
+      const fb = await tryFetchRatesOnce(upstreamUrl, upstreamHeaders, fallbackBody, remaining);
       if (hasValidRates(fb.status, fb.json)) {
-        return { status: fb.status, text: fb.text, cacheable: true, cacheHeader: 'FALLBACK', fallbackBody };
+        return { status: fb.status, text: fb.text, cacheable: true, cacheHeader: 'FALLBACK', fallbackBody, fallbackTried };
       }
       if (!fb.networkError) {
         attempt = fb;
       }
-    } else if (!outgoingBody.roomMapping && !outgoingBody.includeHotelData && (got2001 || gotEmptyOk) && Number(outgoingBody.timeout) < RETRY_RATES_TIMEOUT_SEC) {
+    } else if (!outgoingBody.roomMapping && !outgoingBody.includeHotelData && (got2001 || gotEmptyOk) && Number(outgoingBody.timeout) < RETRY_RATES_TIMEOUT_SEC && remaining >= MIN_RETRY_BUDGET_MS) {
       const retryBody = { ...outgoingBody, timeout: RETRY_RATES_TIMEOUT_SEC };
-      const retried = await tryFetchRatesOnce(upstreamUrl, upstreamHeaders, retryBody);
+      const retried = await tryFetchRatesOnce(upstreamUrl, upstreamHeaders, retryBody, remaining);
       if (hasValidRates(retried.status, retried.json)) {
-        return { status: retried.status, text: retried.text, cacheable: true, cacheHeader: 'MISS', fallbackBody: null };
+        return { status: retried.status, text: retried.text, cacheable: true, cacheHeader: 'MISS', fallbackBody: null, fallbackTried };
       }
       if (!retried.networkError) {
         attempt = retried;
@@ -258,11 +371,12 @@ async function executeRatesWithStabilization(upstreamUrl, upstreamHeaders, outgo
       text: JSON.stringify({ error: 'Upstream fetch failed', detail: String(attempt.networkError) }),
       cacheable: false,
       cacheHeader: 'MISS',
-      fallbackBody: null
+      fallbackBody: null,
+      fallbackTried
     };
   }
 
-  return { status: attempt.status, text: attempt.text, cacheable: false, cacheHeader: 'MISS', fallbackBody: null };
+  return { status: attempt.status, text: attempt.text, cacheable: false, cacheHeader: 'MISS', fallbackBody: null, fallbackTried };
 }
 
 export default async function handler(req, res) {
@@ -333,6 +447,7 @@ export default async function handler(req, res) {
   if (upstreamPath === '__env') {
     res.status(200);
     res.setHeader('content-type', 'application/json');
+    res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400');
     res.send(JSON.stringify({ env: apiKey ? (apiKey.startsWith('sand_') ? 'sandbox' : 'live') : 'unconfigured' }));
     return;
   }
@@ -344,7 +459,8 @@ export default async function handler(req, res) {
     return;
   }
 
-  const base = isBookingPath(upstreamPath) ? LITEAPI_BOOK_BASE : LITEAPI_BASE;
+  const bookingPath = isBookingPath(upstreamPath);
+  const base = bookingPath ? LITEAPI_BOOK_BASE : LITEAPI_BASE;
   const upstreamUrl = base + '/' + upstreamPath + queryString;
 
   const upstreamHeaders = {
@@ -390,6 +506,7 @@ export default async function handler(req, res) {
         if (cached) {
           res.status(cached.status);
           res.setHeader('content-type', 'application/json');
+          res.setHeader('Cache-Control', 'private, no-cache');
           res.setHeader('x-cg-rates-cache', 'HIT');
           res.send(cached.text);
           return;
@@ -425,7 +542,11 @@ export default async function handler(req, res) {
       const headerVal = (!isLeader && result.cacheable) ? 'HIT' : result.cacheHeader;
       res.status(result.status);
       res.setHeader('content-type', 'application/json');
+      res.setHeader('Cache-Control', 'private, no-cache');
       res.setHeader('x-cg-rates-cache', headerVal);
+      if (result.fallbackTried) {
+        res.setHeader('x-cg-rates-fallback-tried', '1');
+      }
       res.send(result.text);
       return;
     }
@@ -441,18 +562,62 @@ export default async function handler(req, res) {
     upstreamHeaders['content-type'] = 'application/json';
   }
 
-  let upstreamRes;
-  try {
-    upstreamRes = await fetch(upstreamUrl, init);
-  } catch (err) {
-    res.status(502).json({ error: 'Upstream fetch failed', detail: String(err) });
+  // Read-only static/semi-static endpoints: warm-lambda LRU + in-flight dedup + CDN Cache-Control.
+  const readPolicy = getReadCachePolicy(method, upstreamPath);
+  if (readPolicy) {
+    const readKey = method + '|' + upstreamPath + queryString + (bodyText ? '|' + bodyText : '');
+    const cached = getCachedRead(readKey);
+    if (cached) {
+      res.status(cached.status);
+      res.setHeader('content-type', 'application/json');
+      res.setHeader('Cache-Control', readPolicy.cacheControl);
+      res.setHeader('x-cg-data-cache', 'HIT');
+      res.send(cached.text);
+      return;
+    }
+
+    let isLeader = false;
+    let flight = inFlightRead.get(readKey);
+    if (!flight) {
+      isLeader = true;
+      flight = fetchTextWithTimeout(upstreamUrl, init, readPolicy.timeoutMs);
+      inFlightRead.set(readKey, flight);
+      flight.finally(() => {
+        if (inFlightRead.get(readKey) === flight) inFlightRead.delete(readKey);
+      });
+    }
+
+    const result = await flight;
+    if (result.networkError) {
+      res.status(502).json({ error: 'Upstream fetch failed', detail: String(result.networkError) });
+      return;
+    }
+
+    const cacheable = isCacheableReadPayload(result.status, result.text);
+    if (isLeader && cacheable) {
+      setCachedRead(readKey, result.status, result.text, readPolicy.ttlMs);
+    }
+
+    res.status(result.status);
+    res.setHeader('content-type', 'application/json');
+    res.setHeader('Cache-Control', cacheable ? readPolicy.cacheControl : 'no-store');
+    res.setHeader('x-cg-data-cache', (!isLeader && cacheable) ? 'HIT' : 'MISS');
+    res.send(result.text);
     return;
   }
 
-  const text = await upstreamRes.text();
-  res.status(upstreamRes.status);
+  // Uncached pass-through (incl. booking/payment endpoints on book.liteapi.travel).
+  const timeoutMs = bookingPath ? BOOKING_FETCH_TIMEOUT_MS : DEFAULT_UPSTREAM_TIMEOUT_MS;
+  const result = await fetchTextWithTimeout(upstreamUrl, init, timeoutMs);
+  if (result.networkError) {
+    res.status(502).json({ error: 'Upstream fetch failed', detail: String(result.networkError) });
+    return;
+  }
+
+  res.status(result.status);
   res.setHeader('content-type', 'application/json');
-  res.send(text);
+  res.setHeader('Cache-Control', 'no-store');
+  res.send(result.text);
 }
 
 function readRawBody(req) {

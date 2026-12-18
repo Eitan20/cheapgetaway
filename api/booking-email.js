@@ -131,8 +131,12 @@ CheapGetaway Travel Club, [Your business address]<br>
 Questions? Just reply to this email.</p>`;
 }
 
+const RESEND_TIMEOUT_MS = 6000;
+
 async function sendBookingEmail(apiKey, fields) {
   const from = process.env.RESEND_FROM || DEFAULT_FROM;
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), RESEND_TIMEOUT_MS);
 
   try {
     const emailRes = await fetch(`${RESEND_API_BASE}/emails`, {
@@ -147,7 +151,8 @@ async function sendBookingEmail(apiKey, fields) {
         reply_to: 'travel@cheapgetaway.com',
         subject: `your booking is confirmed — ${fields.hotelName}`,
         html: bookingEmailHtml(fields)
-      })
+      }),
+      signal: ctl.signal
     });
 
     if (!emailRes.ok) {
@@ -160,6 +165,8 @@ async function sendBookingEmail(apiKey, fields) {
   } catch (err) {
     console.error('Resend booking-email send fetch failed', err);
     return { ok: false, detail: String(err).slice(0, 300) };
+  } finally {
+    clearTimeout(timer);
   }
 }
 

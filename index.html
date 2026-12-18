@@ -3,31 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="preload" as="image" fetchpriority="high" href="assets/hero-stays.webp">
-<link rel="preconnect" href="https://unpkg.com" crossorigin>
-<link rel="preload" as="script" crossorigin href="https://unpkg.com/react@18.3.1/umd/react.production.min.js">
-<link rel="preload" as="script" crossorigin href="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js">
-<script src="./support.js?v=116" defer></script>
+<title>Cheap Getaway — Members-Only Hotel Deals &amp; Cheap Stays</title>
+<meta name="description" content="Search 2M+ hotels at member prices. Real-time deals, weekend getaways, and a free workshop that unlocks members-only travel rates.">
+<link rel="icon" href="/assets/favicon-32.png" sizes="32x32">
+<link rel="preload" as="image" fetchpriority="high" imagesrcset="/assets/hero-stays-640w.webp 640w, /assets/hero-stays.webp 1200w" imagesizes="(max-width:768px) 100vw, 1200px">
+<script id="cg-boot">
+try{window.__cgBoot={rec:fetch('/api/recommended',{headers:{accept:'application/json'}}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;})};}catch(e){}
+</script>
+<script src="/assets/vendor/react.production.min.js" defer></script>
+<script src="/assets/vendor/react-dom.production.min.js" defer></script>
+<script src="./support.js?v=117" defer></script>
 <script src="./cg-api.js?v=116" defer></script>
 <script src="./cg-rates.js?v=119" defer></script>
 <script src="./cg-analytics.js?v=1" defer></script>
-<style>x-dc{display:none}</style>
-<!-- Google Fonts live in the real document head, NOT in the x-dc helmet block:
-     the dc runtime de-dupes helmet link tags by href alone, so the rel=preload and
-     rel=stylesheet pair collide and the stylesheet is silently dropped.
-     See createHelmetManager in docs/src/support.src.js. -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" media="print" onload="this.media='all'">
-<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap"></noscript>
-</head>
-<body>
-<x-dc>
-<helmet>
-<title>Cheap Getaway — Members-Only Hotel Deals & Cheap Stays</title>
-<meta name="description" content="Search 2M+ hotels at member prices. Real-time deals, weekend getaways, and a free workshop that unlocks members-only travel rates.">
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap"></noscript>
 <style>
+  x-dc{display:none}
   @font-face{font-family:'Nunito Fallback';src:local('Arial');ascent-override:101.1%;descent-override:35.3%;line-gap-override:0%;size-adjust:98.4%;}
   html,body{margin:0;padding:0;background:#fff;font-family:'Nunito','Nunito Fallback',sans-serif;color:#0b0f1f;}
   a{color:#0e1556;text-decoration:none;}
@@ -35,8 +30,6 @@
   *{box-sizing:border-box;}
   input,select,button{font-family:'Nunito','Nunito Fallback',sans-serif;}
   input:focus,select:focus{outline:none;}
-  /* 12.7 phone-only copy swap: .cg-m-only shows only at <=768px,
-     .cg-d-only is hidden there. Desktop DOM/copy is unchanged. */
   .cg-m-only{display:none;}
   .cg-search-widget{border:2px solid transparent;transition:border-color .22s ease,box-shadow .22s ease;}
   .cg-search-widget.cg-dest-expanded{border-color:#38b6ff;box-shadow:0 24px 64px rgba(14,21,86,0.28),0 0 0 4px rgba(56,182,255,0.2)!important;}
@@ -59,34 +52,24 @@
     .cg-search-widget.cg-dest-expanded .cg-field-dates-row{gap:0!important;justify-content:center!important;}
     .cg-search-widget.cg-dest-expanded .cg-field-guests-row{gap:4px!important;justify-content:center!important;}
   }
+  .cg-nav.cg-scrolled .cg-logo-link img{height:36px;}
+  .cg-cv-sec{content-visibility:auto;contain-intrinsic-size:auto 560px;}
 
   @media (max-width: 768px) {
-    /* Header nav row (11.17): compact single row, no wrap — logo left,
-       "Sign in" + "Join the club" right, vertically centered. The
-       Deals/Weekend/Vibes link cluster is hidden below 640px (see next
-       block) since it has nowhere to go without wrapping. */
+    .cg-nav{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:rgba(255,255,255,0.98)!important;}
+    .cg-mode-pill,.cg-quick-btn{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;}
     .cg-nav-row { flex-wrap: nowrap !important; justify-content: space-between; align-items: center; gap: 12px !important; padding: 12px 16px !important; }
     .cg-logo-link img { height: 40px !important; width: auto !important; }
     .cg-nav-auth { gap: 8px !important; }
     .cg-join-btn { padding: 10px 16px !important; font-size: 13.5px !important; white-space: nowrap; }
     .cg-signin-btn { padding: 8px 10px !important; font-size: 13.5px !important; white-space: nowrap; }
 
-    /* Hero card (11.17): rounded-rect instead of the desktop 40px/tall
-       treatment, height driven by content, headline clamps to fit two
-       lines max instead of clipping via white-space:nowrap. */
     .cg-hero-card { border-radius: 24px !important; padding: 48px 20px 28px !important; min-height: auto !important; }
+    #cg-boot-shell .cg-hero-card { min-height: 620px !important; }
     .cg-hero-h1 { white-space: normal !important; font-size: clamp(26px, 8vw, 34px) !important; }
 
-    /* Stays/AI mode toggle: reach the 40px tap-target minimum. */
     .cg-mode-btn { min-height: 44px; padding-top: 11px !important; padding-bottom: 11px !important; }
 
-    /* Search widget (11.17): the desktop pill (border-radius:999px,
-       row layout with vertical dividers) becomes a rounded-rect card;
-       Destination/Dates/Guests stack as full-width rows separated by
-       hairlines (no more clipped oval / cut-off calendar icon), and the
-       circular icon-only submit button becomes a full-width cyan pill
-       with a visible "Search" label — reuses the same onClick={{doSearch}}
-       handler, just restyled. */
     .cg-search-widget { border-radius: 24px !important; background: #fff !important; padding: 8px !important; flex-direction: column !important; align-items: stretch !important; gap: 0 !important; }
     .cg-search-field { width: 100% !important; flex: 1 1 auto !important; padding: 14px 18px !important; border-right: none !important; border-bottom: 1px solid rgba(14,21,86,0.08) !important; }
     .cg-search-field:last-of-type { border-bottom: none !important; }
@@ -95,50 +78,26 @@
     .cg-search-btn svg { stroke: #0e1556 !important; }
     .cg-search-btn-label { display: inline-block !important; color: #0e1556 !important; font-weight: 800 !important; font-size: 16px !important; }
 
-    /* AI search bar (11.17): same rounded-rect card treatment as the
-       Stays widget since it shares the desktop pill styling — input row
-       above a full-width pill button instead of a fixed single row (the
-       "Find stays" button was pushing scrollWidth past the viewport). */
     .cg-ai-bar { flex-direction: column !important; align-items: stretch !important; border-radius: 24px !important; padding: 8px !important; }
     .cg-ai-input-wrap { width: 100% !important; min-width: 0 !important; }
     #cg-ai { min-width: 0; }
     .cg-ai-btn { width: 100% !important; text-align: center; margin-top: 8px !important; }
 
-    /* Quick-filter chips: horizontal wrap, centered, 8px gap, auto-width
-       (member chip keeps its #c04c00 orange text); reach 40px tap target. */
     .cg-quick-chips { gap: 8px !important; justify-content: center !important; }
     .cg-quick-btn { min-height: 44px; padding-top: 12px !important; padding-bottom: 12px !important; flex: 0 1 auto !important; }
 
-    /* Membership section decorative circle: keep it well inside its
-       overflow:hidden ancestor at mobile widths (defensive — reinforce the
-       clip and shrink/reposition so it can never reach the page edge). */
     .cg-decor-clip { overflow: hidden !important; }
     .cg-decor-circle { width: 160px !important; height: 160px !important; top: -40px !important; right: -40px !important; }
-    /* ---- 12.2 mobile pass ---------------------------------------------
-       Phone layout for the content below the hero. The 11.17 hero/nav
-       treatment above is unchanged apart from 40px -> 44px tap targets. */
 
-    /* Page gutters: 24px gutters leave only 272px of content at 320px,
-       which is narrower than the card grids' minimum column. */
     .cg-main { padding-left: 16px !important; padding-right: 16px !important; gap: 64px !important; }
     .cg-h2 { font-size: clamp(22px, 6.4vw, 30px) !important; }
-    /* "Recommended hotels" + the prev/next pair do not fit on one line at
-       320px; let the arrows drop under the heading instead of overflowing. */
     .cg-sec-head { flex-wrap: wrap !important; }
     .cg-sec-head > div { margin-left: auto; }
 
-    /* Card grids: a fixed minmax() minimum (300/320/280px) is wider than
-       the viewport at 320px and pushed the page to 344px. min(100%, X)
-       keeps the same desktop/tablet column count but never overflows. */
     .cg-rec-grid, .cg-doors-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)) !important; }
     .cg-cards-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)) !important; }
     .cg-door-card { padding: 26px 20px !important; }
 
-    /* Featured collections (12.7): the desktop mosaic gives each tile a
-       different size, so two titles rendered at 24/22px and two at 18px.
-       On phones every tile is identical — full width, same height, same
-       caption — with a deeper gradient so white text clears contrast on
-       bright photos (beach sand, desert rock). */
     .cg-mosaic { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: auto !important; gap: 16px !important; }
     .cg-mosaic > a { grid-column: span 1 !important; grid-row: auto !important; height: 240px !important; }
     .cg-mosaic-grad { background: linear-gradient(to top, rgba(11,15,31,0.92) 0%, rgba(11,15,31,0.74) 28%, rgba(11,15,31,0.34) 58%, rgba(11,15,31,0) 88%) !important; }
@@ -147,41 +106,27 @@
     .cg-mosaic-cap p { font-size: 14px !important; line-height: 1.35 !important; margin: 4px 0 0 !important; opacity: 0.92 !important; }
     .cg-fc-head { margin-bottom: 24px !important; }
 
-    /* Phone-only short copy (12.7). */
     .cg-m-only { display: block !important; }
     .cg-d-only { display: none !important; }
 
-    /* Tap targets and readable labels (44px hit area, no text under 12px). */
     .cg-logo-link { min-height: 44px; }
     .cg-nav-links a { display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
     .cg-signin-btn, .cg-join-btn { min-height: 44px; display: inline-flex !important; align-items: center; justify-content: center; }
     #cg-dest { min-height: 44px; }
     .cg-field-label { font-size: 12px !important; }
-    /* Live LiteAPI rates add this note under the member price; it inherits
-       11px from its wrapper on desktop, which is under the 12px phone
-       minimum (local demo data never renders it, so 12.2 missed it). */
     .cg-rec-price-note { font-size: 12px !important; }
     .cg-foot-cols { gap: 28px !important; }
     .cg-foot-col { gap: 0 !important; }
     .cg-foot-link { display: flex; align-items: center; min-height: 44px; }
   }
-  /* Phone-only tightening on top of the 768 block. */
   @media (max-width: 480px) {
-    /* Slightly shorter tiles on the narrowest phones (12.7). */
     .cg-mosaic > a { height: 220px !important; }
     .cg-main { gap: 52px !important; }
   }
-
   @media (max-width: 640px) {
-    /* Deals/Weekend/Vibes anchor links: no room in the compact single-row
-       nav below 640px. */
     .cg-nav-links { display: none !important; }
   }
-
   @media (max-width: 360px) {
-    /* 11.17 320px check: the 768px nav sizing still clipped "Join the
-       club" at 320px viewport width — tighten further so the compact
-       row fits with no horizontal scroll. */
     .cg-nav-row { padding: 10px 10px !important; gap: 8px !important; }
     .cg-logo-link img { height: 32px !important; }
     .cg-nav-auth { gap: 6px !important; }
@@ -189,9 +134,46 @@
     .cg-signin-btn { padding: 6px 6px !important; font-size: 12.5px !important; }
   }
 </style>
-</helmet>
+</head>
+<body>
+<div id="cg-boot-shell">
+  <nav class="cg-nav" style="position:sticky;top:0;z-index:50;background:rgba(255,255,255,0.94);backdrop-filter:blur(12px);">
+    <div class="cg-nav-row" style="max-width:1200px;margin:0 auto;padding:14px 24px;display:flex;align-items:center;justify-content:space-between;gap:24px;">
+      <a href="/" class="cg-logo-link" style="display:flex;align-items:center;"><img src="/assets/cg-logo.webp" alt="cheapgetaway.com" width="400" height="100" fetchpriority="high" decoding="async" style="height:54px;width:auto;display:block;"></a>
+      <div class="cg-nav-links" style="display:flex;align-items:center;gap:28px;font-weight:700;font-size:15px;">
+        <a href="#deals" style="color:#0e1556;">Deals</a>
+        <a href="#weekend" style="color:#0e1556;">Weekend</a>
+        <a href="#vibes" style="color:#0e1556;">Vibes</a>
+      </div>
+      <div class="cg-nav-auth" style="display:flex;align-items:center;gap:12px;">
+        <a class="cg-signin-btn" href="/sign-in" style="font-weight:700;font-size:15px;color:#0e1556;padding:8px 12px;">Sign in</a>
+        <a class="cg-join-btn" href="/webinar-optin" style="background:#FF6B8A;color:#fff;font-weight:800;font-size:15px;padding:10px 20px;border-radius:999px;box-shadow:0 8px 24px rgba(255,107,138,0.28);">Join the club</a>
+      </div>
+    </div>
+  </nav>
+  <section style="padding:32px 24px 0;">
+    <div class="cg-hero-card" style="position:relative;max-width:1200px;margin:0 auto;min-height:620px;border-radius:40px;display:flex;align-items:flex-start;justify-content:center;padding:76px 48px;background:#0f172a;">
+      <img src="/assets/hero-stays.webp" srcset="/assets/hero-stays-640w.webp 640w, /assets/hero-stays.webp 1200w" sizes="(max-width:768px) 100vw, 1200px" alt="" width="1200" height="675" fetchpriority="high" decoding="async" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit;pointer-events:none;">
+      <div style="position:absolute;inset:0;border-radius:inherit;background:rgba(15,23,42,0.38);pointer-events:none;"></div>
+      <div style="position:relative;width:100%;max-width:1020px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;">
+        <h1 class="cg-hero-h1" style="margin:0;color:#fff;font-size:clamp(30px,4.6vw,56px);font-weight:900;line-height:1.15;text-shadow:0 2px 24px rgba(11,15,31,0.35);white-space:nowrap;max-width:100%;">Same Stays. Better Prices.</h1>
+        <p style="margin:0 0 36px;color:rgba(255,255,255,0.95);font-size:clamp(15px,1.6vw,18px);font-weight:600;text-shadow:0 1px 12px rgba(11,15,31,0.35);line-height:1.4;min-height:2.8em;display:flex;align-items:center;max-width:520px;">2 Million Hotels Worldwide</p>
+        <div style="width:100%;display:flex;flex-direction:column;gap:16px;">
+          <div style="display:flex;align-items:center;justify-content:center;min-height:46px;">
+            <div class="cg-mode-pill" style="background:rgba(11,15,31,0.45);border-radius:999px;padding:5px;display:flex;gap:4px;">
+              <span class="cg-mode-btn" style="display:flex;align-items:center;gap:8px;padding:9px 20px;border-radius:999px;font-weight:800;font-size:14.5px;background:#fff;color:#0e1556;">Stays</span>
+              <span class="cg-mode-btn" style="display:flex;align-items:center;gap:8px;padding:9px 20px;border-radius:999px;font-weight:800;font-size:14.5px;color:rgba(255,255,255,0.85);">AI</span>
+            </div>
+          </div>
+          <div class="cg-search-widget" style="background:#fff;border-radius:999px;box-shadow:0 24px 64px rgba(14,21,86,0.22);padding:6px;display:flex;align-items:stretch;min-height:68px;"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+<x-dc>
 
-<nav style="position:sticky;top:0;z-index:50;background:rgba(255,255,255,0.94);backdrop-filter:blur(12px);">
+<nav id="cg-main-nav" class="cg-nav" style="position:sticky;top:0;z-index:50;background:rgba(255,255,255,0.94);backdrop-filter:blur(12px);">
   <div class="cg-nav-row" style="max-width:1200px;margin:0 auto;padding:14px 24px;display:flex;align-items:center;justify-content:space-between;gap:24px;">
     <a href="/" class="cg-logo-link" style="display:flex;align-items:center;">{{ navLogoImgEl }}</a>
     <div class="cg-nav-links" style="display:flex;align-items:center;gap:28px;font-weight:700;font-size:15px;">
@@ -210,14 +192,16 @@
 </nav>
 
 <section style="padding:32px 24px 0;">
-  <div class="cg-hero-card" style="position:relative;max-width:1200px;margin:0 auto;min-height:620px;border-radius:40px;display:flex;align-items:flex-start;justify-content:center;padding:76px 48px;background-image:linear-gradient(rgba(15,23,42,0.38), rgba(15,23,42,0.38)), url('assets/hero-stays.webp');background-size:cover;background-position:center;">
+  <div class="cg-hero-card" style="position:relative;max-width:1200px;margin:0 auto;min-height:620px;border-radius:40px;display:flex;align-items:flex-start;justify-content:center;padding:76px 48px;background:#0f172a;">
+  <img src="/assets/hero-stays.webp" srcset="/assets/hero-stays-640w.webp 640w, /assets/hero-stays.webp 1200w" sizes="(max-width:768px) 100vw, 1200px" alt="" width="1200" height="675" fetchpriority="high" decoding="async" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit;pointer-events:none;">
+  <div style="position:absolute;inset:0;border-radius:inherit;background:rgba(15,23,42,0.38);pointer-events:none;"></div>
   <div style="position:relative;width:100%;max-width:1020px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;">
     <h1 class="cg-hero-h1" style="margin:0;color:#fff;font-size:clamp(30px,4.6vw,56px);font-weight:900;line-height:1.15;text-shadow:0 2px 24px rgba(11,15,31,0.35);white-space:nowrap;max-width:100%;">{{ heroTitle }}</h1>
     <p style="margin:0 0 36px;color:rgba(255,255,255,0.95);font-size:clamp(15px,1.6vw,18px);font-weight:600;text-shadow:0 1px 12px rgba(11,15,31,0.35);line-height:1.4;min-height:2.8em;display:flex;align-items:center;max-width:520px;">{{ heroSub }}</p>
 
     <div style="width:100%;display:flex;flex-direction:column;gap:16px;">
       <div style="display:flex;align-items:center;justify-content:center;position:relative;min-height:46px;">
-        <div style="background:rgba(11,15,31,0.45);backdrop-filter:blur(8px);border-radius:999px;padding:5px;display:flex;gap:4px;">
+        <div class="cg-mode-pill" style="background:rgba(11,15,31,0.45);backdrop-filter:blur(8px);border-radius:999px;padding:5px;display:flex;gap:4px;">
           <button class="cg-mode-btn" onClick="{{ setModeStandard }}" style="display:flex;align-items:center;gap:8px;border:none;cursor:pointer;padding:9px 20px;border-radius:999px;font-weight:800;font-size:14.5px;background:{{ standardChipBg }};color:{{ standardChipColor }};">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M4 18v-3h16v3h2v-6a3 3 0 0 0-3-3h-6V7a2 2 0 0 0-2-2H5a3 3 0 0 0-3 3v10h2z"></path></svg>
             Stays
@@ -412,28 +396,28 @@
     </div>
   </section>
 
-  <section id="vibes">
+  <section id="vibes" class="cg-cv-sec">
     <div class="cg-fc-head" style="margin-bottom:22px;">
       <h2 class="cg-h2" style="margin:0 0 6px;font-size:30px;font-weight:900;color:#0e1556;">Featured collections</h2>
       <p style="margin:0;color:#52586b;font-weight:600;font-size:16px;">Curated trips for whatever vibe you're chasing.</p>
     </div>
     <div class="cg-mosaic" style="display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:220px 220px;gap:18px;">
-      <a class="cg-mosaic-a" href="/search-results?ai=Beachfront%20resorts%20in%20Miami%20with%20pools" style="grid-column:span 2;grid-row:span 2;position:relative;border-radius:22px;overflow:hidden;display:block;" style-hover="opacity:0.96;">
+      <a class="cg-mosaic-a" href="/search-results?ai=Beachfront%20resorts%20in%20Miami%20with%20pools" style="grid-column:span 2;grid-row:span 2;position:relative;border-radius:22px;overflow:hidden;display:block;background:#e8eaf2;" style-hover="opacity:0.96;">
         {{ featuredBeachImgEl }}
         <div class="cg-mosaic-grad" style="position:absolute;inset:0;background:linear-gradient(to top, rgba(11,15,31,0.72) 0%, rgba(11,15,31,0) 55%);"></div>
         <div class="cg-mosaic-cap" style="position:absolute;left:22px;bottom:20px;color:#fff;"><h3 style="margin:0;font-size:24px;font-weight:900;">Beach Escapes</h3><p style="margin:2px 0 0;font-weight:600;opacity:0.9;">Sun, sand, and savings</p></div>
       </a>
-      <a class="cg-mosaic-b" href="/search-results?ai=Top-rated%20hotels%20near%20Times%20Square%20New%20York" style="grid-column:span 2;position:relative;border-radius:22px;overflow:hidden;display:block;" style-hover="opacity:0.96;">
+      <a class="cg-mosaic-b" href="/search-results?ai=Top-rated%20hotels%20near%20Times%20Square%20New%20York" style="grid-column:span 2;position:relative;border-radius:22px;overflow:hidden;display:block;background:#e8eaf2;" style-hover="opacity:0.96;">
         {{ featuredRoadtripImgEl }}
         <div class="cg-mosaic-grad" style="position:absolute;inset:0;background:linear-gradient(to top, rgba(11,15,31,0.72) 0%, rgba(11,15,31,0) 55%);"></div>
         <div class="cg-mosaic-cap" style="position:absolute;left:22px;bottom:20px;color:#fff;"><h3 style="margin:0;font-size:22px;font-weight:900;">City Breaks</h3><p style="margin:2px 0 0;font-weight:600;opacity:0.9;">Neon lights and late nights</p></div>
       </a>
-      <a class="cg-mosaic-c" href="/search-results?ai=Mountain%20cabin%20resorts%20near%20Denver%20Colorado" style="position:relative;border-radius:22px;overflow:hidden;display:block;" style-hover="opacity:0.96;">
+      <a class="cg-mosaic-c" href="/search-results?ai=Mountain%20cabin%20resorts%20near%20Denver%20Colorado" style="position:relative;border-radius:22px;overflow:hidden;display:block;background:#e8eaf2;" style-hover="opacity:0.96;">
         {{ featuredMountainImgEl }}
         <div class="cg-mosaic-grad" style="position:absolute;inset:0;background:linear-gradient(to top, rgba(11,15,31,0.72) 0%, rgba(11,15,31,0) 55%);"></div>
         <div class="cg-mosaic-cap" style="position:absolute;left:18px;bottom:16px;color:#fff;"><h3 style="margin:0;font-size:18px;font-weight:900;">Mountain Retreats</h3><p style="margin:2px 0 0;font-weight:600;font-size:13px;opacity:0.9;">Cabins and cozy fireplaces</p></div>
       </a>
-      <a class="cg-mosaic-d" href="/search-results?ai=Desert%20resorts%20with%20pools%20in%20Scottsdale%20Arizona" style="position:relative;border-radius:22px;overflow:hidden;display:block;" style-hover="opacity:0.96;">
+      <a class="cg-mosaic-d" href="/search-results?ai=Desert%20resorts%20with%20pools%20in%20Scottsdale%20Arizona" style="position:relative;border-radius:22px;overflow:hidden;display:block;background:#e8eaf2;" style-hover="opacity:0.96;">
         {{ featuredForestImgEl }}
         <div class="cg-mosaic-grad" style="position:absolute;inset:0;background:linear-gradient(to top, rgba(11,15,31,0.72) 0%, rgba(11,15,31,0) 55%);"></div>
         <div class="cg-mosaic-cap" style="position:absolute;left:18px;bottom:16px;color:#fff;"><h3 style="margin:0;font-size:18px;font-weight:900;">Desert Vibes</h3><p style="margin:2px 0 0;font-weight:600;font-size:13px;opacity:0.9;">Oasis luxury</p></div>
@@ -441,17 +425,17 @@
     </div>
   </section>
 
-  <section id="deals">
+  <section id="deals" class="cg-cv-sec">
     <div style="margin-bottom:22px;">
       <h2 class="cg-h2" style="margin:0 0 6px;font-size:30px;font-weight:900;color:#0e1556;">Top deals right now</h2>
       <p style="margin:0;color:#52586b;font-weight:600;font-size:16px;">Hand-picked stays offering incredible value.</p>
     </div>
     <div class="cg-cards-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:20px;">
       <sc-for list="{{ topDeals }}" as="deal" hint-placeholder-count="8">
-        <a href="{{ deal.href }}" style="background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 8px 24px rgba(14,21,86,0.06);display:flex;flex-direction:column;color:inherit;transition:transform .25s cubic-bezier(0.22,1,0.36,1), box-shadow .25s;" style-hover="transform:translateY(-4px);box-shadow:0 16px 48px rgba(14,21,86,0.12);color:inherit;">
+        <a href="{{ deal.href }}" style="background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 8px 24px rgba(14,21,86,0.06);display:flex;flex-direction:column;color:inherit;transition:transform .25s cubic-bezier(0.22,1,0.36,1);" style-hover="transform:translateY(-4px);box-shadow:0 16px 48px rgba(14,21,86,0.12);color:inherit;">
           <div style="position:relative;height:150px;background:#e8eaf2;">
             {{ deal.imgEl }}
-            <span style="position:absolute;top:10px;left:10px;background:rgba(255,255,255,0.92);backdrop-filter:blur(6px);color:#0e1556;font-weight:800;font-size:12px;padding:4px 9px;border-radius:999px;">★ {{ deal.rating }}</span>
+            <span style="position:absolute;top:10px;left:10px;background:rgba(255,255,255,0.94);color:#0e1556;font-weight:800;font-size:12px;padding:4px 9px;border-radius:999px;">★ {{ deal.rating }}</span>
           </div>
           <div style="padding:14px 16px 16px;display:flex;flex-direction:column;gap:3px;flex:1;">
             <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;">
@@ -467,7 +451,7 @@
     </div>
   </section>
 
-  <section id="two-doors">
+  <section id="two-doors" class="cg-cv-sec">
     <div style="margin-bottom:26px;text-align:center;">
       <h2 class="cg-h2" style="margin:0 0 6px;font-size:30px;font-weight:900;color:#0e1556;">Two ways to use the club</h2>
       <p style="margin:0;color:#52586b;font-weight:600;font-size:16px;">Most people join for the prices. Some turn it into a paycheck. Pick your door.</p>
@@ -500,14 +484,14 @@
     </div>
   </section>
 
-  <section id="find-your-vibe">
+  <section id="find-your-vibe" class="cg-cv-sec">
     <div style="margin-bottom:22px;">
       <h2 class="cg-h2" style="margin:0 0 6px;font-size:30px;font-weight:900;color:#0e1556;">Find your vibe</h2>
       <p style="margin:0;color:#52586b;font-weight:600;font-size:16px;">AI-powered searches matching exactly what you're feeling.</p>
     </div>
     <div class="cg-cards-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:18px;">
       <sc-for list="{{ vibeCards }}" as="vibe" hint-placeholder-count="4">
-        <a href="{{ vibe.href }}" style="position:relative;height:280px;border-radius:20px;overflow:hidden;display:flex;align-items:flex-end;padding:20px;color:#fff;transition:transform .25s cubic-bezier(0.22,1,0.36,1);" style-hover="transform:translateY(-4px);color:#fff;">
+        <a href="{{ vibe.href }}" style="position:relative;height:280px;border-radius:20px;overflow:hidden;display:flex;align-items:flex-end;padding:20px;color:#fff;background:#e8eaf2;transition:transform .25s cubic-bezier(0.22,1,0.36,1);" style-hover="transform:translateY(-4px);color:#fff;">
           {{ vibe.imgEl }}
           <div style="position:absolute;inset:0;background:linear-gradient(to top, rgba(11,15,31,0.75) 0%, rgba(11,15,31,0.05) 60%);"></div>
           <h3 style="position:relative;margin:0;font-size:20px;font-weight:900;">{{ vibe.title }}</h3>
@@ -516,18 +500,18 @@
     </div>
   </section>
 
-  <section id="weekend">
+  <section id="weekend" class="cg-cv-sec">
     <div style="margin-bottom:22px;">
       <h2 class="cg-h2" style="margin:0 0 6px;font-size:30px;font-weight:900;color:#0e1556;">Weekend steals</h2>
       <p style="margin:0;color:#52586b;font-weight:600;font-size:16px;">Prices just dropped for this upcoming weekend.</p>
     </div>
     <div class="cg-cards-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:20px;">
       <sc-for list="{{ weekendDeals }}" as="deal" hint-placeholder-count="4">
-        <a href="{{ deal.href }}" style="background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 8px 24px rgba(14,21,86,0.06);display:flex;flex-direction:column;color:inherit;transition:transform .25s cubic-bezier(0.22,1,0.36,1), box-shadow .25s;" style-hover="transform:translateY(-4px);box-shadow:0 16px 48px rgba(14,21,86,0.12);color:inherit;">
+        <a href="{{ deal.href }}" style="background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 8px 24px rgba(14,21,86,0.06);display:flex;flex-direction:column;color:inherit;transition:transform .25s cubic-bezier(0.22,1,0.36,1);" style-hover="transform:translateY(-4px);box-shadow:0 16px 48px rgba(14,21,86,0.12);color:inherit;">
           <div style="position:relative;height:160px;background:#e8eaf2;">
             {{ deal.imgEl }}
             <sc-if value="{{ deal.hasPrice }}" hint-placeholder-val="{{ true }}">
-              <span style="position:absolute;bottom:10px;left:10px;background:rgba(255,255,255,0.92);backdrop-filter:blur(6px);border-radius:999px;padding:5px 11px;"><strong style="color:#0e1556;font-weight:900;font-size:15px;">{{ deal.priceLabel }}</strong><span style="font-size:12px;color:#52586b;font-weight:600;">/night</span></span>
+              <span style="position:absolute;bottom:10px;left:10px;background:rgba(255,255,255,0.94);border-radius:999px;padding:5px 11px;"><strong style="color:#0e1556;font-weight:900;font-size:15px;">{{ deal.priceLabel }}</strong><span style="font-size:12px;color:#52586b;font-weight:600;">/night</span></span>
             </sc-if>
           </div>
           <div style="padding:14px 16px 16px;">
@@ -539,7 +523,7 @@
     </div>
   </section>
 
-  <section id="member-stories">
+  <section id="member-stories" class="cg-cv-sec">
     <div style="margin-bottom:26px;">
       <h2 class="cg-h2" style="margin:0 0 6px;font-size:30px;font-weight:900;color:#0e1556;">Members keep the receipts</h2>
       <p style="margin:0;color:#52586b;font-weight:600;font-size:16px;">Hundreds send in their trips — what they saved, in their own words.</p>
@@ -629,26 +613,6 @@
 </footer>
 </x-dc>
 <script type="text/x-dc" data-dc-script>
-const REC_POOL = [
-    { id: 'lp31b8d', name: 'Hampton By Hilton London City', city: 'London', address: '12-20 Osborn Street', image: 'https://static.cupid.travel/hotels/488246226.jpg', rating: 9.8, reviewCount: 6670 },
-    { id: 'lp1b30d1', name: 'Millennium Atria Business Bay', city: 'Dubai', address: 'Al Abraj Street, Business Bay', image: 'https://static.cupid.travel/hotels/ex_14830209_z.jpg', rating: 9.6, reviewCount: 6938 },
-    { id: 'lpaa0d7', name: 'The Retreat Palm Dubai MGallery by Sofitel', city: 'Dubai', address: 'Palm Jumeirah', image: 'https://static.cupid.travel/hotels/ex_8a973846_z.jpg', rating: 9.4, reviewCount: 7212 },
-    { id: 'lp1beec', name: 'Hôtel Des Grands Voyageurs', city: 'Paris', address: '92 Rue De Vaugirard', image: 'https://static.cupid.travel/hotels/528466229.jpg', rating: 10, reviewCount: 2434 },
-    { id: 'lp347d05', name: 'PROSTYLE RYOKAN TOKYO ASAKUSA', city: 'Tokyo', address: '2-12-11 Hanakawado, Taito', image: 'https://static.cupid.travel/hotels/233239656.jpg', rating: 9.6, reviewCount: 2199 },
-    { id: 'lp97230', name: 'Hotel Martis Palace', city: 'Rome', address: 'Via San Giuseppe Calasanzio 1', image: 'https://static.cupid.travel/hotels/79689143.jpg', rating: 10, reviewCount: 625 },
-    { id: 'lp6557b133', name: 'Umiltà 36 - Preferred Hotels & Resorts', city: 'Rome', address: 'Via dell\'Umiltà 36', image: 'https://static.cupid.travel/hotels/593208650.jpg', rating: 9.8, reviewCount: 2713 },
-    { id: 'lp2a294', name: 'Jumeirah Emirates Towers Dubai', city: 'Dubai', address: 'Sheikh Zayed Road', image: 'https://static.cupid.travel/hotels/ex_ae2d8b63_z.jpg', rating: 9.4, reviewCount: 6423 },
-    { id: 'lp6f715', name: 'Shangri-La The Shard, London', city: 'London', address: '31 St Thomas Street', image: 'https://static.cupid.travel/hotels/40691107.jpg', rating: 10, reviewCount: 2687 },
-    { id: 'lp4ca71', name: 'Palazzo Ripetta', city: 'Rome', address: 'Via di Ripetta, 231', image: 'https://static.cupid.travel/hotels/454429048.jpg', rating: 9.8, reviewCount: 458 },
-    { id: 'lp9db42', name: 'Rove Bur Dubai Healthcare City', city: 'Dubai', address: '19th Street, Oud Metha, Bur Dubai', image: 'https://static.cupid.travel/hotels/ex_cc1d8326_z.jpg', rating: 9.6, reviewCount: 6336 },
-    { id: 'lp51fe7', name: 'Hôtel Dame des Arts', city: 'Paris', address: '4 Rue Danton', image: 'https://static.cupid.travel/hotels/421438913.jpg', rating: 10, reviewCount: 1599 },
-    { id: 'lp19e0b', name: 'Royal Lancaster London', city: 'London', address: 'Lancaster Terrace', image: 'https://static.cupid.travel/hotels/130774650.jpg', rating: 10, reviewCount: 7385 },
-    { id: 'lp1db0a1', name: 'THE BLOSSOM HIBIYA', city: 'Tokyo', address: '1-1-13 Shinbashi', image: 'https://static.cupid.travel/hotels/216140703.jpg', rating: 9.1, reviewCount: 9147 },
-    { id: 'lp65560928', name: 'Tokyo Bay Shiomi Prince Hotel', city: 'Tokyo', address: '2-8-16 Shiomi', image: 'https://static.cupid.travel/hotels/300681318.jpg', rating: 9.1, reviewCount: 8755 },
-    { id: 'lp65566b6b', name: 'THE TOURIST HOTEL & Cafe AKIHABARA', city: 'Tokyo', address: '1-6-6 Taito, Taito', image: 'https://static.cupid.travel/hotels/258114942.jpg', rating: 9.4, reviewCount: 5574 },
-    { id: 'lpb2c3c', name: 'Al Bandar Rotana – Dubai Creek', city: 'Dubai', address: 'Baniyas Road, Deira', image: 'https://static.cupid.travel/hotels/ex_678ac174_z.jpg', rating: 9.6, reviewCount: 4398 }
-  ];
-
 const US_POOL = [
     { id: 'lpa440f', name: 'NOPSI Hotel New Orleans', city: 'New Orleans', address: '317 Baronne St', image: 'https://static.cupid.travel/hotels/282791032.jpg', rating: 9.2, reviewCount: 2701 },
     { id: 'lp69a11', name: 'EB Hotel Miami Airport', city: 'Miami', address: '4299 Nw 36th St', image: 'https://static.cupid.travel/hotels/20426253.jpg', rating: 9.6, reviewCount: 2468 },
@@ -711,7 +675,8 @@ class Component extends DCLogic {
     destExpanded: false, destText: '', destSugs: [], destPlaceId: '',
     ratesReady: false,
     luxOk: false, luxRateMap: {}, luxCheckin: '', luxCheckout: '',
-    wkOk: false, wkRateMap: {}, wkCheckin: '', wkCheckout: '' };
+    wkOk: false, wkRateMap: {}, wkCheckin: '', wkCheckout: '',
+    vis: { recommended: false, vibes: false, deals: false, 'find-your-vibe': false, weekend: false } };
   async apiGet(path) {
     const res = await cgApiFetch(path, { headers: { 'accept': 'application/json' } });
     if (!res.ok) throw new Error('API ' + res.status);
@@ -719,50 +684,51 @@ class Component extends DCLogic {
   }
   step(k, d, min, max) { return () => this.setState(s => ({ [k]: Math.max(min, Math.min(max, s[k] + d)) })); }
   iso(offsetDays) { const d = new Date(); d.setDate(d.getDate() + offsetDays); return d.toISOString().split('T')[0]; }
-  imgEl(src, alt, abs, w) {
-    const wBase = w || 640;
+  isVercelHost() {
+    const h = (typeof location !== 'undefined' && location.hostname) || '';
+    return /(?:^|\.)cheapgetaway\.com$|\.vercel\.app$/i.test(h);
+  }
+  imgEl(src, alt, abs, w, active) {
+    if (active === false) {
+      return React.createElement('div', { style: abs ? { position: 'absolute', inset: 0, width: '100%', height: '100%', background: '#e8eaf2' } : { width: '100%', height: '100%', background: '#e8eaf2' } });
+    }
+    const wBase = w || 384;
     const isAbs = typeof cgImg === 'function' && typeof src === 'string' && /^https?:\/\//i.test(src);
-    const proxied = (typeof cgImg === 'function') ? cgImg(src, wBase) : src;
+    const useProxy = isAbs && this.isVercelHost();
+    const proxied = useProxy ? cgImg(src, wBase) : src;
     const props = {
-      src: proxied, alt: alt || '', loading: 'lazy',
+      src: proxied, alt: alt || '', loading: 'lazy', decoding: 'async', fetchPriority: 'low', width: 400, height: 260,
       onError: (e) => { if (e.target.src !== src) { e.target.srcset = ''; e.target.src = src; } },
       style: abs ? { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' } : { width: '100%', height: '100%', objectFit: 'cover', display: 'block' }
     };
-    if (isAbs) {
+    if (useProxy) {
       const widths = wBase >= 960 ? [384, 640, 960] : [384, 640];
       props.srcSet = widths.map(x => cgImg(src, x) + ' ' + x + 'w').join(', ');
       props.sizes = '(max-width:768px) 100vw, 300px';
     }
     return React.createElement('img', props);
   }
-  // staticImgEl: for local /assets/<name> static images rendered via JS
-  // (e.g. vibeCards, the featured-collections grid, and the nav/footer
-  // logo). Unlike imgEl/cgImg (dynamic http(s) hotel photos only), this
-  // always proxies through /_vercel/image since the source is always a
-  // same-origin static file, with graceful onerror fallback to the
-  // original unproxied asset (dev server has no /_vercel/image). NOTE:
-  // these images must be rendered through this JS path, NOT written as
-  // literal <img onerror="..."> markup in the x-dc template body — the
-  // dc-runtime maps the HTML `onerror` attribute straight to a React
-  // `onError` prop but leaves its value as the raw string, which throws
-  // (React error #231: onError must be a function) the next time this
-  // component re-renders.
   staticImgEl(name, alt, opts) {
     opts = opts || {};
+    if (opts.active === false) {
+      return React.createElement('div', { style: opts.style || { width: '100%', height: '100%', background: '#e8eaf2' } });
+    }
     const widths = opts.widths || [640];
     const base = widths.indexOf(640) !== -1 ? 640 : widths[widths.length - 1];
-    const original = 'assets/' + name;
+    const original = '/assets/' + name;
+    const fallback = opts.fallback ? ('/assets/' + opts.fallback) : original;
+    const useProxy = !opts.direct && this.isVercelHost();
     const mk = (w) => '/_vercel/image?url=' + encodeURIComponent('/assets/' + name) + '&w=' + w + '&q=70';
     const props = {
-      src: mk(base), alt: alt || '', loading: opts.loading || 'lazy',
-      onError: (e) => { if (e.target.src !== original) { e.target.srcset = ''; e.target.src = original; } },
+      src: useProxy ? mk(base) : original, alt: alt || '', loading: opts.loading || 'lazy', decoding: opts.decoding || 'async',
+      onError: (e) => { if (e.target.src.indexOf(fallback) === -1) { e.target.srcset = ''; e.target.src = fallback; } },
       style: opts.style || { width: '100%', height: '100%', objectFit: 'cover', display: 'block' }
     };
-    if (opts.decoding) props.decoding = opts.decoding;
+    if (opts.fetchPriority) props.fetchPriority = opts.fetchPriority;
     if (opts.width) props.width = opts.width;
     if (opts.height) props.height = opts.height;
     if (opts.id) props.id = opts.id;
-    if (widths.length > 1) {
+    if (useProxy && widths.length > 1) {
       props.srcSet = widths.map(w => mk(w) + ' ' + w + 'w').join(', ');
       props.sizes = opts.sizes || '100vw';
     }
@@ -771,17 +737,14 @@ class Component extends DCLogic {
   label(s) { return s >= 9.5 ? "Exceptional" : s >= 9 ? "Wonderful" : s >= 8.5 ? "Excellent" : "Very good"; }
   nextWeekendDates() {
     const d = new Date();
-    const day = d.getDay(); // 0 = Sun ... 5 = Fri ... 6 = Sat
+    const day = d.getDay();
     let add = (5 - day + 7) % 7;
-    if (add === 0) add = 7; // today is Friday -> use next Friday, not today
+    if (add === 0) add = 7;
     const checkinDate = new Date(d.getFullYear(), d.getMonth(), d.getDate() + add);
     const checkoutDate = new Date(checkinDate.getFullYear(), checkinDate.getMonth(), checkinDate.getDate() + 2);
     const fmt = (x) => x.toISOString().split('T')[0];
     return { checkin: fmt(checkinDate), checkout: fmt(checkoutDate) };
   }
-  // Fallback dates for the luxury pool (zzzello parity: 1 night, exactly 90
-  // days out) used only if /api/recommended's luxury block is unavailable —
-  // matches api/recommended.js's luxuryDates() algorithm.
   luxuryDates() {
     const d = new Date();
     const checkinDate = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 90);
@@ -790,18 +753,18 @@ class Component extends DCLogic {
     return { checkin: fmt(checkinDate), checkout: fmt(checkoutDate) };
   }
   async fetchHomeRates() {
-    // Server-priced hotel sections: one edge-cached GET replaces the old
-    // client-side POST /hotels/rates + sessionStorage cache (see
-    // api/recommended.js — same architecture as zzzello.com's homepage).
-    // Response has two independent blocks — luxury (Recommended section,
-    // 90-days-out 1-night pricing) and weekend (Deals/Weekend sections,
-    // next Fri->Sun pricing) — either can be missing on a partial upstream
-    // failure, so each is handled independently.
     let data = null;
     try {
-      const res = await fetch('/api/recommended', { headers: { 'accept': 'application/json' } });
-      if (!res.ok) throw new Error('recommended ' + res.status);
-      data = await res.json();
+      const boot = typeof window !== 'undefined' && window.__cgBoot && window.__cgBoot.rec;
+      if (boot) {
+        window.__cgBoot.rec = null;
+        data = await boot;
+      }
+      if (!data) {
+        const res = await fetch('/api/recommended', { headers: { 'accept': 'application/json' } });
+        if (!res.ok) throw new Error('recommended ' + res.status);
+        data = await res.json();
+      }
     } catch (e) {
       data = null;
     }
@@ -883,21 +846,49 @@ class Component extends DCLogic {
     };
     document.addEventListener('click', this._popHandler);
     document.addEventListener('focusin', this._focusHandler);
+    this._scrolled = false;
     this._scrollHandler = () => {
-      const logo = document.getElementById('cg-nav-logo');
-      if (logo) logo.style.height = window.scrollY > 40 ? '36px' : '54px';
+      if (window.innerWidth <= 768) return;
+      const next = window.scrollY > 40;
+      if (next === this._scrolled) return;
+      this._scrolled = next;
+      const nav = document.getElementById('cg-main-nav');
+      if (nav) nav.classList.toggle('cg-scrolled', next);
     };
     window.addEventListener('scroll', this._scrollHandler, { passive: true });
+
+    const secIds = ['recommended', 'vibes', 'deals', 'find-your-vibe', 'weekend'];
+    if (typeof IntersectionObserver === 'function') {
+      this._secObs = new IntersectionObserver((entries) => {
+        let patch = null;
+        entries.forEach((en) => {
+          if (en.isIntersecting && en.target && en.target.id) {
+            if (!patch) patch = {};
+            patch[en.target.id] = true;
+            this._secObs.unobserve(en.target);
+          }
+        });
+        if (patch) this.setState(s => ({ vis: { ...s.vis, ...patch } }));
+      }, { rootMargin: '120px 0px' });
+      secIds.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) this._secObs.observe(el);
+      });
+    } else {
+      this.setState({ vis: { recommended: true, vibes: true, deals: true, 'find-your-vibe': true, weekend: true } });
+    }
   }
   componentWillUnmount() {
     document.removeEventListener('click', this._navHandler, true);
     document.removeEventListener('click', this._popHandler);
     if (this._focusHandler) document.removeEventListener('focusin', this._focusHandler);
     window.removeEventListener('scroll', this._scrollHandler);
+    if (this._secObs) this._secObs.disconnect();
+    if (this._destCtrl) { try { this._destCtrl.abort(); } catch (e) {} }
   }
   renderVals() {
     const {
-      recPage, mode, ratesReady,
+      recPage, mode, ratesReady, vis,
       luxOk, luxRateMap, luxCheckin, luxCheckout,
       wkOk, wkRateMap, wkCheckin, wkCheckout
     } = this.state;
@@ -907,7 +898,10 @@ class Component extends DCLogic {
     const filterWk = ratesReady && wkOk;
 
     const recSource = filterLux ? LUX_POOL.filter(h => luxRateMap[h.id]) : LUX_POOL;
-    const recList = recSource.map(h => {
+    const pageSize = 3, pageCount = Math.max(1, Math.ceil(recSource.length / pageSize));
+    const safeRecPage = Math.min(recPage, pageCount - 1);
+    const recSlice = recSource.slice(safeRecPage * pageSize, safeRecPage * pageSize + pageSize);
+    const recVisible = recSlice.map(h => {
       const e = this.buildHotelEntry(h, checkin, checkout, luxRateMap);
       const hasScore = h.rating > 0;
       return {
@@ -918,12 +912,9 @@ class Component extends DCLogic {
         reviews: h.reviewCount.toLocaleString(),
         memberLabel: e.hasPrice ? "US$" + Math.round(e.perNight).toLocaleString() : '',
         priceLabel: e.hasStrike ? "US$" + Math.round(e.sspPerNight).toLocaleString() : '',
-        imgEl: this.imgEl(h.image, h.name)
+        imgEl: this.imgEl(h.image, h.name, false, 384, !!vis.recommended)
       };
     });
-    const pageSize = 3, pageCount = Math.max(1, Math.ceil(recList.length / pageSize));
-    const safeRecPage = Math.min(recPage, pageCount - 1);
-    const recVisible = recList.slice(safeRecPage * pageSize, safeRecPage * pageSize + pageSize);
 
     const usAvail = filterWk ? US_POOL.filter(h => wkRateMap[h.id]) : US_POOL;
     const topDealsPool = this.selectDiverse(usAvail, 8);
@@ -931,22 +922,22 @@ class Component extends DCLogic {
     const weekendPool = usAvail.length < 12
       ? this.selectDiverse(usAvail, 4)
       : this.selectDiverse(usAvail.filter(h => !usedIds.has(h.id)), 4);
-    const mkDeal = (h) => {
+    const mkDeal = (active) => (h) => {
       const e = this.buildHotelEntry(h, wCheckin, wCheckout, wkRateMap);
       return {
         ...e,
         rating: h.rating.toFixed(1),
         priceLabel: e.hasPrice ? "$" + Math.round(e.perNight) : '',
-        imgEl: this.imgEl(h.image, h.name)
+        imgEl: this.imgEl(h.image, h.name, false, 384, active)
       };
     };
-    const topDeals = topDealsPool.map(mkDeal);
-    const weekendDeals = weekendPool.map(mkDeal);
+    const topDeals = topDealsPool.map(mkDeal(!!vis.deals));
+    const weekendDeals = weekendPool.map(mkDeal(!!vis.weekend));
 
     const std = mode === 'standard';
     const ai = mode === 'ai';
-    const withImg = (arr, abs) => arr.map(x => ({ ...x, imgEl: this.staticImgEl(x.image, x.name || x.title, {
-      widths: [384, 640], sizes: '(max-width:768px) 50vw, 300px',
+    const withImg = (arr, abs, active) => arr.map(x => ({ ...x, imgEl: this.staticImgEl(x.image, x.name || x.title, {
+      active, widths: [384, 640], sizes: '(max-width:768px) 50vw, 300px',
       style: abs ? { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' } : { width: '100%', height: '100%', objectFit: 'cover', display: 'block' }
     }) }));
     const stayDatesLabel = (() => {
@@ -969,6 +960,7 @@ class Component extends DCLogic {
       p.set('checkout', S.stayCheckout || this.iso(3));
       window.location.href = '/search-results?' + p.toString();
     };
+    const vibesActive = !!vis.vibes;
     return {
       staysMode: std, aiMode: ai, recsMode: std || ai,
       heroTitle: 'Same Stays. Better Prices.',
@@ -1024,11 +1016,15 @@ class Component extends DCLogic {
         const q = raw.trim();
         this.setState({ destText: raw, destPlaceId: '', destExpanded: true });
         clearTimeout(this._destTimer);
+        if (this._destCtrl) { try { this._destCtrl.abort(); } catch (err) {} this._destCtrl = null; }
         if (q.length < 2 || /^https?:\/\//i.test(q)) { this._destSeq = (this._destSeq || 0) + 1; this.setState({ destSugs: [] }); return; }
         this._destTimer = setTimeout(() => {
           const seq = (this._destSeq = (this._destSeq || 0) + 1);
+          const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+          this._destCtrl = ctrl;
           fetch('/api/places?textQuery=' + encodeURIComponent(q) + '&language=en', {
-            headers: { 'accept': 'application/json' }
+            headers: { 'accept': 'application/json' },
+            ...(ctrl ? { signal: ctrl.signal } : {})
           }).then(res => {
             if (!res.ok) throw new Error('API ' + res.status);
             return res.json();
@@ -1073,30 +1069,30 @@ class Component extends DCLogic {
         { title: "Weekend Party", image: "vibe-nightlife.webp", href: "/search-results?ai=" + encodeURIComponent("Hotels near the Las Vegas Strip nightlife") },
         { title: "Family Friendly", image: "vibe-hiking.webp", href: "/search-results?ai=" + encodeURIComponent("Family friendly resorts in Orlando with pools") },
         { title: "Quiet Luxury", image: "vibe-staycation.webp", href: "/search-results?ai=" + encodeURIComponent("Quiet luxury boutique hotels in Santa Barbara") }
-      ], true),
+      ], true, !!vis['find-your-vibe']),
       weekendDeals,
-      navLogoImgEl: this.staticImgEl('cg-logo.png', 'cheapgetaway.com', {
-        widths: [384], width: 2000, height: 500, id: 'cg-nav-logo',
+      navLogoImgEl: this.staticImgEl('cg-logo.webp', 'cheapgetaway.com', {
+        direct: true, fallback: 'cg-logo.png', loading: 'eager', fetchPriority: 'high', width: 400, height: 100, id: 'cg-nav-logo',
         style: { height: '54px', width: 'auto', display: 'block', transition: 'height .25s ease' }
       }),
-      footerLogoImgEl: this.staticImgEl('cg-logo.png', 'cheapgetaway.com', {
-        widths: [384], width: 2000, height: 500,
+      footerLogoImgEl: this.staticImgEl('cg-logo.webp', 'cheapgetaway.com', {
+        direct: true, fallback: 'cg-logo.png', loading: 'lazy', width: 400, height: 100,
         style: { height: '34px', width: 'fit-content', background: '#fff', borderRadius: '10px', padding: '6px 12px' }
       }),
       featuredBeachImgEl: this.staticImgEl('featured-beach.webp', 'Turquoise ocean water and white sand beach lined with palm trees', {
-        widths: [384, 640], sizes: '(max-width:768px) 100vw, 600px', width: 900, height: 1116, decoding: 'async',
+        active: vibesActive, widths: [384, 640], sizes: '(max-width:768px) 100vw, 600px', width: 900, height: 1116, decoding: 'async',
         style: { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }
       }),
       featuredRoadtripImgEl: this.staticImgEl('featured-roadtrip.webp', 'City skyline lit up at night with busy downtown streets', {
-        widths: [384, 640], sizes: '(max-width:768px) 50vw, 300px', width: 1200, height: 800, decoding: 'async',
+        active: vibesActive, widths: [384, 640], sizes: '(max-width:768px) 50vw, 300px', width: 1200, height: 800, decoding: 'async',
         style: { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }
       }),
       featuredMountainImgEl: this.staticImgEl('featured-mountain.webp', 'Snow-capped mountain cabin with a wood-burning fireplace', {
-        widths: [384, 640], sizes: '(max-width:768px) 25vw, 280px', width: 1200, height: 800, decoding: 'async',
+        active: vibesActive, widths: [384, 640], sizes: '(max-width:768px) 25vw, 280px', width: 1200, height: 800, decoding: 'async',
         style: { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }
       }),
       featuredForestImgEl: this.staticImgEl('featured-forest.webp', 'Desert resort pool surrounded by palm trees at sunset', {
-        widths: [384, 640], sizes: '(max-width:768px) 25vw, 280px', width: 1200, height: 795, decoding: 'async',
+        active: vibesActive, widths: [384, 640], sizes: '(max-width:768px) 25vw, 280px', width: 1200, height: 795, decoding: 'async',
         style: { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }
       })
     };

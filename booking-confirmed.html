@@ -14,33 +14,26 @@
 <meta name="twitter:title" content="Booking confirmed — cheapgetaway.com">
 <meta name="twitter:description" content="Your hotel booking is confirmed. Review your stay details, dates, and confirmation number, and manage upcoming trips from your cheapgetaway.com account.">
 <meta name="twitter:image" content="https://www.cheapgetaway.com/assets/hero-stays.webp">
-<link rel="preconnect" href="https://unpkg.com" crossorigin>
-<link rel="preload" as="script" crossorigin href="https://unpkg.com/react@18.3.1/umd/react.production.min.js">
-<link rel="preload" as="script" crossorigin href="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js">
-<script src="./support.js?v=116" defer></script>
+<link rel="icon" href="/assets/favicon-32.png" sizes="32x32">
+<script src="/assets/vendor/react.production.min.js" defer></script>
+<script src="/assets/vendor/react-dom.production.min.js" defer></script>
+<script src="./support.js?v=117" defer></script>
 <script src="./cg-meta.js?v=3" defer></script>
 <script src="./cg-analytics.js?v=1" defer></script>
-<style>x-dc{display:none}</style>
-<!-- Google Fonts live in the real document head, NOT in the x-dc helmet block:
-     the dc runtime de-dupes helmet link tags by href alone, so the rel=preload and
-     rel=stylesheet pair collide and the stylesheet is silently dropped.
-     See createHelmetManager in docs/src/support.src.js. -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap"></noscript>
-</head>
-<body>
-<x-dc>
-<helmet>
 <style>
+  x-dc{display:none}
   @font-face{font-family:'Nunito Fallback';src:local('Arial');ascent-override:101.1%;descent-override:35.3%;line-gap-override:0%;size-adjust:98.4%;}
   html,body{margin:0;padding:0;background:#f6f7fb;font-family:'Nunito','Nunito Fallback',sans-serif;color:#0b0f1f;}
   a{color:#0e1556;text-decoration:none;}
   a:hover{color:#38b6ff;}
   *{box-sizing:border-box;}
   @media (max-width:768px){
+    .cg-bc-topbar{background:#ffffff!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;}
     .cg-bc-logo{min-height:44px;}
     .cg-bc-navlink{display:inline-flex;align-items:center;min-height:44px;}
     .cg-bc-cta{min-height:44px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;}
@@ -49,11 +42,12 @@
     .cg-bc-grid > div > div:first-child{font-size:12px!important;}
   }
 </style>
-</helmet>
-
-<nav style="background:rgba(255,255,255,0.94);backdrop-filter:blur(12px);">
+</head>
+<body>
+<x-dc>
+<nav class="cg-bc-topbar" style="background:rgba(255,255,255,0.94);backdrop-filter:blur(12px);">
   <div style="max-width:900px;margin:0 auto;padding:12px 24px;display:flex;align-items:center;justify-content:space-between;gap:20px;">
-    <a href="/" class="cg-bc-logo" style="display:flex;align-items:center;"><img src="assets/cg-logo.png" alt="cheapgetaway.com" width="2000" height="500" style="height:40px; width:auto;display:block;"></a>
+    <a href="/" class="cg-bc-logo" style="display:flex;align-items:center;"><img src="assets/cg-logo.webp" alt="cheapgetaway.com" width="400" height="100" fetchpriority="high" decoding="async" style="height:40px; width:auto;display:block;"></a>
     <a href="/my-trips" class="cg-bc-navlink" style="font-weight:800;font-size:14px;color:#0e1556;" style-hover="color:#38b6ff;">My trips</a>
   </div>
 </nav>
@@ -157,7 +151,7 @@ class Component extends DCLogic {
       found: true, notFound: false,
       guestFirst: t.guest ? ', ' + t.guest.split(' ')[0] : '',
       email: t.email || 'your inbox',
-      imgEl: React.createElement('img', { src: t.image, alt: t.hotelName, style: { width: '100%', height: '100%', objectFit: 'cover', display: 'block' } }),
+      imgEl: React.createElement('img', { src: t.image || 'assets/hotel-fallback-sm.webp', alt: t.hotelName, decoding: 'async', style: { width: '100%', height: '100%', objectFit: 'cover', display: 'block' } }),
       hotelName: t.hotelName, address: t.address, confirmation: t.confirmation || t.id,
       checkinLabel: fmt(t.checkin), checkoutLabel: fmt(t.checkout),
       guestsLabel: t.adults + (t.adults === 1 ? ' adult' : ' adults'),

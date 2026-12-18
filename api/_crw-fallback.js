@@ -135,25 +135,30 @@ export async function tryCrwHotelFallback(pageUrl, opts = {}) {
     }, budget);
   });
   try {
-    const fetchPromise = fetchImpl(`${base}/v1/scrape`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${key}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        url: target,
-        formats: ['markdown'],
-        // Bound server work to our client budget; CRW may still pick HTTP tier.
-        deadlineMs: Math.max(50, budget - 50)
-      }),
-      signal: ctl.signal
+    const fetchAndReadPromise = Promise.resolve(
+      fetchImpl(`${base}/v1/scrape`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${key}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          url: target,
+          formats: ['markdown'],
+          // Bound server work to our client budget; CRW may still pick HTTP tier.
+          deadlineMs: Math.max(50, budget - 50)
+        }),
+        signal: ctl.signal
+      })
+    ).then(async (res) => {
+      if (!res) return { ok: false, json: {} };
+      const json = await res.json().catch(() => ({}));
+      return { ok: Boolean(res.ok), json };
     });
     // Prevent unhandled rejection if timeout settles before fetch aborts/rejects.
-    Promise.resolve(fetchPromise).catch(() => {});
-    const res = await Promise.race([fetchPromise, timeoutPromise]);
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok || json.success === false) return null;
+    fetchAndReadPromise.catch(() => {});
+    const { ok, json } = await Promise.race([fetchAndReadPromise, timeoutPromise]);
+    if (!ok || json.success === false) return null;
     const data = (json && json.data) || json || {};
     const meta = (data && data.metadata) || {};
     const title = (typeof meta.title === 'string' && meta.title) || (typeof data.title === 'string' && data.title) || '';
@@ -179,6 +184,7 @@ export const PRICE_SCRAPE_CACHE_MAX = 300;
 
 let priceInflight = 0;
 const priceScrapeCache = new Map(); // cacheKey -> { t, value: { title, markdown, metadata } }
+const priceScrapeInFlight = new Map(); // cacheKey -> Promise<result|null>
 
 const BOT_WALL_TITLE_RE = /bot or not|just a moment|attention required|access denied|captcha|verify you are human|enable javascript|pardon our interruption|perimeterx|datadome|robot check|are you a robot|human verification|403 forbidden|404 not found|page not found|forbidden/i;
 const BOT_WALL_HARD_BODY_RE = /bot or not|just a moment|attention required|access denied|verify you are human|please verify you are a human|enable javascript|pardon our interruption|perimeterx|datadome|robot check|are you a robot|press\s*(?:&|and)\s*hold|checking your browser|cloudflare ray id/i;
@@ -258,6 +264,11 @@ export async function scrapeCompetitorPage(pageUrl, opts = {}) {
     priceScrapeCache.delete(cacheKey);
   }
 
+  if (!bypassCache && priceScrapeInFlight.has(cacheKey)) {
+    const shared = await priceScrapeInFlight.get(cacheKey);
+    return shared ? { ...shared, cached: true } : null;
+  }
+
   const { base, key } = getCrwConfig(env);
   if (!base || !key) return null;
 
@@ -265,79 +276,96 @@ export async function scrapeCompetitorPage(pageUrl, opts = {}) {
     return null; // queue full → fast-fail
   }
 
-  priceInflight += 1;
+  const runScrape = async () => {
+    priceInflight += 1;
 
-  const ctl = new AbortController();
-  const parsedTimeout = Number(timeoutMs);
-  const budget = Number.isFinite(parsedTimeout) && parsedTimeout > 0
-    ? Math.max(10, parsedTimeout)
-    : PRICE_SCRAPE_TIMEOUT_MS;
-  const started = nowFn();
-  let timer = null;
-  const timeoutPromise = new Promise((_, reject) => {
-    timer = setTimeout(() => {
-      ctl.abort();
-      reject(new Error('crw-price-timeout'));
-    }, budget);
-  });
-
-  try {
-    const fetchPromise = fetchImpl(`${base}/v1/scrape`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${key}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        url: target,
-        formats: ['markdown'],
-        deadlineMs: Math.max(400, budget - 150)
-      }),
-      signal: ctl.signal
+    const ctl = new AbortController();
+    const parsedTimeout = Number(timeoutMs);
+    const budget = Number.isFinite(parsedTimeout) && parsedTimeout > 0
+      ? Math.max(10, parsedTimeout)
+      : PRICE_SCRAPE_TIMEOUT_MS;
+    const started = nowFn();
+    let timer = null;
+    const timeoutPromise = new Promise((_, reject) => {
+      timer = setTimeout(() => {
+        ctl.abort();
+        reject(new Error('crw-price-timeout'));
+      }, budget);
     });
-    // Prevent unhandled rejection if timeout settles before fetch aborts/rejects.
-    Promise.resolve(fetchPromise).catch(() => {});
-    const res = await Promise.race([fetchPromise, timeoutPromise]);
-    const json = await res.json().catch(() => ({}));
-    if (!res || !res.ok || json.success === false) return null;
 
-    const data = (json && json.data) || json || {};
-    const metadata = (data && data.metadata && typeof data.metadata === 'object') ? data.metadata : {};
-    const title = (typeof metadata.title === 'string' && metadata.title) || (typeof data.title === 'string' && data.title) || '';
-    const markdown = typeof data.markdown === 'string' ? data.markdown : '';
+    try {
+      const fetchAndReadPromise = Promise.resolve(
+        fetchImpl(`${base}/v1/scrape`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${key}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            url: target,
+            formats: ['markdown'],
+            deadlineMs: Math.max(400, budget - 150)
+          }),
+          signal: ctl.signal
+        })
+      ).then(async (res) => {
+        if (!res) return { ok: false, json: {} };
+        const json = await res.json().catch(() => ({}));
+        return { ok: Boolean(res.ok), json };
+      });
+      // Prevent unhandled rejection if timeout settles before fetch aborts/rejects.
+      fetchAndReadPromise.catch(() => {});
+      const { ok, json } = await Promise.race([fetchAndReadPromise, timeoutPromise]);
+      if (!ok || json.success === false) return null;
 
-    if (isBotWallPage(title, markdown)) return null;
-    if (!title.trim() && !markdown.trim() && Object.keys(metadata).length === 0) return null;
+      const data = (json && json.data) || json || {};
+      const metadata = (data && data.metadata && typeof data.metadata === 'object') ? data.metadata : {};
+      const title = (typeof metadata.title === 'string' && metadata.title) || (typeof data.title === 'string' && data.title) || '';
+      const markdown = typeof data.markdown === 'string' ? data.markdown : '';
 
-    const value = { title, markdown, metadata };
-    const doneAt = nowFn();
-    sweepPriceCache(doneAt);
-    while (priceScrapeCache.size >= PRICE_SCRAPE_CACHE_MAX) {
-      const oldest = priceScrapeCache.keys().next().value;
-      if (oldest === undefined) break;
-      priceScrapeCache.delete(oldest);
+      if (isBotWallPage(title, markdown)) return null;
+      if (!title.trim() && !markdown.trim() && Object.keys(metadata).length === 0) return null;
+
+      const value = { title, markdown, metadata };
+      const doneAt = nowFn();
+      sweepPriceCache(doneAt);
+      while (priceScrapeCache.size >= PRICE_SCRAPE_CACHE_MAX) {
+        const oldest = priceScrapeCache.keys().next().value;
+        if (oldest === undefined) break;
+        priceScrapeCache.delete(oldest);
+      }
+      priceScrapeCache.set(cacheKey, { t: doneAt, value });
+
+      return {
+        title,
+        markdown,
+        metadata,
+        ms: Math.max(0, doneAt - started),
+        cached: false
+      };
+    } catch {
+      return null; // timeout / network / parse error → fast-fail
+    } finally {
+      if (timer) clearTimeout(timer);
+      priceInflight = Math.max(0, priceInflight - 1);
     }
-    priceScrapeCache.set(cacheKey, { t: doneAt, value });
+  };
 
-    return {
-      title,
-      markdown,
-      metadata,
-      ms: Math.max(0, doneAt - started),
-      cached: false
-    };
-  } catch {
-    return null; // timeout / network / parse error → fast-fail
-  } finally {
-    if (timer) clearTimeout(timer);
-    priceInflight = Math.max(0, priceInflight - 1);
+  const flight = runScrape();
+  if (!bypassCache) {
+    priceScrapeInFlight.set(cacheKey, flight);
+    flight.finally(() => {
+      if (priceScrapeInFlight.get(cacheKey) === flight) priceScrapeInFlight.delete(cacheKey);
+    });
   }
+  return await flight;
 }
 
 /** Test seam */
 export function _resetPriceScrapeState() {
   priceInflight = 0;
   priceScrapeCache.clear();
+  priceScrapeInFlight.clear();
 }
 
 /** Test seam */

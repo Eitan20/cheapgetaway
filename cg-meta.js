@@ -93,10 +93,13 @@
     return { y: Number(m[1]), m: Number(m[2]), d: Number(m[3]) };
   }
 
+  var _monthDayFmt = null;
   function fmtMonthDay(iso) {
     try {
-      return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
-        .format(new Date(iso + 'T12:00:00Z'));
+      if (!_monthDayFmt) {
+        _monthDayFmt = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+      }
+      return _monthDayFmt.format(new Date(iso + 'T12:00:00Z'));
     } catch (e) {
       return iso || '';
     }
@@ -167,6 +170,7 @@
     return h + ', ' + c;
   }
 
+  var _moneyFmts = Object.create(null);
   function formatMoney(amount, currency) {
     var n = Number(amount);
     if (!isFinite(n) || n <= 0) return '';
@@ -174,12 +178,18 @@
     var rounded = n >= 100 || Math.abs(n - Math.round(n)) < 0.005 ? Math.round(n) : Math.round(n * 100) / 100;
     var whole = Math.abs(rounded - Math.round(rounded)) < 0.005;
     try {
-      return new Intl.NumberFormat('en-US', {
-        style: 'currency',
-        currency: cur,
-        minimumFractionDigits: whole ? 0 : 2,
-        maximumFractionDigits: whole ? 0 : 2
-      }).format(rounded);
+      var key = cur + (whole ? ':0' : ':2');
+      var fmt = _moneyFmts[key];
+      if (!fmt) {
+        fmt = new Intl.NumberFormat('en-US', {
+          style: 'currency',
+          currency: cur,
+          minimumFractionDigits: whole ? 0 : 2,
+          maximumFractionDigits: whole ? 0 : 2
+        });
+        _moneyFmts[key] = fmt;
+      }
+      return fmt.format(rounded);
     } catch (e) {
       return '$' + Math.round(rounded).toLocaleString();
     }

@@ -1,3 +1,5 @@
 docs
 .gitignore
 README.md
+tests
+scripts

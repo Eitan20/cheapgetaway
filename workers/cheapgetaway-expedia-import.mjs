@@ -472,16 +472,12 @@ export function buildEdgeStayMeta(reqUrl) {
   return null;
 }
 
-export function injectStayMetaHtml(html, meta) {
-  if (!html || !meta || typeof html !== 'string') return html;
-  // Only rewrite real HTML documents containing a meta description tag.
-  if (!/<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i.test(html)) return html;
-
+function rewriteMetaSegment(segment, meta) {
   const escTitle = escapeHtmlAttr(meta.title);
   const escDesc = escapeHtmlAttr(meta.description);
   const escUrl = meta.url ? escapeHtmlAttr(meta.url) : '';
 
-  let out = html
+  let out = segment
     .replace(/<title>[^<]*<\/title>/i, () => `<title>${escTitle}</title>`)
     .replace(/<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i, () => `<meta name="description" content="${escDesc}">`)
     .replace(/<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/i, () => `<meta property="og:title" content="${escTitle}">`)
@@ -499,6 +495,75 @@ export function injectStayMetaHtml(html, meta) {
   return out;
 }
 
+export function injectStayMetaHtml(html, meta) {
+  if (!html || !meta || typeof html !== 'string') return html;
+  const headCloseIdx = html.search(/<\/head>/i);
+  const headSlice = headCloseIdx !== -1 ? html.slice(0, headCloseIdx) : html;
+
+  // Only rewrite real HTML documents containing a meta description tag.
+  if (!/<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i.test(headSlice)) return html;
+
+  const updatedHead = rewriteMetaSegment(headSlice, meta);
+  if (updatedHead === headSlice) return html;
+  return headCloseIdx !== -1 ? updatedHead + html.slice(headCloseIdx) : updatedHead;
+}
+
+function streamInjectStayMeta(response, meta) {
+  let sawOgUrl = false;
+  const headers = new Headers(response.headers);
+  headers.delete('content-length');
+  headers.delete('etag');
+  const cleanRes = new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers
+  });
+
+  const rewriter = new HTMLRewriter()
+    .on('head title', {
+      element(el) {
+        el.setInnerContent(meta.title);
+      }
+    })
+    .on('head meta[name="description"]', {
+      element(el) {
+        el.setAttribute('content', meta.description);
+      }
+    })
+    .on('head meta[property="og:url"]', {
+      element(el) {
+        sawOgUrl = true;
+        if (meta.url) el.setAttribute('content', meta.url);
+      }
+    })
+    .on('head meta[property="og:title"]', {
+      element(el) {
+        if (meta.url && !sawOgUrl) {
+          el.before(`<meta property="og:url" content="${escapeHtmlAttr(meta.url)}">\n`, { html: true });
+          sawOgUrl = true;
+        }
+        el.setAttribute('content', meta.title);
+      }
+    })
+    .on('head meta[property="og:description"]', {
+      element(el) {
+        el.setAttribute('content', meta.description);
+      }
+    })
+    .on('head meta[name="twitter:title"]', {
+      element(el) {
+        el.setAttribute('content', meta.title);
+      }
+    })
+    .on('head meta[name="twitter:description"]', {
+      element(el) {
+        el.setAttribute('content', meta.description);
+      }
+    });
+
+  return rewriter.transform(cleanRes);
+}
+
 async function maybeInjectStayMeta(response, url, method) {
   if (!response || (method !== 'GET' && method !== 'HEAD')) return response;
   const ctype = response.headers.get('content-type') || '';
@@ -508,6 +573,12 @@ async function maybeInjectStayMeta(response, url, method) {
   if (!meta) return response;
 
   if (method === 'HEAD') return response;
+
+  // Use zero-buffer streaming HTMLRewriter in Cloudflare Workers runtime.
+  if (typeof HTMLRewriter === 'function') {
+    return streamInjectStayMeta(response, meta);
+  }
+
   const html = await response.text();
   const updated = injectStayMetaHtml(html, meta);
   if (updated === html) {
@@ -536,7 +607,13 @@ export default {
     // /import, not the wrapped hotel URL, and loses the hotel path and dates.
     if (url.hostname === 'cheapgetaway.com') {
       url.hostname = 'www.cheapgetaway.com';
-      return Response.redirect(url.toString(), 307);
+      return new Response(null, {
+        status: 307,
+        headers: {
+          location: url.toString(),
+          'cache-control': 'public, max-age=300'
+        }
+      });
     }
 
     // Native pages, APIs, and static assets pass straight through to the Vercel
@@ -550,7 +627,10 @@ export default {
     // host-only OTA/brand/boutique domain) or unknown path proxies invisibly to
     // /import so the browser retains the URL and never sees a 404.
     const dest = new URL('/import', url.origin);
-    const importRes = await fetch(new Request(dest, request));
+    const importReq = new Request(dest, request);
+    const importRes = typeof caches !== 'undefined'
+      ? await fetch(importReq, { cf: { cacheTtl: 300, cacheEverything: true } })
+      : await fetch(importReq);
     return maybeInjectStayMeta(importRes, url, method);
   }
 };

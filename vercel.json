@@ -3,11 +3,14 @@
   "cleanUrls": true,
   "images": {
     "sizes": [
+      256,
       384,
       640,
-      960
+      960,
+      1200
     ],
     "formats": [
+      "image/avif",
       "image/webp"
     ],
     "minimumCacheTTL": 2592000,
@@ -372,6 +375,36 @@
   ],
   "headers": [
     {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "SAMEORIGIN"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=()"
+        }
+      ]
+    },
+    {
+      "source": "/(.*)\\.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=300, s-maxage=86400, stale-while-revalidate=604800"
+        }
+      ]
+    },
+    {
       "source": "/assets/(.*)",
       "headers": [
         {
@@ -381,11 +414,20 @@
       ]
     },
     {
-      "source": "/(.*)\\.js",
+      "source": "/favicon.ico",
       "headers": [
         {
           "key": "Cache-Control",
-          "value": "public, max-age=31536000, immutable"
+          "value": "public, max-age=604800, stale-while-revalidate=86400"
+        }
+      ]
+    },
+    {
+      "source": "/((?:about|contact|help|privacy|terms|join-the-club|webinar-optin|webinar-optin-creator|registration-confirmed)(?:\\.html)?)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=60, s-maxage=3600, stale-while-revalidate=86400"
         }
       ]
     }

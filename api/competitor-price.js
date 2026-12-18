@@ -15,8 +15,10 @@ import {
 
 export const COMPETITOR_CACHE_TTL_MS = 10 * 60 * 1000;
 export const COMPETITOR_CACHE_MAX = 300;
+export const COMPETITOR_TOTAL_BUDGET_MS = 5200;
 
 const resultCache = new Map(); // cacheKey -> { t, response }
+const inFlightResults = new Map(); // cacheKey -> Promise<response>
 
 function sweepResultCache(now) {
   for (const [k, v] of resultCache) {
@@ -158,213 +160,240 @@ export async function resolveCompetitorPrice(input = {}, deps = {}) {
       resultCache.delete(cacheKey);
     }
 
-    // Step 1: Scrape live competitor page via FastCRW (when CRW_API_KEY is configured and URL is valid)
-    let scrapeUsed = false;
-    let scrapeMs = 0;
-    let scraped = null;
-    const hasCrwKey = Boolean(String(env.CRW_API_KEY || '').trim());
-
-    if (cleanUrl && hasCrwKey) {
-      scrapeUsed = true;
-      const t0 = nowFn();
-      scraped = await scrapeImpl(cleanUrl, {
-        timeoutMs: scrapeTimeoutMs,
-        env,
-        fetchImpl,
-        bypassCache,
-        nowFn
-      }).catch(() => null);
-      scrapeMs = scraped && typeof scraped.ms === 'number' ? scraped.ms : Math.max(0, nowFn() - t0);
-    }
-
-    // Step 2: Extract structured & textual monetary candidates
-    const extracted = extractPriceCandidates({
-      url: cleanUrl,
-      title: scraped ? scraped.title : '',
-      markdown: scraped ? scraped.markdown : '',
-      metadata: scraped ? scraped.metadata : null,
-      source,
-      nights,
-      urlPrice,
-      urlCurrency,
-      urlPriceScope
-    });
-
-    const candidates = extracted.candidates || [];
-    const taxCandidates = extracted.taxCandidates || [];
-    const candidatesCount = candidates.length;
-
-    if (!candidatesCount) {
-      return emptyResponse({
-        scrapeUsed,
-        scrapeMs,
-        candidatesCount: 0,
-        reason: scrapeUsed && !scraped ? 'scrape-blocked-or-empty' : 'no-price-candidates'
-      });
-    }
-
-    // Guard: if every candidate is struck-through, refuse immediately
-    const hasNonStrike = candidates.some((c) => c && c.signals && !c.signals.isStrike);
-    if (!hasNonStrike) {
-      return emptyResponse({
-        scrapeUsed,
-        scrapeMs,
-        candidatesCount,
-        reason: 'only-strikethrough-prices'
-      });
-    }
-
-    // Step 3: Classify with TypeSafe Jev (jev-latest) if TYPESAFE_API_KEY is set,
-    // else use deterministic high-precision regex scorer.
-    let jevUsed = false;
-    let jevMs = 0;
-    let chosen = null;
-    let basis = '';
-    let taxAmount = 0;
-    let confidence = 0;
-    let method = 'regex';
-
-    const typesafeKey = String(env.TYPESAFE_API_KEY || '').trim();
-    let jevRejected = false;
-    let jevRejectReason = '';
-
-    if (typesafeKey) {
-      jevUsed = true;
-      const jevRes = await jevImpl({
-        hotelName,
-        sourceLabel,
-        checkin,
-        checkout,
-        nights,
-        adults,
-        pageTitle: scraped ? scraped.title : '',
-        candidates,
-        taxCandidates,
-        apiKey: typesafeKey,
-        fetchImpl,
-        timeoutMs: jevTimeoutMs
-      }).catch(() => ({ accepted: false, upstreamError: true, reason: 'jev-exception', ms: 0 }));
-
-      jevMs = typeof jevRes.ms === 'number' ? jevRes.ms : 0;
-
-      if (jevRes && jevRes.accepted && jevRes.candidate) {
-        chosen = jevRes.candidate;
-        basis = jevRes.basis;
-        taxAmount = jevRes.taxAmount || 0;
-        confidence = jevRes.confidence || 0;
-        method = 'jev';
-      } else if (jevRes && !jevRes.upstreamError) {
-        const urlCandidate = urlPrice != null ? candidates.find((c) => c && c.origin === 'url') : null;
-        const multiCandidateWithExplicitUrl = Boolean(urlCandidate && candidates.length > 1);
-        if (multiCandidateWithExplicitUrl) {
-          // Explicit OTA URL price (e.g. Booking sr_pri_blocks or Expedia top_dp) must not be
-          // discarded because a multi-room FastCRW scrape split Jev's choice softmax or had noisy page prices.
-          chosen = urlCandidate;
-          basis = urlPriceScope === 'per_night' ? 'per_night_excl_tax' : 'total_incl_tax';
-          taxAmount = 0;
-          confidence = 0.85;
-          method = 'url_param';
-        } else {
-          // Jev evaluated the candidates and explicitly rejected (e.g., low noul, 'none', wrong hotel, unclear)
-          // Respect Jev's anti-hallucination veto!
-          jevRejected = true;
-          jevRejectReason = jevRes.reason || 'jev-rejected';
-        }
+    const canDedup = !bypassCache && scrapeImpl === scrapeCompetitorPage && jevImpl === classifyPriceWithJev;
+    if (canDedup && inFlightResults.has(cacheKey)) {
+      const shared = await inFlightResults.get(cacheKey);
+      if (shared && shared.ok) {
+        return {
+          ...shared,
+          meta: {
+            ...shared.meta,
+            cached: true
+          }
+        };
       }
-      // If jevRes.upstreamError === true (HTTP 5xx / timeout / network), fall through to deterministic fallback below.
+      return shared;
     }
 
-    if (jevRejected) {
-      return emptyResponse({
-        scrapeUsed,
-        scrapeMs,
-        jevUsed,
-        jevMs,
-        candidatesCount,
-        reason: jevRejectReason
-      });
-    }
+    const work = (async () => {
+      // Step 1: Scrape live competitor page via FastCRW (when CRW_API_KEY is configured and URL is valid)
+      let scrapeUsed = false;
+      let scrapeMs = 0;
+      let scraped = null;
+      const hasCrwKey = Boolean(String(env.CRW_API_KEY || '').trim());
 
-    if (!chosen) {
-      const det = scoreCandidatesDeterministic({
-        candidates,
-        taxCandidates,
+      if (cleanUrl && hasCrwKey) {
+        scrapeUsed = true;
+        const t0 = nowFn();
+        scraped = await scrapeImpl(cleanUrl, {
+          timeoutMs: scrapeTimeoutMs,
+          env,
+          fetchImpl,
+          bypassCache,
+          nowFn
+        }).catch(() => null);
+        scrapeMs = scraped && typeof scraped.ms === 'number' ? scraped.ms : Math.max(0, nowFn() - t0);
+      }
+
+      // Step 2: Extract structured & textual monetary candidates
+      const extracted = extractPriceCandidates({
+        url: cleanUrl,
+        title: scraped ? scraped.title : '',
+        markdown: scraped ? scraped.markdown : '',
+        metadata: scraped ? scraped.metadata : null,
+        source,
         nights,
-        urlCurrency
+        urlPrice,
+        urlCurrency,
+        urlPriceScope
       });
-      if (!det || !det.accepted || !det.candidate) {
+
+      const candidates = extracted.candidates || [];
+      const taxCandidates = extracted.taxCandidates || [];
+      const candidatesCount = candidates.length;
+
+      if (!candidatesCount) {
+        return emptyResponse({
+          scrapeUsed,
+          scrapeMs,
+          candidatesCount: 0,
+          reason: scrapeUsed && !scraped ? 'scrape-blocked-or-empty' : 'no-price-candidates'
+        });
+      }
+
+      // Guard: if every candidate is struck-through, refuse immediately
+      const hasNonStrike = candidates.some((c) => c && c.signals && !c.signals.isStrike);
+      if (!hasNonStrike) {
+        return emptyResponse({
+          scrapeUsed,
+          scrapeMs,
+          candidatesCount,
+          reason: 'only-strikethrough-prices'
+        });
+      }
+
+      // Step 3: Classify with TypeSafe Jev (jev-latest) if TYPESAFE_API_KEY is set,
+      // else use deterministic high-precision regex scorer.
+      let jevUsed = false;
+      let jevMs = 0;
+      let chosen = null;
+      let basis = '';
+      let taxAmount = 0;
+      let confidence = 0;
+      let method = 'regex';
+
+      const typesafeKey = String(env.TYPESAFE_API_KEY || '').trim();
+      let jevRejected = false;
+      let jevRejectReason = '';
+
+      if (typesafeKey) {
+        jevUsed = true;
+        const budgetJevTimeout = Math.min(jevTimeoutMs, Math.max(900, COMPETITOR_TOTAL_BUDGET_MS - scrapeMs));
+        const jevRes = await jevImpl({
+          hotelName,
+          sourceLabel,
+          checkin,
+          checkout,
+          nights,
+          adults,
+          pageTitle: scraped ? scraped.title : '',
+          candidates,
+          taxCandidates,
+          apiKey: typesafeKey,
+          fetchImpl,
+          timeoutMs: budgetJevTimeout
+        }).catch(() => ({ accepted: false, upstreamError: true, reason: 'jev-exception', ms: 0 }));
+
+        jevMs = typeof jevRes.ms === 'number' ? jevRes.ms : 0;
+
+        if (jevRes && jevRes.accepted && jevRes.candidate) {
+          chosen = jevRes.candidate;
+          basis = jevRes.basis;
+          taxAmount = jevRes.taxAmount || 0;
+          confidence = jevRes.confidence || 0;
+          method = 'jev';
+        } else if (jevRes && !jevRes.upstreamError) {
+          const urlCandidate = urlPrice != null ? candidates.find((c) => c && c.origin === 'url') : null;
+          const multiCandidateWithExplicitUrl = Boolean(urlCandidate && candidates.length > 1);
+          if (multiCandidateWithExplicitUrl) {
+            // Explicit OTA URL price (e.g. Booking sr_pri_blocks or Expedia top_dp) must not be
+            // discarded because a multi-room FastCRW scrape split Jev's choice softmax or had noisy page prices.
+            chosen = urlCandidate;
+            basis = urlPriceScope === 'per_night' ? 'per_night_excl_tax' : 'total_incl_tax';
+            taxAmount = 0;
+            confidence = 0.85;
+            method = 'url_param';
+          } else {
+            // Jev evaluated the candidates and explicitly rejected (e.g., low noul, 'none', wrong hotel, unclear)
+            // Respect Jev's anti-hallucination veto!
+            jevRejected = true;
+            jevRejectReason = jevRes.reason || 'jev-rejected';
+          }
+        }
+        // If jevRes.upstreamError === true (HTTP 5xx / timeout / network), fall through to deterministic fallback below.
+      }
+
+      if (jevRejected) {
         return emptyResponse({
           scrapeUsed,
           scrapeMs,
           jevUsed,
           jevMs,
           candidatesCount,
-          reason: (det && det.reason) || 'deterministic-rejected'
+          reason: jevRejectReason
         });
       }
-      chosen = det.candidate;
-      basis = det.basis;
-      taxAmount = det.taxAmount || 0;
-      confidence = det.confidence || 0.7;
-      method = jevUsed
-        ? 'regex_fallback'
-        : (chosen.origin === 'url' ? 'url' : 'regex');
-    }
 
-    // Step 4: Normalize exact total & per-night (strictly conservative if taxes absent)
-    const normalized = normalizeCompetitorTotal({
-      amount: chosen.amount,
-      currency: chosen.currency,
-      basis,
-      taxAmount,
-      nights
-    });
+      if (!chosen) {
+        const det = scoreCandidatesDeterministic({
+          candidates,
+          taxCandidates,
+          nights,
+          urlCurrency
+        });
+        if (!det || !det.accepted || !det.candidate) {
+          return emptyResponse({
+            scrapeUsed,
+            scrapeMs,
+            jevUsed,
+            jevMs,
+            candidatesCount,
+            reason: (det && det.reason) || 'deterministic-rejected'
+          });
+        }
+        chosen = det.candidate;
+        basis = det.basis;
+        taxAmount = det.taxAmount || 0;
+        confidence = det.confidence || 0.7;
+        method = jevUsed
+          ? 'regex_fallback'
+          : (chosen.origin === 'url' ? 'url' : 'regex');
+      }
 
-    if (!normalized) {
-      return emptyResponse({
-        scrapeUsed,
-        scrapeMs,
-        jevUsed,
-        jevMs,
-        candidatesCount,
-        reason: 'normalization-failed'
+      // Step 4: Normalize exact total & per-night (strictly conservative if taxes absent)
+      const normalized = normalizeCompetitorTotal({
+        amount: chosen.amount,
+        currency: chosen.currency,
+        basis,
+        taxAmount,
+        nights
+      });
+
+      if (!normalized) {
+        return emptyResponse({
+          scrapeUsed,
+          scrapeMs,
+          jevUsed,
+          jevMs,
+          candidatesCount,
+          reason: 'normalization-failed'
+        });
+      }
+
+      const response = {
+        ok: true,
+        competitor: {
+          total: normalized.total,
+          perNight: normalized.perNight,
+          currency: normalized.currency,
+          basis: normalized.basis,
+          taxIncluded: normalized.taxIncluded,
+          exact: normalized.exact,
+          rawAmount: normalized.rawAmount,
+          confidence: Math.round(confidence * 10000) / 10000,
+          method
+        },
+        meta: {
+          scrapeUsed,
+          scrapeMs,
+          jevUsed,
+          jevMs,
+          candidatesCount,
+          reason: 'ok'
+        }
+      };
+
+      // Store successful verification in 10-min LRU cache
+      const doneAt = nowFn();
+      sweepResultCache(doneAt);
+      while (resultCache.size >= COMPETITOR_CACHE_MAX) {
+        const oldest = resultCache.keys().next().value;
+        if (oldest === undefined) break;
+        resultCache.delete(oldest);
+      }
+      resultCache.set(cacheKey, { t: doneAt, response });
+
+      return response;
+    })();
+
+    if (canDedup) {
+      inFlightResults.set(cacheKey, work);
+      work.finally(() => {
+        if (inFlightResults.get(cacheKey) === work) inFlightResults.delete(cacheKey);
       });
     }
 
-    const response = {
-      ok: true,
-      competitor: {
-        total: normalized.total,
-        perNight: normalized.perNight,
-        currency: normalized.currency,
-        basis: normalized.basis,
-        taxIncluded: normalized.taxIncluded,
-        exact: normalized.exact,
-        rawAmount: normalized.rawAmount,
-        confidence: Math.round(confidence * 10000) / 10000,
-        method
-      },
-      meta: {
-        scrapeUsed,
-        scrapeMs,
-        jevUsed,
-        jevMs,
-        candidatesCount,
-        reason: 'ok'
-      }
-    };
-
-    // Store successful verification in 10-min LRU cache
-    const doneAt = nowFn();
-    sweepResultCache(doneAt);
-    while (resultCache.size >= COMPETITOR_CACHE_MAX) {
-      const oldest = resultCache.keys().next().value;
-      if (oldest === undefined) break;
-      resultCache.delete(oldest);
-    }
-    resultCache.set(cacheKey, { t: doneAt, response });
-
-    return response;
+    return await work;
   } catch {
     return emptyResponse({ reason: 'internal-safe-fallback' });
   }
@@ -372,6 +401,7 @@ export async function resolveCompetitorPrice(input = {}, deps = {}) {
 
 export function _resetCompetitorPriceCache() {
   resultCache.clear();
+  inFlightResults.clear();
 }
 
 function readJsonBody(req) {

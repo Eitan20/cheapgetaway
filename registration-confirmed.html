@@ -3,28 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="preconnect" href="https://unpkg.com" crossorigin>
-<link rel="preload" as="script" crossorigin href="https://unpkg.com/react@18.3.1/umd/react.production.min.js">
-<link rel="preload" as="script" crossorigin href="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js">
-<script src="./support.js?v=116" defer></script>
+<title>You're Registered — Free Travel Workshop</title>
+<meta name="description" content="You're registered for the free travel workshop. Save your spot details and get ready to learn how to unlock members-only hotel prices.">
+<link rel="icon" href="/assets/favicon-32.png" sizes="32x32">
+<script src="/assets/vendor/react.production.min.js" defer></script>
+<script src="/assets/vendor/react-dom.production.min.js" defer></script>
+<script src="./support.js?v=117" defer></script>
 <script src="./cg-analytics.js?v=1" defer></script>
-<style>x-dc{display:none}</style>
-<!-- Google Fonts live in the real document head, NOT in the x-dc helmet block:
-     the dc runtime de-dupes helmet link tags by href alone, so the rel=preload and
-     rel=stylesheet pair collide and the stylesheet is silently dropped.
-     See createHelmetManager in docs/src/support.src.js. -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@400;600;700;800&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@400;600;700;800&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@400;600;700;800&display=swap"></noscript>
-</head>
-<body>
-<x-dc>
-<helmet>
-<title>You're Registered — Free Travel Workshop</title>
-<meta name="description" content="You're registered for the free travel workshop. Save your spot details and get ready to learn how to unlock members-only hotel prices.">
 <style>
+  x-dc{display:none}
   @font-face{font-family:'Fredoka Fallback';src:local('Arial');ascent-override:97.4%;descent-override:23.6%;line-gap-override:0%;size-adjust:102.5%;}
   @font-face{font-family:'Nunito Fallback';src:local('Arial');ascent-override:101.1%;descent-override:35.3%;line-gap-override:0%;size-adjust:98.4%;}
   html { scroll-behavior: smooth; }
@@ -32,12 +24,13 @@
   a { color: #1A2258; text-decoration: none; }
   a:hover { color: #3FA9F5; }
   ::selection { background: #1A2258; color: #FFD976; }
-  @keyframes cg-float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-14px); } }
-  @keyframes cg-cloud { 0% { transform: translateX(-6vw); } 100% { transform: translateX(106vw); } }
-  @keyframes cg-pop { 0%,100% { box-shadow: 6px 6px 0 #1A2258; transform: translate(0,0); } 50% { box-shadow: 10px 10px 0 #1A2258; transform: translate(-3px,-3px); } }
+  @keyframes cg-float { 0%,100% { transform: translate3d(0,0,0); } 50% { transform: translate3d(0,-14px,0); } }
+  @keyframes cg-cloud { 0% { transform: translate3d(-6vw,0,0); } 100% { transform: translate3d(106vw,0,0); } }
+  @keyframes cg-pop { 0%,100% { transform: translate3d(0,0,0); } 50% { transform: translate3d(-3px,-3px,0); } }
 
   /* ---------- Phase 12: mobile optimization (phones + tablet) ---------- */
   @media (max-width: 768px) {
+    [data-hero-plate] { background: rgba(255,255,255,0.88) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
     [data-stroke] { -webkit-text-stroke-width: 1.8px !important; paint-order: stroke fill; letter-spacing: 0.02em !important; }
     [data-eyebrow] { font-size: 12px !important; }
     button[aria-label="Full screen"] { width: 44px !important; height: 44px !important; }
@@ -45,14 +38,18 @@
     [data-cd-cell] { padding: 12px 8px !important; min-width: 58px !important; }
     [data-cd-label] { font-size: 12px !important; letter-spacing: 0.03em !important; }
   }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
+  }
 </style>
-</helmet>
-
+</head>
+<body>
+<x-dc>
 <div data-screen-label="Registration confirmed" style="font-family: 'Nunito', 'Nunito Fallback', sans-serif; background: #FDF6E3; color: #1A2258; overflow-x: hidden; position: relative;">
 
   <!-- ============ HEADER ============ -->
   <header style="position: relative; z-index: 6; background: #FFD976; display: flex; justify-content: center; padding: 24px min(6vw, 72px) 22px; border-bottom: 3px solid #1A2258;">
-    <img src="assets/logo-cheapgetaway.png" alt="cheapgetaway.team" width="2000" height="500" style="height: clamp(38px, 4.4vw, 54px); width:auto; display: block; max-width: 82vw; object-fit: contain;">
+    <img src="assets/logo-cheapgetaway.webp" alt="cheapgetaway.team" width="512" height="128" fetchpriority="high" decoding="async" style="height: clamp(38px, 4.4vw, 54px); width:auto; display: block; max-width: 82vw; object-fit: contain;">
   </header>
 
   <!-- ============ CONFIRMATION HERO ============ -->
@@ -64,7 +61,7 @@
         <span style="font-size: clamp(34px, 4.8vw, 64px); display: block;">You're registered{{ nameSuffix }}!</span>
         <span style="display: block; font-size: clamp(18px, 2vw, 26px); color: rgba(26,34,88,0.72); font-weight: 600; margin-top: 14px;">Your seat at the free travel workshop is locked in.</span>
       </h1>
-      <p style="font-size: clamp(15px, 1.3vw, 19px); line-height: 1.6; font-weight: 700; max-width: 620px; margin: 20px auto 0; background: rgba(255,255,255,0.72); backdrop-filter: blur(8px); border-radius: 20px; padding: 14px 22px;">
+      <p data-hero-plate="" style="font-size: clamp(15px, 1.3vw, 19px); line-height: 1.6; font-weight: 700; max-width: 620px; margin: 20px auto 0; background: rgba(255,255,255,0.72); backdrop-filter: blur(8px); border-radius: 20px; padding: 14px 22px;">
         Your personal join link is on its way to <span style="color: #3FA9F5;">{{ emailDisplay }}</span> — keep an eye on your inbox. Press play while you wait.
       </p>
     </div>
@@ -74,7 +71,7 @@
       <div style="flex: 1 1 380px; min-width: 0; max-width: 560px; display: flex;">
         <div style="width: 100%; align-self: center; background: #FFFFFF; border: 4px solid #1A2258; border-radius: 24px; overflow: hidden; box-shadow: 14px 14px 0 #FF6B8A;">
           <div style="position: relative; background: #000000;">
-            <video onClick="{{ toggleVideo }}" src="https://video.wixstatic.com/video/2af71f_9bdbb6be6c4c4c42b528c42f082bf121/1080p/mp4/file.mp4#t=0.5" playsinline preload="metadata" aria-label="50+ year travel agent — why she chose this club" style="width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #000000; display: block; cursor: pointer;"></video>
+            <video onClick="{{ toggleVideo }}" data-src="https://video.wixstatic.com/video/2af71f_9bdbb6be6c4c4c42b528c42f082bf121/1080p/mp4/file.mp4#t=0.5" playsinline preload="none" aria-label="50+ year travel agent — why she chose this club" style="width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #000000; display: block; cursor: pointer;"></video>
             <button onClick="{{ toggleVideo }}" data-play-overlay="" aria-label="Play the video" style="position: absolute; inset: 0; z-index: 1; display: flex; align-items: center; justify-content: center; background: rgba(26,34,88,0.28); border: 0; padding: 0; cursor: pointer; transition: opacity 0.25s ease;">
               <span style="display: flex; align-items: center; justify-content: center; width: clamp(62px, 8vw, 84px); height: clamp(62px, 8vw, 84px); border-radius: 50%; background: #FF6B8A; border: 4px solid #FFFFFF; box-shadow: 0 8px 22px rgba(26,34,88,0.5);">
                 <span style="display: block; width: 0; height: 0; border-top: 14px solid transparent; border-bottom: 14px solid transparent; border-left: 22px solid #FFFFFF; margin-left: 5px;"></span>
@@ -103,15 +100,15 @@
             <div style="font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-weight: 600; font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(26,34,88,0.65);">Starts in</div>
             <div data-cd-row="" style="display: flex; gap: 12px;">
               <div data-cd-cell="" style="background: #FDF6E3; border: 3px solid #1A2258; border-radius: 16px; padding: 12px 18px; box-shadow: 5px 5px 0 #FFD976; min-width: 66px; box-sizing: border-box; text-align: center;">
-                <div style="font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-weight: 700; font-size: clamp(26px, 3vw, 38px); line-height: 1; font-variant-numeric: tabular-nums;">{{ cdH }}</div>
+                <div data-cd-h="" style="font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-weight: 700; font-size: clamp(26px, 3vw, 38px); line-height: 1; font-variant-numeric: tabular-nums;">{{ cdH }}</div>
                 <div data-cd-label="" style="font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 800; color: rgba(26,34,88,0.6); margin-top: 6px;">Hrs</div>
               </div>
               <div data-cd-cell="" style="background: #FDF6E3; border: 3px solid #1A2258; border-radius: 16px; padding: 12px 18px; box-shadow: 5px 5px 0 #FF6B8A; min-width: 66px; box-sizing: border-box; text-align: center;">
-                <div style="font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-weight: 700; font-size: clamp(26px, 3vw, 38px); line-height: 1; font-variant-numeric: tabular-nums;">{{ cdM }}</div>
+                <div data-cd-m="" style="font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-weight: 700; font-size: clamp(26px, 3vw, 38px); line-height: 1; font-variant-numeric: tabular-nums;">{{ cdM }}</div>
                 <div data-cd-label="" style="font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 800; color: rgba(26,34,88,0.6); margin-top: 6px;">Min</div>
               </div>
               <div data-cd-cell="" style="background: #FDF6E3; border: 3px solid #1A2258; border-radius: 16px; padding: 12px 18px; box-shadow: 5px 5px 0 #3EC6D0; min-width: 66px; box-sizing: border-box; text-align: center;">
-                <div style="font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-weight: 700; font-size: clamp(26px, 3vw, 38px); line-height: 1; font-variant-numeric: tabular-nums;">{{ cdS }}</div>
+                <div data-cd-s="" style="font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-weight: 700; font-size: clamp(26px, 3vw, 38px); line-height: 1; font-variant-numeric: tabular-nums;">{{ cdS }}</div>
                 <div data-cd-label="" style="font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 800; color: rgba(26,34,88,0.6); margin-top: 6px;">Sec</div>
               </div>
             </div>
@@ -120,7 +117,7 @@
             <div style="display: inline-flex; align-items: center; gap: 10px; background: #FF6B8A; color: #FFFFFF; border: 3px solid #1A2258; border-radius: 999px; padding: 10px 22px; font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-weight: 700; font-size: 18px; box-shadow: 5px 5px 0 #1A2258;"><span style="width: 10px; height: 10px; border-radius: 50%; background: #FFFFFF; animation: cg-pop 1.2s ease-in-out infinite;"></span> We're live right now</div>
           </sc-if>
           <sc-if value="{{ isLive }}" hint-placeholder-val="">
-            <a href="{{ joinHref }}" target="_blank" rel="noopener" style="background: #FF6B8A; color: #FFFFFF; font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-weight: 600; font-size: clamp(16px, 1.5vw, 20px); padding: 15px 34px; border-radius: 999px; border: 3px solid #1A2258; animation: cg-pop 2.4s ease-in-out infinite;" style-hover="background: #FF87A1; color: #FFFFFF;">{{ joinCta }} →</a>
+            <a href="{{ joinHref }}" target="_blank" rel="noopener" style="background: #FF6B8A; color: #FFFFFF; font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-weight: 600; font-size: clamp(16px, 1.5vw, 20px); padding: 15px 34px; border-radius: 999px; border: 3px solid #1A2258; box-shadow: 6px 6px 0 #1A2258; animation: cg-pop 2.4s ease-in-out infinite;" style-hover="background: #FF87A1; color: #FFFFFF;">{{ joinCta }} →</a>
           </sc-if>
           <sc-if value="{{ notLive }}" hint-placeholder-val="{{ true }}">
             <a href="#" aria-disabled="true" tabindex="-1" onClick="{{ blockJoin }}" style="background: rgba(26,34,88,0.18); color: rgba(26,34,88,0.45); font-family: 'Fredoka', 'Fredoka Fallback', sans-serif; font-weight: 600; font-size: clamp(16px, 1.5vw, 20px); padding: 15px 34px; border-radius: 999px; border: 3px solid rgba(26,34,88,0.3); cursor: not-allowed; display: inline-block;">{{ joinCta }} →</a>
@@ -166,7 +163,7 @@
 
   <!-- ============ FOOTER ============ -->
   <footer style="border-top: 4px solid #1A2258; background: #FFFFFF; padding: 34px min(6vw, 72px) 44px; display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center;">
-    <img src="assets/logo-cheapgetaway.png" alt="cheapgetaway.team" width="2000" height="500" style="height: 34px; width:auto; display: block; max-width: 80vw; object-fit: contain;">
+    <img src="assets/logo-cheapgetaway.webp" alt="cheapgetaway.team" width="512" height="128" loading="lazy" decoding="async" style="height: 34px; width:auto; display: block; max-width: 80vw; object-fit: contain;">
     <p style="font-size: 12px; font-weight: 600; line-height: 1.6; color: rgba(26,34,88,0.55); max-width: 640px; margin: 0;">
       This is a free educational workshop operated by an independent team. Expedia, Booking.com and any other brands named are the property of their respective owners and are referenced for comparison only; we are not affiliated with or endorsed by them. Savings vary by destination, dates and availability.
     </p>
@@ -181,7 +178,7 @@
   &quot;durationMin&quot;: { &quot;editor&quot;: &quot;int&quot;, &quot;default&quot;: 60, &quot;min&quot;: 15, &quot;max&quot;: 240, &quot;unit&quot;: &quot;min&quot;, &quot;tsType&quot;: &quot;number&quot;, &quot;section&quot;: &quot;Webinar&quot; }
 }">
 class Component extends DCLogic {
-  state = { now: Date.now() };
+  state = { live: false };
 
   constructor(props) {
     super(props);
@@ -194,9 +191,6 @@ class Component extends DCLogic {
     this._email = (q.get('email') || '').trim();
     let ts = parseInt(q.get('ts') || '', 10);
     if (ts && !isNaN(ts)) {
-      // ts arrived via query param (from the opt-in redirect) — persist it so
-      // reloads / revisits of this page reuse the same session instead of
-      // recomputing a new one.
       try { localStorage.setItem('cg_webinar_session_ts', String(ts)); } catch (err) {}
     } else {
       try {
@@ -217,18 +211,18 @@ class Component extends DCLogic {
       }
     }
     this._ts = ts;
+    this.state = { live: Date.now() >= ts };
 
     const puff = (w, h, top, left) => React.createElement('span', {
       key: 'p' + top + left + w,
-      style: { position: 'absolute', width: w, height: h, top: top, left: left, background: '#FFFFFF', borderRadius: '50%', filter: 'blur(1px)' }
+      style: { position: 'absolute', width: w, height: h, top: top, left: left, background: '#FFFFFF', borderRadius: '50%' }
     });
     const cloud = (key, scale, top, dur, delay, opacity) => React.createElement('div', {
       key: key,
       style: {
         position: 'absolute', top: top, left: 0, width: 180 * scale + 'px', height: 70 * scale + 'px',
-        opacity: opacity, zIndex: 1, pointerEvents: 'none',
-        animation: 'cg-cloud ' + dur + 's linear ' + delay + 's infinite',
-        filter: 'drop-shadow(0 ' + 14 * scale + 'px 10px rgba(26,34,88,0.12))'
+        opacity: opacity, zIndex: 1, pointerEvents: 'none', willChange: 'transform',
+        animation: 'cg-cloud ' + dur + 's linear ' + delay + 's infinite'
       }
     },
       puff(90 * scale + 'px', 60 * scale + 'px', 10 * scale + 'px', 0),
@@ -242,8 +236,44 @@ class Component extends DCLogic {
     );
   }
 
+  _hydrateVideo = (video, eager) => {
+    if (!video) return;
+    const ds = video.getAttribute('data-src');
+    if (ds && !video.getAttribute('src')) {
+      video.preload = eager ? 'auto' : 'metadata';
+      video.src = ds;
+    }
+  };
+
+  _tickCountdown = () => {
+    const diff = Math.max(0, this._ts - Date.now());
+    if (diff === 0) {
+      if (!this.state.live) this.setState({ live: true });
+      if (this._timer) { clearInterval(this._timer); this._timer = null; }
+      return;
+    }
+    const pad = (n) => String(n).padStart(2, '0');
+    const h = document.querySelector('[data-cd-h]');
+    const m = document.querySelector('[data-cd-m]');
+    const s = document.querySelector('[data-cd-s]');
+    if (h) h.textContent = pad(Math.floor(diff / 3600000));
+    if (m) m.textContent = pad(Math.floor(diff / 60000) % 60);
+    if (s) s.textContent = pad(Math.floor(diff / 1000) % 60);
+  };
+
   componentDidMount() {
-    this._timer = setInterval(() => this.setState({ now: Date.now() }), 1000);
+    if (!this.state.live) {
+      this._timer = setInterval(this._tickCountdown, 1000);
+      this._tickCountdown();
+    }
+    const vid = document.querySelector('[data-screen-label="Registration confirmed"] video[data-src]');
+    const hydrate = () => { if (vid) this._hydrateVideo(vid, false); };
+    if (document.readyState === 'complete') {
+      this._vidTimer = setTimeout(hydrate, 150);
+    } else {
+      this._onWinLoad = () => { this._vidTimer = setTimeout(hydrate, 150); };
+      window.addEventListener('load', this._onWinLoad, { once: true });
+    }
   }
 
   blockJoin = (e) => {
@@ -256,6 +286,7 @@ class Component extends DCLogic {
     const video = wrap.querySelector('video');
     const overlay = wrap.querySelector('[data-play-overlay]');
     if (!video) return;
+    this._hydrateVideo(video, true);
     if (video.paused) {
       const p = video.play();
       if (p && p.catch) p.catch(() => {});
@@ -269,18 +300,21 @@ class Component extends DCLogic {
   goFullscreen = (e) => {
     const video = e.currentTarget.parentElement && e.currentTarget.parentElement.querySelector('video');
     if (!video) return;
+    this._hydrateVideo(video, true);
     const req = video.requestFullscreen || video.webkitRequestFullscreen || video.webkitEnterFullscreen || video.msRequestFullscreen;
     if (req) try { req.call(video); } catch (err) {}
   };
 
   componentWillUnmount() {
     if (this._timer) clearInterval(this._timer);
+    if (this._vidTimer) clearTimeout(this._vidTimer);
+    if (this._onWinLoad) window.removeEventListener('load', this._onWinLoad);
   }
 
   renderVals() {
     const ts = this._ts;
     const d = new Date(ts);
-    const diff = Math.max(0, ts - this.state.now);
+    const diff = this.state.live ? 0 : Math.max(0, ts - Date.now());
     const pad = (n) => String(n).padStart(2, '0');
     let tzName = '';
     try {
@@ -319,8 +353,8 @@ class Component extends DCLogic {
       cdH: pad(Math.floor(diff / 3600000)),
       cdM: pad(Math.floor(diff / 60000) % 60),
       cdS: pad(Math.floor(diff / 1000) % 60),
-      notLive: diff > 0,
-      isLive: diff === 0,
+      notLive: !this.state.live && diff > 0,
+      isLive: this.state.live || diff === 0,
       gcalHref: gcalHref,
       icsHref: 'data:text/calendar;charset=utf-8,' + encodeURIComponent(ics),
       joinHref: joinHref,

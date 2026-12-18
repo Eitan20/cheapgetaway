@@ -33,15 +33,19 @@ const TEXT_SEARCH_FIELD_MASK = [
 
 const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
 const CACHE_MAX_ENTRIES = 500;
-const REQUEST_TIMEOUT_MS = 5000;
+const AUTOCOMPLETE_TIMEOUT_MS = 2800;
+const TEXT_SEARCH_TIMEOUT_MS = 3500;
 const RETRY_BACKOFF_MS = 300;
+const LEGACY_PREFER_TTL_MS = 15 * 60 * 1000;
 
 const placesCache = new Map();
 const inFlight = new Map();
+let preferLegacyUntil = 0;
 
 export function _resetPlacesCache() {
   placesCache.clear();
   inFlight.clear();
+  preferLegacyUntil = 0;
 }
 
 export function _getPlacesCacheSize() {
@@ -98,36 +102,47 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function fetchJsonWithRetry(url, init, fetchImpl, apiKey) {
+async function fetchJsonWithRetry(url, init, fetchImpl, apiKey, timeoutMs, deadline) {
   let lastError = null;
   for (let attempt = 0; attempt < 2; attempt += 1) {
+    const remaining = deadline ? (deadline - Date.now()) : timeoutMs;
+    if (deadline && remaining < 400) {
+      break;
+    }
+    const perAttemptMs = deadline ? Math.max(400, Math.min(timeoutMs, remaining)) : timeoutMs;
     const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), REQUEST_TIMEOUT_MS);
+    const timer = setTimeout(() => ctl.abort(), perAttemptMs);
+    let resp = null;
     try {
       const res = await fetchImpl(url, { ...init, signal: ctl.signal });
-      clearTimeout(timer);
       if (!res) {
         lastError = { ok: false, status: 502, error: 'Empty upstream response', json: null };
-        continue;
+      } else {
+        const text = typeof res.text === 'function'
+          ? await res.text()
+          : JSON.stringify(await res.json());
+        let json = null;
+        try { json = text ? JSON.parse(text) : null; } catch { json = null; }
+        resp = { ok: Boolean(res.ok), status: res.status || (res.ok ? 200 : 500), json, error: null };
       }
-      const text = typeof res.text === 'function'
-        ? await res.text()
-        : JSON.stringify(await res.json());
-      let json = null;
-      try { json = text ? JSON.parse(text) : null; } catch { json = null; }
-      const isTransient = res.status === 429 || (res.status >= 500 && res.status <= 599);
-      if (isTransient && attempt === 0) {
-        await sleep(RETRY_BACKOFF_MS);
-        continue;
-      }
-      return { ok: Boolean(res.ok), status: res.status || (res.ok ? 200 : 500), json, error: null };
     } catch (err) {
-      clearTimeout(timer);
       lastError = { ok: false, status: 502, json: null, error: redactKey(String(err), apiKey) };
-      if (attempt === 0) {
+    } finally {
+      clearTimeout(timer);
+    }
+
+    if (resp) {
+      const isTransient = resp.status === 429 || (resp.status >= 500 && resp.status <= 599);
+      if (isTransient && attempt === 0 && (!deadline || (deadline - Date.now()) >= RETRY_BACKOFF_MS + 600)) {
         await sleep(RETRY_BACKOFF_MS);
         continue;
       }
+      return resp;
+    }
+
+    if (attempt === 0 && (!deadline || (deadline - Date.now()) >= RETRY_BACKOFF_MS + 600)) {
+      await sleep(RETRY_BACKOFF_MS);
+      continue;
     }
   }
   return lastError || { ok: false, status: 502, json: null, error: 'Upstream request failed' };
@@ -284,7 +299,52 @@ function filterAutocompleteTravelNoise(items) {
   return kept.length ? kept : items;
 }
 
-async function runAutocompleteUncached(q, lang, apiKey, fetchImpl, sessionToken) {
+function isPreferLegacyActive(fetchImpl) {
+  return fetchImpl === globalThis.fetch && preferLegacyUntil > Date.now();
+}
+
+function markPreferLegacy(fetchImpl) {
+  if (fetchImpl === globalThis.fetch) {
+    preferLegacyUntil = Date.now() + LEGACY_PREFER_TTL_MS;
+  }
+}
+
+async function runLegacyAutocomplete(q, lang, apiKey, fetchImpl, sessionToken, deadline) {
+  const qs = new URLSearchParams({ input: q, language: lang, key: apiKey });
+  if (sessionToken) qs.set('sessiontoken', sessionToken);
+  const leg = await fetchJsonWithRetry(
+    `${PLACES_LEGACY_AUTOCOMPLETE_URL}?${qs.toString()}`,
+    { method: 'GET', headers: { accept: 'application/json' } },
+    fetchImpl,
+    apiKey,
+    AUTOCOMPLETE_TIMEOUT_MS,
+    deadline
+  );
+  const legStatus = leg.json && leg.json.status;
+  if (leg.ok && (legStatus === 'OK' || legStatus === 'ZERO_RESULTS')) {
+    return {
+      ok: true,
+      data: filterAutocompleteTravelNoise(normalizeAutocompleteLegacy(leg.json)),
+      status: 200,
+      provider: 'google-places-legacy'
+    };
+  }
+  const legMsg = (leg.json && (leg.json.error_message || leg.json.status)) || leg.error || `HTTP ${leg.status}`;
+  return {
+    ok: false,
+    data: [],
+    status: leg.status >= 400 ? leg.status : 502,
+    error: 'google-places-error',
+    detail: redactKey(legMsg, apiKey),
+    provider: 'google-places-legacy'
+  };
+}
+
+async function runAutocompleteUncached(q, lang, apiKey, fetchImpl, sessionToken, deadline) {
+  if (isPreferLegacyActive(fetchImpl)) {
+    return runLegacyAutocomplete(q, lang, apiKey, fetchImpl, sessionToken, deadline);
+  }
+
   const body = {
     input: q,
     languageCode: lang,
@@ -305,7 +365,9 @@ async function runAutocompleteUncached(q, lang, apiKey, fetchImpl, sessionToken)
       body: JSON.stringify(body)
     },
     fetchImpl,
-    apiKey
+    apiKey,
+    AUTOCOMPLETE_TIMEOUT_MS,
+    deadline
   );
 
   if (resp.ok && resp.json && typeof resp.json === 'object') {
@@ -318,38 +380,49 @@ async function runAutocompleteUncached(q, lang, apiKey, fetchImpl, sessionToken)
   }
 
   if (shouldFallbackToLegacy(resp.status, resp.json)) {
-    const qs = new URLSearchParams({ input: q, language: lang, key: apiKey });
-    if (sessionToken) qs.set('sessiontoken', sessionToken);
-    const leg = await fetchJsonWithRetry(
-      `${PLACES_LEGACY_AUTOCOMPLETE_URL}?${qs.toString()}`,
-      { method: 'GET', headers: { accept: 'application/json' } },
-      fetchImpl,
-      apiKey
-    );
-    const legStatus = leg.json && leg.json.status;
-    if (leg.ok && (legStatus === 'OK' || legStatus === 'ZERO_RESULTS')) {
-      return {
-        ok: true,
-        data: filterAutocompleteTravelNoise(normalizeAutocompleteLegacy(leg.json)),
-        status: 200,
-        provider: 'google-places-legacy'
-      };
-    }
-    const legMsg = (leg.json && (leg.json.error_message || leg.json.status)) || leg.error || `HTTP ${leg.status}`;
-    return {
-      ok: false,
-      data: [],
-      status: leg.status >= 400 ? leg.status : 502,
-      error: 'google-places-error',
-      detail: redactKey(legMsg, apiKey),
-      provider: 'google-places-legacy'
-    };
+    const legRes = await runLegacyAutocomplete(q, lang, apiKey, fetchImpl, sessionToken, deadline);
+    if (legRes.ok) markPreferLegacy(fetchImpl);
+    return legRes;
   }
 
   return extractNewApiError(resp, apiKey);
 }
 
-async function runTextSearchUncached(q, lang, pageSize, apiKey, fetchImpl) {
+async function runLegacyTextSearch(q, lang, pageSize, apiKey, fetchImpl, deadline) {
+  const qs = new URLSearchParams({ query: q, language: lang, key: apiKey });
+  const leg = await fetchJsonWithRetry(
+    `${PLACES_LEGACY_TEXT_SEARCH_URL}?${qs.toString()}`,
+    { method: 'GET', headers: { accept: 'application/json' } },
+    fetchImpl,
+    apiKey,
+    TEXT_SEARCH_TIMEOUT_MS,
+    deadline
+  );
+  const legStatus = leg.json && leg.json.status;
+  if (leg.ok && (legStatus === 'OK' || legStatus === 'ZERO_RESULTS')) {
+    return {
+      ok: true,
+      data: normalizeTextSearchLegacy(leg.json, pageSize),
+      status: 200,
+      provider: 'google-places-legacy'
+    };
+  }
+  const legMsg = (leg.json && (leg.json.error_message || leg.json.status)) || leg.error || `HTTP ${leg.status}`;
+  return {
+    ok: false,
+    data: [],
+    status: leg.status >= 400 ? leg.status : 502,
+    error: 'google-places-error',
+    detail: redactKey(legMsg, apiKey),
+    provider: 'google-places-legacy'
+  };
+}
+
+async function runTextSearchUncached(q, lang, pageSize, apiKey, fetchImpl, deadline) {
+  if (isPreferLegacyActive(fetchImpl)) {
+    return runLegacyTextSearch(q, lang, pageSize, apiKey, fetchImpl, deadline);
+  }
+
   const body = { textQuery: q, languageCode: lang, pageSize };
 
   const resp = await fetchJsonWithRetry(
@@ -365,7 +438,9 @@ async function runTextSearchUncached(q, lang, pageSize, apiKey, fetchImpl) {
       body: JSON.stringify(body)
     },
     fetchImpl,
-    apiKey
+    apiKey,
+    TEXT_SEARCH_TIMEOUT_MS,
+    deadline
   );
 
   if (resp.ok && resp.json && typeof resp.json === 'object') {
@@ -378,31 +453,9 @@ async function runTextSearchUncached(q, lang, pageSize, apiKey, fetchImpl) {
   }
 
   if (shouldFallbackToLegacy(resp.status, resp.json)) {
-    const qs = new URLSearchParams({ query: q, language: lang, key: apiKey });
-    const leg = await fetchJsonWithRetry(
-      `${PLACES_LEGACY_TEXT_SEARCH_URL}?${qs.toString()}`,
-      { method: 'GET', headers: { accept: 'application/json' } },
-      fetchImpl,
-      apiKey
-    );
-    const legStatus = leg.json && leg.json.status;
-    if (leg.ok && (legStatus === 'OK' || legStatus === 'ZERO_RESULTS')) {
-      return {
-        ok: true,
-        data: normalizeTextSearchLegacy(leg.json, pageSize),
-        status: 200,
-        provider: 'google-places-legacy'
-      };
-    }
-    const legMsg = (leg.json && (leg.json.error_message || leg.json.status)) || leg.error || `HTTP ${leg.status}`;
-    return {
-      ok: false,
-      data: [],
-      status: leg.status >= 400 ? leg.status : 502,
-      error: 'google-places-error',
-      detail: redactKey(legMsg, apiKey),
-      provider: 'google-places-legacy'
-    };
+    const legRes = await runLegacyTextSearch(q, lang, pageSize, apiKey, fetchImpl, deadline);
+    if (legRes.ok) markPreferLegacy(fetchImpl);
+    return legRes;
   }
 
   return extractNewApiError(resp, apiKey);
@@ -447,10 +500,11 @@ export async function autocompleteGooglePlaces(textQuery, opts = {}) {
   const fetchImpl = opts.fetchImpl || globalThis.fetch;
   const sessionToken = opts.sessionToken ? String(opts.sessionToken).trim().slice(0, 64) : '';
   const skipCache = opts.skipCache !== undefined ? Boolean(opts.skipCache) : Boolean(sessionToken || opts.fetchImpl);
+  const deadline = Number(opts.deadline) > 0 ? Number(opts.deadline) : (Date.now() + 6500);
   const cacheKey = `ac|${lang.toLowerCase()}|${q.toLowerCase()}`;
 
   return executeCached(cacheKey, skipCache, () =>
-    runAutocompleteUncached(q, lang, apiKey, fetchImpl, sessionToken)
+    runAutocompleteUncached(q, lang, apiKey, fetchImpl, sessionToken, deadline)
   );
 }
 
@@ -467,9 +521,10 @@ export async function searchGooglePlaces(textQuery, opts = {}) {
   const pageSize = clampPageSize(opts.pageSize, 5);
   const fetchImpl = opts.fetchImpl || globalThis.fetch;
   const skipCache = opts.skipCache !== undefined ? Boolean(opts.skipCache) : Boolean(opts.fetchImpl);
+  const deadline = Number(opts.deadline) > 0 ? Number(opts.deadline) : (Date.now() + 7000);
   const cacheKey = `ts|${lang.toLowerCase()}|${pageSize}|${q.toLowerCase()}`;
 
   return executeCached(cacheKey, skipCache, () =>
-    runTextSearchUncached(q, lang, pageSize, apiKey, fetchImpl)
+    runTextSearchUncached(q, lang, pageSize, apiKey, fetchImpl, deadline)
   );
 }

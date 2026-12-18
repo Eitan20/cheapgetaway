@@ -5,7 +5,7 @@
 // resolver (/data/hotels + Google Places API → /data/hotels?placeId).
 // Never fetches the competitor page directly (no SSRF).
 
-import WORLD_CITIES from './_cities.js';
+import WORLD_CITIES, { getWorldCities } from './_cities.js';
 import { needsScrapeFallback, tryCrwHotelFallback } from './_crw-fallback.js';
 import { getGoogleMapsApiKey, searchGooglePlaces } from './_google-places.js';
 import {
@@ -130,8 +130,27 @@ const CODE_TO_COUNTRY_NAME = {
   ZA: 'South Africa', NZ: 'New Zealand', MY: 'Malaysia', VN: 'Vietnam', TW: 'Taiwan', CN: 'China'
 };
 
-// Every ISO-3166 region name (Intl) + US states / regions travel sites put in slugs.
-(function extendCountries() {
+// US states / travel regions are O(1) static; defer the 676-iteration Intl.DisplayNames
+// ISO-3166 region scan until first demand to minimize cold-start time.
+(function initRegions() {
+  const US_STATES = ['alabama', 'alaska', 'arizona', 'arkansas', 'california', 'colorado', 'connecticut', 'delaware', 'florida', 'hawaii', 'idaho', 'illinois', 'indiana', 'iowa', 'kansas', 'kentucky', 'louisiana', 'maine', 'maryland', 'massachusetts', 'michigan', 'minnesota', 'mississippi', 'missouri', 'montana', 'nebraska', 'nevada', 'new hampshire', 'new jersey', 'new mexico', 'new york', 'north carolina', 'north dakota', 'ohio', 'oklahoma', 'oregon', 'pennsylvania', 'rhode island', 'south carolina', 'south dakota', 'tennessee', 'texas', 'utah', 'vermont', 'virginia', 'washington', 'west virginia', 'wisconsin', 'wyoming', 'district of columbia'];
+  for (const st of US_STATES) REGION_TO_COUNTRY[st] = 'US';
+  for (const r of ['ontario', 'quebec', 'british columbia', 'alberta', 'nova scotia', 'manitoba']) REGION_TO_COUNTRY[r] = 'CA';
+  Object.assign(REGION_TO_COUNTRY, {
+    oahu: 'US', maui: 'US', 'big island': 'US', kauai: 'US', 'french riviera': 'FR', 'cote d azur': 'FR',
+    'provence alpes cote d azur': 'FR', 'ile de france': 'FR', lazio: 'IT', tuscany: 'IT', lombardy: 'IT', veneto: 'IT',
+    catalonia: 'ES', andalucia: 'ES', bavaria: 'DE', 'new south wales': 'AU', victoria: 'AU', queensland: 'AU',
+    bali: 'ID', phuket: 'TH', 'metro manila': 'PH', luzon: 'PH', 'greater london': 'GB', 'england': 'GB', 'scotland': 'GB',
+    kanto: 'JP', kansai: 'JP', 'kyoto prefecture': 'JP', 'tokyo prefecture': 'JP', 'quintana roo': 'MX', yucatan: 'MX'
+  });
+})();
+
+let _countriesExtended = false;
+let _countrySlugs = null;
+
+function ensureCountriesExtended() {
+  if (_countriesExtended) return;
+  _countriesExtended = true;
   try {
     const dn = new Intl.DisplayNames(['en'], { type: 'region' });
     const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -145,22 +164,24 @@ const CODE_TO_COUNTRY_NAME = {
       if (!CODE_TO_COUNTRY_NAME[code]) CODE_TO_COUNTRY_NAME[code] = name;
     }
   } catch { /* Intl without region names */ }
-  const US_STATES = ['alabama', 'alaska', 'arizona', 'arkansas', 'california', 'colorado', 'connecticut', 'delaware', 'florida', 'hawaii', 'idaho', 'illinois', 'indiana', 'iowa', 'kansas', 'kentucky', 'louisiana', 'maine', 'maryland', 'massachusetts', 'michigan', 'minnesota', 'mississippi', 'missouri', 'montana', 'nebraska', 'nevada', 'new hampshire', 'new jersey', 'new mexico', 'new york', 'north carolina', 'north dakota', 'ohio', 'oklahoma', 'oregon', 'pennsylvania', 'rhode island', 'south carolina', 'south dakota', 'tennessee', 'texas', 'utah', 'vermont', 'virginia', 'washington', 'west virginia', 'wisconsin', 'wyoming', 'district of columbia'];
-  for (const st of US_STATES) REGION_TO_COUNTRY[st] = 'US';
-  for (const r of ['ontario', 'quebec', 'british columbia', 'alberta', 'nova scotia', 'manitoba']) REGION_TO_COUNTRY[r] = 'CA';
-  Object.assign(REGION_TO_COUNTRY, {
-    oahu: 'US', maui: 'US', 'big island': 'US', kauai: 'US', 'french riviera': 'FR', 'cote d azur': 'FR',
-    'provence alpes cote d azur': 'FR', 'ile de france': 'FR', lazio: 'IT', tuscany: 'IT', lombardy: 'IT', veneto: 'IT',
-    catalonia: 'ES', andalucia: 'ES', bavaria: 'DE', 'new south wales': 'AU', victoria: 'AU', queensland: 'AU',
-    bali: 'ID', phuket: 'TH', 'metro manila': 'PH', luzon: 'PH', 'greater london': 'GB', 'england': 'GB', 'scotland': 'GB',
-    kanto: 'JP', kansai: 'JP', 'kyoto prefecture': 'JP', 'tokyo prefecture': 'JP', 'quintana roo': 'MX', yucatan: 'MX'
-  });
-})();
+}
 
-const COUNTRY_SLUGS = [...new Set([
-  ...Object.keys(COUNTRY_NAME_TO_CODE).map((k) => k.replace(/\s+/g, '-')),
-  'united-states-of-america'
-])].sort((a, b) => b.length - a.length);
+function getCountrySlugs() {
+  if (_countrySlugs) return _countrySlugs;
+  ensureCountriesExtended();
+  _countrySlugs = [...new Set([
+    ...Object.keys(COUNTRY_NAME_TO_CODE).map((k) => k.replace(/\s+/g, '-')),
+    'united-states-of-america'
+  ])].sort((a, b) => b.length - a.length);
+  return _countrySlugs;
+}
+
+function getCountryNameByCode(code) {
+  if (!code) return '';
+  if (CODE_TO_COUNTRY_NAME[code]) return CODE_TO_COUNTRY_NAME[code];
+  ensureCountriesExtended();
+  return CODE_TO_COUNTRY_NAME[code] || '';
+}
 
 const CITY_STATES = new Set(['singapore', 'hong-kong', 'monaco', 'luxembourg', 'macau', 'macao']);
 
@@ -519,7 +540,7 @@ function parseLocationSlug(slug, preferCc) {
   rest = rest.replace(SLUG_NOISE, '').replace(/-+/g, '-').replace(/^-|-$/g, '');
   let countryCode = '';
   let cityStatePeeled = '';
-  for (const suffix of COUNTRY_SLUGS) {
+  for (const suffix of getCountrySlugs()) {
     if (rest === suffix || rest.endsWith('-' + suffix)) {
       // Protect geographic names like `port-of-spain`, `isle-of-man`, `new-york-queens-jamaica`!
       if (rest.endsWith('-of-' + suffix)) continue;
@@ -654,7 +675,11 @@ export function isKnownCity(name) {
 
 function countryFromName(name) {
   const key = normKey(name);
-  return COUNTRY_NAME_TO_CODE[key] || REGION_TO_COUNTRY[key] || '';
+  if (!key) return '';
+  if (COUNTRY_NAME_TO_CODE[key]) return COUNTRY_NAME_TO_CODE[key];
+  if (REGION_TO_COUNTRY[key]) return REGION_TO_COUNTRY[key];
+  ensureCountriesExtended();
+  return COUNTRY_NAME_TO_CODE[key] || '';
 }
 
 function buildSearchPath(fields) {
@@ -708,6 +733,9 @@ function isOpaqueOrBoutique(parsed) {
 }
 
 export default async function handler(req, res) {
+  const setHdr = (k, v) => {
+    if (typeof res.setHeader === 'function') res.setHeader(k, v);
+  };
   const method = (req.method || 'GET').toUpperCase();
   if (method !== 'GET' && method !== 'POST') {
     res.status(405).json({ error: 'Method not allowed' });
@@ -719,11 +747,13 @@ export default async function handler(req, res) {
     try {
       body = await readJsonBody(req);
     } catch {
+      setHdr('Cache-Control', 'no-store');
       res.status(200).json({ ok: false, error: 'invalid-json', matchType: 'not_found' });
       return;
     }
   }
 
+  const handlerDeadline = Date.now() + 8500;
   const raw = (body && body.url) || (req.query && (req.query.url || req.query.u)) || '';
   let parsed = parseHotelUrl(raw);
   if (!parsed.ok && parsed.googleMid) {
@@ -750,7 +780,7 @@ export default async function handler(req, res) {
   // Miss-only FastCRW fallback (Hostinger VPS). Never runs when URL parse
   // already extracted a hotel name (or on non-hotel / destination URLs).
   let crwMeta = null;
-  if (needsScrapeFallback(parsed)) {
+  if (needsScrapeFallback(parsed) && (handlerDeadline - Date.now()) >= 1200) {
     const pageUrl = parsed.scrapableUrl || unwrapImportUrl(raw);
     const scraped = await tryCrwHotelFallback(pageUrl, {
       sessionId,
@@ -771,6 +801,7 @@ export default async function handler(req, res) {
   }
 
   if (!parsed.ok) {
+    setHdr('Cache-Control', 'no-store');
     res.status(200).json({
       ...parsed,
       matchType: parsed.matchType || (parsed.error === 'non-hotel-site' ? 'non_hotel' : 'not_found'),
@@ -813,15 +844,18 @@ export default async function handler(req, res) {
       scrapeMs: crwMeta && crwMeta.ms != null ? crwMeta.ms : undefined
     };
     payload.searchResultsPath = buildSearchPath(payload);
+    setHdr('Cache-Control', method === 'GET' ? 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400' : 'no-store');
     res.status(200).json(payload);
     return;
   }
 
-  let resolved = await resolveLiteHotel(parsed);
+  let resolved = await resolveLiteHotel(parsed, {
+    deadline: Math.min(handlerDeadline, Date.now() + RESOLVE_BUDGET_MS)
+  });
 
   // Secondary CRW fallback only when boutique/opaque URL failed LiteAPI match
-  // (fast-fails in <1ms if CRW_API_KEY is unset or queue/session capped).
-  if (!resolved && !crwMeta && isOpaqueOrBoutique(parsed)) {
+  // AND enough wall-clock budget remains (fast-fails in <1ms if CRW_API_KEY is unset).
+  if (!resolved && !crwMeta && isOpaqueOrBoutique(parsed) && (handlerDeadline - Date.now()) >= 2500) {
     const pageUrl = parsed.scrapableUrl || unwrapImportUrl(raw);
     const scraped = await tryCrwHotelFallback(pageUrl, {
       sessionId,
@@ -835,7 +869,9 @@ export default async function handler(req, res) {
         cityName: scraped.cityName || parsed.cityName || '',
         countryCode: parsed.countryCode || countryFromCity(scraped.cityName || '')
       };
-      const secondTry = await resolveLiteHotel(enriched);
+      const secondTry = (handlerDeadline - Date.now()) >= 1200
+        ? await resolveLiteHotel(enriched, { deadline: handlerDeadline })
+        : null;
       if (secondTry) {
         parsed = enriched;
         resolved = secondTry;
@@ -854,7 +890,7 @@ export default async function handler(req, res) {
   // No LiteAPI pin + weak/generic name: append the country so free-text search
   // does not jump to the famous namesake city ("Kensington" FR, "Amsterdam" RS).
   if (!resolved && parsed.urlCountry && isWeakHotelStub(hotelName || parsed.hotelName)) {
-    const pretty = CODE_TO_COUNTRY_NAME[parsed.urlCountry] || parsed.urlCountry;
+    const pretty = getCountryNameByCode(parsed.urlCountry) || parsed.urlCountry;
     if (query && !new RegExp('\\b' + pretty.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i').test(query)) {
       query = (query + ' ' + pretty).trim();
     }
@@ -896,6 +932,12 @@ export default async function handler(req, res) {
   payload.searchResultsPath = buildSearchPath(payload);
   payload.hotelDetailPath = buildHotelDetailPath(payload);
   payload.fallbackSearchPath = matchType === 'name_only' ? buildFallbackSearchPath(payload) : '';
+  setHdr(
+    'Cache-Control',
+    (method === 'GET' && matchType === 'exact')
+      ? 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400'
+      : 'no-store'
+  );
   res.status(200).json(payload);
 }
 
@@ -961,7 +1003,7 @@ let SEG_DICT = null;
 function segDict() {
   if (SEG_DICT) return SEG_DICT;
   SEG_DICT = new Set(SEG_WORDS);
-  for (const k of Object.keys(WORLD_CITIES)) for (const w of k.split(' ')) if (w.length >= 4) SEG_DICT.add(w);
+  for (const k of Object.keys(getWorldCities())) for (const w of k.split(' ')) if (w.length >= 4) SEG_DICT.add(w);
   return SEG_DICT;
 }
 
@@ -1020,7 +1062,7 @@ async function wikidataFromMid(mid) {
   let timer = null;
   try {
     const ctl = new AbortController();
-    timer = setTimeout(() => ctl.abort(), 3500);
+    timer = setTimeout(() => ctl.abort(), 2500);
     const res = await fetch('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(sparql), {
       headers: { accept: 'application/sparql-results+json', 'user-agent': 'CheapGetaway-import/1.0 (https://www.cheapgetaway.com)' },
       signal: ctl.signal
@@ -1095,6 +1137,7 @@ export function identityScore(candidate, wanted, cityName) {
   // "Mandarin Oriental Lutetia", "Cap Juluca, A Belmond Hotel, Anguilla", and
   // "Hyatt Vivid Cancun - Adults Only All Inclusive" score cleanly!
   if (recall >= 0.99 && distinctiveHit) {
+    ensureCountriesExtended();
     const strippedCtl = ctl.filter((t) => wset.has(t) || (!WRAPPER_QUALIFIERS.has(t) && !COUNTRY_NAME_TO_CODE[t]));
     if (strippedCtl.length) ctl = strippedCtl;
   }
@@ -1248,71 +1291,159 @@ export function nameQueryVariants(parsed) {
 }
 
 const FALLBACK_COUNTRIES = ['US', 'GB', 'FR', 'IT', 'ES', 'DE', 'JP', 'MX', 'CA', 'AU', 'TH', 'AE'];
+const RESOLVE_BUDGET_MS = 7500;
+const LITE_CALL_MAX_TIMEOUT_MS = 3500;
+const RESOLVE_CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutes
+const RESOLVE_CACHE_MAX = 600;
+const LITE_DATA_CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutes
+const LITE_DATA_CACHE_MAX = 800;
 
-async function liteApiGet(url, apiKey, fetchImpl) {
+const resolveCache = new Map();
+const inFlightResolve = new Map();
+const liteDataCache = new Map();
+const inFlightLiteData = new Map();
+
+export function _resetImportCaches() {
+  resolveCache.clear();
+  inFlightResolve.clear();
+  liteDataCache.clear();
+  inFlightLiteData.clear();
+}
+
+function getLru(map, key, ttlMs, now = Date.now()) {
+  const entry = map.get(key);
+  if (!entry) return null;
+  if (now - entry.ts >= ttlMs) {
+    map.delete(key);
+    return null;
+  }
+  map.delete(key);
+  map.set(key, entry);
+  return entry.value;
+}
+
+function setLru(map, key, value, maxEntries, now = Date.now()) {
+  if (map.has(key)) map.delete(key);
+  map.set(key, { ts: now, value });
+  while (map.size > maxEntries) {
+    const oldest = map.keys().next().value;
+    map.delete(oldest);
+  }
+}
+
+async function liteApiGetUncached(url, apiKey, fetchImpl, deadline) {
   try {
-    for (let attempt = 0; attempt < 3; attempt += 1) {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const remaining = deadline ? (deadline - Date.now()) : LITE_CALL_MAX_TIMEOUT_MS;
+      if (deadline && remaining < 400) return { ok: false, rows: [] };
+      const timeoutMs = deadline ? Math.max(400, Math.min(LITE_CALL_MAX_TIMEOUT_MS, remaining)) : LITE_CALL_MAX_TIMEOUT_MS;
+
       let timer = null;
       const ctl = new AbortController();
       let res = null;
+      let json = null;
       try {
-        timer = setTimeout(() => ctl.abort(), 5000);
+        timer = setTimeout(() => ctl.abort(), timeoutMs);
         res = await fetchImpl(url, {
           headers: { 'X-API-Key': apiKey, accept: 'application/json' },
           signal: ctl.signal
         });
+        if (res && res.ok) {
+          json = await res.json().catch(() => null);
+        }
       } finally {
         if (timer) clearTimeout(timer);
       }
-      if (!res) return [];
+
+      if (!res) return { ok: false, rows: [] };
       const isRateOrServer = res.status === 429 || res.status >= 500;
       if (!isRateOrServer) {
-        if (!res.ok) return [];
-        const json = await res.json().catch(() => null);
+        if (!res.ok) return { ok: false, rows: [] };
         // LiteAPI proxy may wrap rate-limit error 4290 cleanly in JSON.
-        if (json && json.error && Number(json.error.code) === 4290 && attempt < 2) {
-          await new Promise((r) => setTimeout(r, 600 * (attempt + 1)));
+        if (json && json.error && Number(json.error.code) === 4290) {
+          if (attempt === 0 && (!deadline || (deadline - Date.now()) >= 1500)) {
+            await new Promise((r) => setTimeout(r, 550));
+            continue;
+          }
+          return { ok: false, rows: [] };
+        }
+        return { ok: true, rows: Array.isArray(json && json.data) ? json.data : [] };
+      }
+      if (attempt === 0) {
+        const waitMs = res.status === 429 ? 550 : 300;
+        if (!deadline || (deadline - Date.now()) >= waitMs + 900) {
+          await new Promise((r) => setTimeout(r, waitMs));
           continue;
         }
-        return Array.isArray(json && json.data) ? json.data : [];
       }
-      if (attempt < 2) {
-        const waitMs = res.status === 429 ? 650 * (attempt + 1) : 350 * (attempt + 1);
-        await new Promise((r) => setTimeout(r, waitMs));
-      }
+      return { ok: false, rows: [] };
     }
-    return [];
+    return { ok: false, rows: [] };
   } catch {
-    return [];
+    return { ok: false, rows: [] };
   }
 }
 
-async function lookupLite(apiKey, hotelName, countryCode, cityName, baseUrl, fetchImpl) {
+async function liteApiGet(url, apiKey, fetchImpl, deadline, callCache) {
+  if (callCache && callCache.has(url)) {
+    return callCache.get(url);
+  }
+  const useGlobalCache = fetchImpl === globalThis.fetch;
+  if (useGlobalCache) {
+    const cached = getLru(liteDataCache, url, LITE_DATA_CACHE_TTL_MS);
+    if (cached) return cached;
+
+    let flight = inFlightLiteData.get(url);
+    let isLeader = false;
+    if (!flight) {
+      isLeader = true;
+      flight = liteApiGetUncached(url, apiKey, fetchImpl, deadline);
+      inFlightLiteData.set(url, flight);
+      flight.finally(() => {
+        if (inFlightLiteData.get(url) === flight) inFlightLiteData.delete(url);
+      });
+    }
+    const outcome = await flight;
+    if (isLeader && outcome.ok) {
+      setLru(liteDataCache, url, outcome.rows, LITE_DATA_CACHE_MAX);
+    }
+    if (callCache) callCache.set(url, outcome.rows);
+    return outcome.rows;
+  }
+
+  const p = liteApiGetUncached(url, apiKey, fetchImpl, deadline).then((o) => o.rows);
+  if (callCache) callCache.set(url, p);
+  return p;
+}
+
+async function lookupLite(apiKey, hotelName, countryCode, cityName, baseUrl, fetchImpl, deadline, callCache) {
   const qs = new URLSearchParams();
   qs.set('hotelName', hotelName);
   if (countryCode) qs.set('countryCode', countryCode);
   if (cityName) qs.set('cityName', cityName);
   qs.set('limit', '10');
-  return liteApiGet(baseUrl + '/data/hotels?' + qs.toString(), apiKey, fetchImpl);
+  return liteApiGet(baseUrl + '/data/hotels?' + qs.toString(), apiKey, fetchImpl, deadline, callCache);
 }
 
-async function lookupGooglePlaces(googleApiKey, textQuery, fetchImpl) {
+async function lookupGooglePlaces(googleApiKey, textQuery, fetchImpl, deadline) {
   if (!googleApiKey || !textQuery || !String(textQuery).trim()) return [];
+  if (deadline && (deadline - Date.now()) < 500) return [];
   const res = await searchGooglePlaces(String(textQuery).trim(), {
     apiKey: googleApiKey,
     language: 'en',
     pageSize: 5,
-    fetchImpl
+    fetchImpl,
+    deadline
   });
   return res.ok && Array.isArray(res.data) ? res.data : [];
 }
 
-async function lookupLiteByPlaceId(apiKey, placeId, baseUrl, fetchImpl) {
+async function lookupLiteByPlaceId(apiKey, placeId, baseUrl, fetchImpl, deadline, callCache) {
   if (!placeId) return [];
   const qs = new URLSearchParams();
   qs.set('placeId', placeId);
   qs.set('limit', '10');
-  return liteApiGet(baseUrl + '/data/hotels?' + qs.toString(), apiKey, fetchImpl);
+  return liteApiGet(baseUrl + '/data/hotels?' + qs.toString(), apiKey, fetchImpl, deadline, callCache);
 }
 
 const LODGING_TYPES = new Set([
@@ -1608,6 +1739,30 @@ export function pickBest(rows, parsed) {
   return best;
 }
 
+function buildResolveCacheKey(parsed, baseUrl) {
+  return [
+    baseUrl,
+    normKey(parsed.hotelName),
+    normKey(parsed.cityName),
+    String(parsed.countryCode || '').toUpperCase(),
+    String(parsed.urlCountry || '').toUpperCase(),
+    normKey(parsed.urlCity),
+    normKey(parsed.rawDomainLabel),
+    String(parsed.source || '')
+  ].join('|');
+}
+
+async function runBatched(items, batchSize, worker, shouldStop) {
+  for (let i = 0; i < items.length; i += batchSize) {
+    if (shouldStop && shouldStop()) break;
+    const slice = items.slice(i, i + batchSize);
+    const results = await Promise.all(slice.map(worker));
+    for (const r of results) {
+      if (r) r();
+    }
+  }
+}
+
 export async function resolveLiteHotel(parsed, opts = {}) {
   const apiKey = opts.apiKey || process.env.LITEAPI_KEY;
   if (!apiKey || !parsed || !parsed.hotelName || parsed.matchType === 'destination') return null;
@@ -1615,207 +1770,279 @@ export async function resolveLiteHotel(parsed, opts = {}) {
   const googleApiKey = getGoogleMapsApiKey(opts.googleApiKey);
   const baseUrl = getLiteApiBase(opts.baseUrl);
   const fetchImpl = opts.fetchImpl || globalThis.fetch;
+  const useGlobalCache = fetchImpl === globalThis.fetch && !opts.bypassCache;
+  const cacheKey = useGlobalCache ? buildResolveCacheKey(parsed, baseUrl) : '';
 
-  const names = nameQueryVariants(parsed).slice(0, 10);
-  let cc = parsed.countryCode;
-  // No country: look for a known city phrase anywhere in the name
-  // (priceline …/holiday-inn-new-york-city-times-square.ssp).
-  if (!cc || !parsed.cityName) {
-    const toks = normKey(parsed.hotelName).split(' ');
-    outer: for (let n = 3; n >= 1; n -= 1) {
-      for (let i = toks.length - n; i >= 0; i -= 1) {
-        const phrase = toks.slice(i, i + n).join(' ');
-        if (phrase.length >= 4 && !NOT_A_CITY.has(phrase) && CITY_TO_COUNTRY[phrase]) {
-          const pc = CITY_TO_COUNTRY[phrase];
-          if (cc && pc !== cc) continue;
-          cc = pc;
-          if (!parsed.cityName) parsed = { ...parsed, cityName: titleCase(phrase) };
-          break outer;
+  if (useGlobalCache) {
+    const cached = getLru(resolveCache, cacheKey, RESOLVE_CACHE_TTL_MS);
+    if (cached) return cached;
+    if (inFlightResolve.has(cacheKey)) {
+      return await inFlightResolve.get(cacheKey);
+    }
+  }
+
+  const runResolve = async () => {
+    const deadline = Number(opts.deadline) > 0
+      ? Number(opts.deadline)
+      : (Date.now() + (Number(opts.budgetMs) > 0 ? Number(opts.budgetMs) : RESOLVE_BUDGET_MS));
+    const hasBudget = (minMs = 700) => (deadline - Date.now()) >= minMs;
+    const callCache = new Map();
+
+    let target = parsed;
+    const names = nameQueryVariants(target).slice(0, 10);
+    let cc = target.countryCode;
+    // No country: look for a known city phrase anywhere in the name
+    // (priceline …/holiday-inn-new-york-city-times-square.ssp).
+    if (!cc || !target.cityName) {
+      const toks = normKey(target.hotelName).split(' ');
+      outer: for (let n = 3; n >= 1; n -= 1) {
+        for (let i = toks.length - n; i >= 0; i -= 1) {
+          const phrase = toks.slice(i, i + n).join(' ');
+          if (phrase.length >= 4 && !NOT_A_CITY.has(phrase) && CITY_TO_COUNTRY[phrase]) {
+            const pc = CITY_TO_COUNTRY[phrase];
+            if (cc && pc !== cc) continue;
+            cc = pc;
+            if (!target.cityName) target = { ...target, cityName: titleCase(phrase) };
+            break outer;
+          }
         }
       }
     }
-  }
 
-  let best = null;
-  const consider = (rows, matchTarget = parsed, viaPlace = false, fromSweep = false) => {
-    const b = pickBest(rows, matchTarget);
-    if (b && (!best || b.score > best.score)) {
-      best = {
-        ...b,
-        viaPlace: viaPlace || Boolean(best && best.viaPlace && b.row === best.row),
-        fromSweep
-      };
-    }
-  };
-
-  // --- TIER 1: Fast exact /data/hotels (max 4 high-signal calls) ---
-  // Resolves ~85% of OTA URLs in 1 round-trip without triggering rate limits.
-  const fastPlans = [];
-  if (cc) {
-    if (parsed.cityName) fastPlans.push([names[0], cc, parsed.cityName]);
-    fastPlans.push([names[0], cc, '']);
-    if (names[1] && names[1] !== names[0]) fastPlans.push([names[1], cc, '']);
-    if (names[2] && names[2] !== names[0] && fastPlans.length < 4) fastPlans.push([names[2], cc, '']);
-  }
-  if (fastPlans.length) {
-    const results = await Promise.all(
-      fastPlans.map(([n, c, city]) => lookupLite(apiKey, n, c, city, baseUrl, fetchImpl))
-    );
-    results.forEach((rows) => consider(rows, parsed, false, false));
-  }
-
-  // --- TIER 2: Google Places API bridge (places:searchText → /data/hotels?placeId=...) ---
-  // Resolves boutique domains, accents, brand nicknames, and unknown countries using GOOGLE_MAPS_API_KEY.
-  if (googleApiKey && (!best || best.score < 0.85 || !cc)) {
-    // Only append countryWord when URL had a strong explicit country (never bias Google Places
-    // with a soft city-table guess like "Naples Italy" for "Best Western Naples Inn & Suites" in FL!).
-    const countryWord = (parsed.urlCountry && CODE_TO_COUNTRY_NAME[parsed.urlCountry]) || '';
-    const qParts = [parsed.hotelName];
-    if (parsed.cityName && !normKey(parsed.hotelName).includes(normKey(parsed.cityName))) {
-      qParts.push(parsed.cityName);
-    }
-    if (countryWord && !normKey(qParts.join(' ')).includes(normKey(countryWord))) {
-      qParts.push(countryWord);
-    }
-    const primaryQuery = qParts.join(' ').trim();
-    const placeJobs = [{ q: primaryQuery, fromDomain: false }];
-    if (parsed.source === 'boutique' && parsed.sourceDomain && normKey(parsed.sourceDomain) !== normKey(primaryQuery)) {
-      placeJobs.push({ q: parsed.sourceDomain, fromDomain: true });
-    }
-
-    const placeLists = await Promise.all(
-      placeJobs.map((j) => lookupGooglePlaces(googleApiKey, j.q, fetchImpl).then((list) => ({ list, fromDomain: j.fromDomain })))
-    );
-
-    const scoredPlaces = [];
-    const seenPlaceIds = new Set();
-    const collectPlaces = (list, fromDomain) => {
-      for (const place of list || []) {
-        if (!place || !place.placeId || seenPlaceIds.has(place.placeId)) continue;
-        if (!isLodgingPlace(place, parsed)) continue;
-        const addr = parsePlaceAddress(place.formattedAddress);
-        // Hard country guard against URL country
-        if (parsed.urlCountry && addr.countryCode && addr.countryCode !== parsed.urlCountry) continue;
-        const pScore = scorePlaceMatch(place, parsed, addr, fromDomain);
-        const minPlaceScore = fromDomain ? 0.5 : 0.55;
-        if (pScore < minPlaceScore) continue;
-        seenPlaceIds.add(place.placeId);
-        scoredPlaces.push({ place, addr, score: pScore });
+    let best = null;
+    const consider = (rows, matchTarget = target, viaPlace = false, fromSweep = false) => {
+      const b = pickBest(rows, matchTarget);
+      if (b && (!best || b.score > best.score)) {
+        best = {
+          ...b,
+          viaPlace: viaPlace || Boolean(best && best.viaPlace && b.row === best.row),
+          fromSweep
+        };
       }
     };
-    for (const r of placeLists) collectPlaces(r.list, r.fromDomain);
 
-    if (!scoredPlaces.length && !/\b(?:hotel|resort|inn|suites|hostel|motel|lodge|palace)\b/i.test(parsed.hotelName)) {
-      const hotelList = await lookupGooglePlaces(googleApiKey, primaryQuery + ' hotel', fetchImpl);
-      collectPlaces(hotelList, false);
+    // --- TIER 1: Fast exact /data/hotels (max 4 high-signal calls) ---
+    // Resolves ~85% of OTA URLs in 1 round-trip without triggering rate limits.
+    const fastPlans = [];
+    if (cc) {
+      if (target.cityName) fastPlans.push([names[0], cc, target.cityName]);
+      fastPlans.push([names[0], cc, '']);
+      if (names[1] && names[1] !== names[0]) fastPlans.push([names[1], cc, '']);
+      if (names[2] && names[2] !== names[0] && fastPlans.length < 4) fastPlans.push([names[2], cc, '']);
     }
-    if (!scoredPlaces.length && parsed.source === 'boutique' && parsed.rawDomainLabel && normKey(parsed.rawDomainLabel) !== normKey(parsed.hotelName)) {
-      const domHotelList = await lookupGooglePlaces(googleApiKey, parsed.rawDomainLabel + ' hotel', fetchImpl);
-      collectPlaces(domHotelList, true);
+    if (fastPlans.length && hasBudget(500)) {
+      const results = await Promise.all(
+        fastPlans.map(([n, c, city]) => lookupLite(apiKey, n, c, city, baseUrl, fetchImpl, deadline, callCache))
+      );
+      results.forEach((rows) => consider(rows, target, false, false));
     }
 
-    scoredPlaces.sort((a, b) => b.score - a.score);
+    // --- TIER 2: Google Places API bridge (places:searchText → /data/hotels?placeId=...) ---
+    // Resolves boutique domains, accents, brand nicknames, and unknown countries using GOOGLE_MAPS_API_KEY.
+    if (googleApiKey && (!best || best.score < 0.85 || !cc) && hasBudget(800)) {
+      // Only append countryWord when URL had a strong explicit country (never bias Google Places
+      // with a soft city-table guess like "Naples Italy" for "Best Western Naples Inn & Suites" in FL!).
+      const countryWord = (target.urlCountry && getCountryNameByCode(target.urlCountry)) || '';
+      const qParts = [target.hotelName];
+      if (target.cityName && !normKey(target.hotelName).includes(normKey(target.cityName))) {
+        qParts.push(target.cityName);
+      }
+      if (countryWord && !normKey(qParts.join(' ')).includes(normKey(countryWord))) {
+        qParts.push(countryWord);
+      }
+      const primaryQuery = qParts.join(' ').trim();
+      const placeJobs = [{ q: primaryQuery, fromDomain: false }];
+      if (target.source === 'boutique' && target.sourceDomain && normKey(target.sourceDomain) !== normKey(primaryQuery)) {
+        placeJobs.push({ q: target.sourceDomain, fromDomain: true });
+      }
 
-    for (const candidate of scoredPlaces.slice(0, 2)) {
-      if (best && best.score >= 0.92) break;
-      const { place, addr, score: pScore } = candidate;
-      const resolvedCity = parsed.cityName || addr.cityName || '';
-      const resolvedCc = parsed.countryCode || addr.countryCode || '';
-      const placeParsed = {
-        ...parsed,
-        hotelName: place.displayName,
-        cityName: addr.cityName || parsed.cityName || '',
-        countryCode: addr.countryCode || parsed.countryCode || '',
-        urlCountry: parsed.urlCountry || '',
-        urlCity: parsed.urlCity || '',
-        queryHint: place.displayName
+      const placeLists = await Promise.all(
+        placeJobs.map((j) =>
+          lookupGooglePlaces(googleApiKey, j.q, fetchImpl, deadline).then((list) => ({ list, fromDomain: j.fromDomain }))
+        )
+      );
+
+      const scoredPlaces = [];
+      const seenPlaceIds = new Set();
+      const collectPlaces = (list, fromDomain) => {
+        for (const place of list || []) {
+          if (!place || !place.placeId || seenPlaceIds.has(place.placeId)) continue;
+          if (!isLodgingPlace(place, target)) continue;
+          const addr = parsePlaceAddress(place.formattedAddress);
+          // Hard country guard against URL country
+          if (target.urlCountry && addr.countryCode && addr.countryCode !== target.urlCountry) continue;
+          const pScore = scorePlaceMatch(place, target, addr, fromDomain);
+          const minPlaceScore = fromDomain ? 0.5 : 0.55;
+          if (pScore < minPlaceScore) continue;
+          seenPlaceIds.add(place.placeId);
+          scoredPlaces.push({ place, addr, score: pScore });
+        }
       };
+      for (const r of placeLists) collectPlaces(r.list, r.fromDomain);
 
-      const rows = await lookupLiteByPlaceId(apiKey, place.placeId, baseUrl, fetchImpl);
-      if (rows.length) {
-        consider(rows, { ...parsed, cityName: resolvedCity, countryCode: resolvedCc }, true, false);
-        if (pScore >= 0.65) {
-          const pBest = pickBest(rows, placeParsed);
-          if (pBest && pBest.score >= 0.72) {
-            const bonus = pBest.row === rows[0] ? 0.04 : 0;
-            const boosted = Math.min(1.05, pBest.score + bonus);
-            if (!best || boosted > best.score) {
-              best = { row: pBest.row, score: boosted, viaPlace: true, fromSweep: false };
-            }
-          }
-        }
+      if (!scoredPlaces.length && hasBudget(900) && !/\b(?:hotel|resort|inn|suites|hostel|motel|lodge|palace)\b/i.test(target.hotelName)) {
+        const hotelList = await lookupGooglePlaces(googleApiKey, primaryQuery + ' hotel', fetchImpl, deadline);
+        collectPlaces(hotelList, false);
+      }
+      if (!scoredPlaces.length && hasBudget(900) && target.source === 'boutique' && target.rawDomainLabel && normKey(target.rawDomainLabel) !== normKey(target.hotelName)) {
+        const domHotelList = await lookupGooglePlaces(googleApiKey, target.rawDomainLabel + ' hotel', fetchImpl, deadline);
+        collectPlaces(domHotelList, true);
       }
 
-      // Fallback inside Tier 2: if placeId index missed, look up canonical Google displayName
-      if ((!best || best.score < 0.82) && pScore >= 0.65) {
-        const canonicalCc = addr.countryCode || cc || '';
-        if (canonicalCc) {
-          const byNameRows = await lookupLite(apiKey, place.displayName, canonicalCc, addr.cityName || '', baseUrl, fetchImpl);
-          if (byNameRows.length) {
-            const pBest = pickBest(byNameRows, placeParsed);
-            if (pBest && pBest.score >= 0.75 && (!best || pBest.score > best.score)) {
-              best = { row: pBest.row, score: pBest.score, viaPlace: true, fromSweep: false };
-            }
-          }
-        }
-      }
-    }
-  }
+      scoredPlaces.sort((a, b) => b.score - a.score);
 
-  // --- TIER 2.5: Extended nameQueryVariants (small batch, only if Tier 1 + 2 missed) ---
-  if (cc && (!best || best.score < 0.82) && names.length > 3) {
-    const extraNames = names.slice(3, 9);
-    const results = await Promise.all(
-      extraNames.map((n) => lookupLite(apiKey, n, cc, '', baseUrl, fetchImpl))
-    );
-    results.forEach((rows) => consider(rows, parsed, false, false));
-  }
-
-  // --- TIER 3: Compact unknown-country sweep (only when country unknown & Places missed) ---
-  if ((!best || best.score < 0.85) && !cc && !parsed.urlCountry) {
-    const results = await Promise.all(
-      FALLBACK_COUNTRIES.map((c) => lookupLite(apiKey, names[0], c, '', baseUrl, fetchImpl))
-    );
-    results.forEach((rows) => consider(rows, parsed, false, true));
-    // If a long 4+ word slug missed due to punctuation/hyphenation (e.g. "Ritz Carlton" vs "Ritz-Carlton"),
-    // try the leading 3-word prefix or hyphenated brand variant once across FALLBACK_COUNTRIES.
-    if (!best && names[0].split(' ').length >= 4) {
-      const alt = names.find((n) => n !== names[0] && (n.includes('-') || n.split(' ').length === 3));
-      if (alt) {
-        const altResults = await Promise.all(
-          FALLBACK_COUNTRIES.map((c) => lookupLite(apiKey, alt, c, '', baseUrl, fetchImpl))
+      // Parallelize top-2 placeId lookups (concurrency 2) to cut a full sequential round-trip.
+      const topCandidates = scoredPlaces.slice(0, 2);
+      if (topCandidates.length && (!best || best.score < 0.92) && hasBudget(600)) {
+        const placeIdResults = await Promise.all(
+          topCandidates.map((cand) =>
+            lookupLiteByPlaceId(apiKey, cand.place.placeId, baseUrl, fetchImpl, deadline, callCache)
+              .then((rows) => ({ cand, rows }))
+          )
         );
-        altResults.forEach((rows) => consider(rows, parsed, false, true));
+
+        const nameFallbackJobs = [];
+        for (const { cand, rows } of placeIdResults) {
+          const { place, addr, score: pScore } = cand;
+          const resolvedCity = target.cityName || addr.cityName || '';
+          const resolvedCc = target.countryCode || addr.countryCode || '';
+          const placeParsed = {
+            ...target,
+            hotelName: place.displayName,
+            cityName: addr.cityName || target.cityName || '',
+            countryCode: addr.countryCode || target.countryCode || '',
+            urlCountry: target.urlCountry || '',
+            urlCity: target.urlCity || '',
+            queryHint: place.displayName
+          };
+
+          if (rows.length) {
+            consider(rows, { ...target, cityName: resolvedCity, countryCode: resolvedCc }, true, false);
+            if (pScore >= 0.65) {
+              const pBest = pickBest(rows, placeParsed);
+              if (pBest && pBest.score >= 0.72) {
+                const bonus = pBest.row === rows[0] ? 0.04 : 0;
+                const boosted = Math.min(1.05, pBest.score + bonus);
+                if (!best || boosted > best.score) {
+                  best = { row: pBest.row, score: boosted, viaPlace: true, fromSweep: false };
+                }
+              }
+            }
+          }
+
+          if (pScore >= 0.65) {
+            const canonicalCc = addr.countryCode || cc || '';
+            if (canonicalCc) {
+              nameFallbackJobs.push({ place, addr, canonicalCc, placeParsed });
+            }
+          }
+        }
+
+        // Fallback inside Tier 2: if placeId index missed, look up canonical Google displayName (parallel, max 2).
+        if ((!best || best.score < 0.82) && nameFallbackJobs.length && hasBudget(700)) {
+          const byNameResults = await Promise.all(
+            nameFallbackJobs.map((job) =>
+              lookupLite(apiKey, job.place.displayName, job.canonicalCc, job.addr.cityName || '', baseUrl, fetchImpl, deadline, callCache)
+                .then((byNameRows) => ({ job, byNameRows }))
+            )
+          );
+          for (const { job, byNameRows } of byNameResults) {
+            if (byNameRows.length) {
+              const pBest = pickBest(byNameRows, job.placeParsed);
+              if (pBest && pBest.score >= 0.75 && (!best || pBest.score > best.score)) {
+                best = { row: pBest.row, score: pBest.score, viaPlace: true, fromSweep: false };
+              }
+            }
+          }
+        }
       }
     }
+
+    // --- TIER 2.5: Extended nameQueryVariants (batched concurrency 4, only if Tier 1 + 2 missed) ---
+    if (cc && (!best || best.score < 0.82) && names.length > 3 && hasBudget(900)) {
+      const extraNames = names.slice(3, 9);
+      await runBatched(
+        extraNames,
+        4,
+        async (n) => {
+          const rows = await lookupLite(apiKey, n, cc, '', baseUrl, fetchImpl, deadline, callCache);
+          return () => consider(rows, target, false, false);
+        },
+        () => Boolean((best && best.score >= 0.90) || !hasBudget(700))
+      );
+    }
+
+    // --- TIER 3: Compact unknown-country sweep (concurrency capped at 4 with early exit >= 0.92) ---
+    if ((!best || best.score < 0.85) && !cc && !target.urlCountry && hasBudget(900)) {
+      await runBatched(
+        FALLBACK_COUNTRIES,
+        4,
+        async (c) => {
+          const rows = await lookupLite(apiKey, names[0], c, '', baseUrl, fetchImpl, deadline, callCache);
+          return () => consider(rows, target, false, true);
+        },
+        () => Boolean((best && best.score >= 0.92) || !hasBudget(700))
+      );
+      // If a long 4+ word slug missed due to punctuation/hyphenation (e.g. "Ritz Carlton" vs "Ritz-Carlton"),
+      // try the leading 3-word prefix or hyphenated brand variant across FALLBACK_COUNTRIES (batched 4).
+      if (!best && names[0].split(' ').length >= 4 && hasBudget(900)) {
+        const alt = names.find((n) => n !== names[0] && (n.includes('-') || n.split(' ').length === 3));
+        if (alt) {
+          await runBatched(
+            FALLBACK_COUNTRIES,
+            4,
+            async (c) => {
+              const rows = await lookupLite(apiKey, alt, c, '', baseUrl, fetchImpl, deadline, callCache);
+              return () => consider(rows, target, false, true);
+            },
+            () => Boolean((best && best.score >= 0.92) || !hasBudget(700))
+          );
+        }
+      }
+    }
+
+    // Blind unknown-country sweeps (Tier 3 without a city or Google Place) require a near-exact match
+    // so generic 2-word names ("Des Bains") never match unrelated hotels in random countries.
+    let acceptThreshold = (target.cityName || (best && best.viaPlace)) ? 0.7 : 0.85;
+    if (best && best.fromSweep && !target.cityName && !best.viaPlace) {
+      acceptThreshold = nameTokens(target.hotelName).length <= 2 ? 0.96 : 0.9;
+    }
+    if (!best || best.score < acceptThreshold) return null;
+    const row = best.row;
+    const rawDesc = String(row.hotelDescription || row.description || '')
+      .replace(/<(?:\/p|p|\/div|div|br|li|h[1-6])[^>]*>/gi, ' ')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/&amp;/gi, '&')
+      .replace(/&quot;/gi, '"')
+      .replace(/&#39;|&apos;/gi, "'")
+      .replace(/\s+/g, ' ')
+      .trim();
+    return {
+      id: row.id || '',
+      name: row.name,
+      city: row.city || target.cityName,
+      country: (row.country || target.countryCode || '').toUpperCase(),
+      score: best.score,
+      photo: row.main_photo || row.thumbnail || '',
+      stars: row.stars != null && Number.isFinite(Number(row.stars)) ? Number(row.stars) : null,
+      rating: row.rating != null && Number.isFinite(Number(row.rating)) ? Number(row.rating) : null,
+      description: rawDesc.length > 320 ? rawDesc.slice(0, 320).trim() : rawDesc
+    };
+  };
+
+  if (!useGlobalCache) {
+    return await runResolve();
   }
 
-  // Blind unknown-country sweeps (Tier 3 without a city or Google Place) require a near-exact match
-  // so generic 2-word names ("Des Bains") never match unrelated hotels in random countries.
-  let acceptThreshold = (parsed.cityName || (best && best.viaPlace)) ? 0.7 : 0.85;
-  if (best && best.fromSweep && !parsed.cityName && !best.viaPlace) {
-    acceptThreshold = nameTokens(parsed.hotelName).length <= 2 ? 0.96 : 0.9;
+  const flight = runResolve();
+  inFlightResolve.set(cacheKey, flight);
+  flight.finally(() => {
+    if (inFlightResolve.get(cacheKey) === flight) inFlightResolve.delete(cacheKey);
+  });
+  const result = await flight;
+  if (result && result.id) {
+    setLru(resolveCache, cacheKey, result, RESOLVE_CACHE_MAX);
   }
-  if (!best || best.score < acceptThreshold) return null;
-  const row = best.row;
-  const rawDesc = String(row.hotelDescription || row.description || '')
-    .replace(/<(?:\/p|p|\/div|div|br|li|h[1-6])[^>]*>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&apos;/gi, "'")
-    .replace(/\s+/g, ' ')
-    .trim();
-  return {
-    id: row.id || '',
-    name: row.name,
-    city: row.city || parsed.cityName,
-    country: (row.country || parsed.countryCode || '').toUpperCase(),
-    score: best.score,
-    photo: row.main_photo || row.thumbnail || '',
-    stars: row.stars != null && Number.isFinite(Number(row.stars)) ? Number(row.stars) : null,
-    rating: row.rating != null && Number.isFinite(Number(row.rating)) ? Number(row.rating) : null,
-    description: rawDesc.length > 320 ? rawDesc.slice(0, 320).trim() : rawDesc
-  };
+  return result;
 }
